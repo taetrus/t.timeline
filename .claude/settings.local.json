@@ -4,7 +4,8 @@
       "Bash(java:*)",
       "Bash(mvn:*)",
       "Bash(curl:*)",
-      "Bash(dir:*)"
+      "Bash(dir:*)",
+      "Bash(where:*)"
     ]
   }
 }
