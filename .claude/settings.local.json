@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(java:*)",
+      "Bash(mvn:*)",
+      "Bash(curl:*)",
+      "Bash(dir:*)"
+    ]
+  }
+}
