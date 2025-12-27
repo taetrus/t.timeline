@@ -72,11 +72,11 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
         <div className="timeline-legend">
           <div className="legend-item">
             <div className="legend-color sm-color"></div>
-            <span>State Machine (SM)</span>
+            <span>SM</span>
           </div>
           <div className="legend-item">
             <div className="legend-color cm-color"></div>
-            <span>Concurrent Mode (CM)</span>
+            <span>CM</span>
           </div>
         </div>
       </div>
@@ -220,11 +220,11 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
           <strong>Total Entities:</strong> {entities.length}
         </p>
         <p>
-          <strong>Total State Machines:</strong>{' '}
+          <strong>Total SMs:</strong>{' '}
           {entities.reduce((sum, e) => sum + e.stateMachines.length, 0)}
         </p>
         <p>
-          <strong>Total Concurrent Modes:</strong>{' '}
+          <strong>Total CMs:</strong>{' '}
           {entities.reduce(
             (sum, e) =>
               sum + e.stateMachines.reduce((s, sm) => s + sm.concurrentModes.length, 0),

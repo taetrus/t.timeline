@@ -71,7 +71,7 @@ function App() {
     <div className="app">
       <header className="app-header">
         <h1>Timeline Viewer</h1>
-        <p>Hierarchical State Machines with AI Assistant</p>
+        <p>Hierarchical tracking with AI Assistant</p>
       </header>
 
       <div className="app-content">
