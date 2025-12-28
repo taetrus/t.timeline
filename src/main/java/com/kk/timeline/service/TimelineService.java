@@ -82,12 +82,13 @@ public class TimelineService {
         SM sm = smRepository.findById(smId)
             .orElseThrow(() -> new IllegalArgumentException("SM not found: " + smId));
 
-        // Validate CM is fully contained within SM
+        // Note: CMs can extend beyond SM boundaries (may terminate after SM terminates)
+        // Only validate that CM starts within or after SM start
         CM cm = new CM(smId, startTime, endTime, name);
-        if (!cm.isFullyContainedIn(sm)) {
+        if (startTime.isBefore(sm.getStartTime())) {
             throw new IllegalStateException(
-                String.format("CM [%s, %s) must be fully contained within SM [%s, %s)",
-                    startTime, endTime, sm.getStartTime(), sm.getEndTime())
+                String.format("CM startTime (%s) must not be before SM startTime (%s)",
+                    startTime, sm.getStartTime())
             );
         }
 

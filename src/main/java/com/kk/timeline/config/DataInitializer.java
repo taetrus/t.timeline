@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Random;
 
 @Component
 @RequiredArgsConstructor
@@ -22,6 +23,7 @@ public class DataInitializer implements CommandLineRunner {
     private final ERepository eRepository;
     private final SMRepository smRepository;
     private final CMRepository cmRepository;
+    private final Random random = new Random(42); // Fixed seed for reproducibility
 
     @Override
     public void run(String... args) {
@@ -41,6 +43,8 @@ public class DataInitializer implements CommandLineRunner {
         log.info("  - SMs per entity: 3-4");
         log.info("  - CMs per entity: 2-3");
         log.info("  - Total duration per entity: 15-45 minutes");
+        log.info("  - SM duration: 5-12 minutes");
+        log.info("  - CM duration: 60-80% of parent SM, may extend beyond SM");
     }
 
     private void createEntityWithTimeline(int entityNumber, Instant baseTime) {
@@ -58,9 +62,11 @@ public class DataInitializer implements CommandLineRunner {
 
         for (int smIndex = 1; smIndex <= smCount; smIndex++) {
             // SM duration: 5-12 minutes
-            long smDuration = 5 + (entityNumber + smIndex) % 8;
+            long smDurationMinutes = 5 + random.nextInt(8); // 5-12 minutes
+            long smDurationSeconds = smDurationMinutes * 60 + random.nextInt(60); // Add random seconds
+
             Instant smStart = currentTime;
-            Instant smEnd = smStart.plus(smDuration, ChronoUnit.MINUTES);
+            Instant smEnd = smStart.plus(smDurationSeconds, ChronoUnit.SECONDS);
 
             SM sm = smRepository.save(new SM(
                 entity.getId(),
@@ -68,15 +74,34 @@ public class DataInitializer implements CommandLineRunner {
                 smEnd,
                 "SM" + ((entityNumber - 1) * 4 + smIndex)
             ));
-            log.info("  Created SM: {} [{} to {}] ({}min)",
-                sm.getName(), smStart, smEnd, smDuration);
+
+            String smDurationFormatted = formatDuration(smDurationSeconds);
+            log.info("  Created SM: {} [{} to {}] (duration: {})",
+                sm.getName(), smStart, smEnd, smDurationFormatted);
 
             // Add CM to some SMs (skip first SM, add to others)
-            if (smIndex > 1 && smDuration > 6) {
+            if (smIndex > 1 && smDurationMinutes > 6) {
                 // CM duration: 60-80% of SM duration
-                long cmDuration = (long) (smDuration * (0.6 + (smIndex % 3) * 0.1));
-                Instant cmStart = smStart.plus(1, ChronoUnit.MINUTES);
-                Instant cmEnd = cmStart.plus(cmDuration, ChronoUnit.MINUTES);
+                double cmPercentage = 0.6 + random.nextDouble() * 0.2; // 60-80%
+                long cmDurationSeconds = (long) (smDurationSeconds * cmPercentage);
+
+                // CM starts 30-60 seconds after SM starts
+                long cmStartOffset = 30 + random.nextInt(31); // 30-60 seconds
+                Instant cmStart = smStart.plus(cmStartOffset, ChronoUnit.SECONDS);
+
+                // CM may extend beyond SM end time
+                boolean extendsBeySM = random.nextBoolean(); // 50% chance
+                Instant cmEnd;
+                if (extendsBeySM && random.nextDouble() < 0.3) { // 30% of CMs extend beyond
+                    long extensionSeconds = random.nextInt(120); // 0-120 seconds beyond
+                    cmEnd = cmStart.plus(cmDurationSeconds + extensionSeconds, ChronoUnit.SECONDS);
+                } else {
+                    cmEnd = cmStart.plus(cmDurationSeconds, ChronoUnit.SECONDS);
+                    // Ensure CM doesn't exceed SM if not extending
+                    if (cmEnd.isAfter(smEnd)) {
+                        cmEnd = smEnd.minus(10, ChronoUnit.SECONDS);
+                    }
+                }
 
                 CM cm = cmRepository.save(new CM(
                     sm.getId(),
@@ -84,14 +109,28 @@ public class DataInitializer implements CommandLineRunner {
                     cmEnd,
                     "CM" + ((entityNumber - 1) * 3 + smIndex - 1)
                 ));
-                log.info("    Created CM: {} [{} to {}] ({}min)",
-                    cm.getName(), cmStart, cmEnd, cmDuration);
+
+                String cmDurationFormatted = formatDuration(ChronoUnit.SECONDS.between(cmStart, cmEnd));
+                String extendInfo = cmEnd.isAfter(smEnd) ? " (extends beyond SM)" : "";
+                log.info("    Created CM: {} [{} to {}] (duration: {}){}",
+                    cm.getName(), cmStart, cmEnd, cmDurationFormatted, extendInfo);
             }
 
             currentTime = smEnd;
         }
 
-        long totalDuration = ChronoUnit.MINUTES.between(entityStart, currentTime);
-        log.info("  Total duration for {}: {} minutes\n", entity.getName(), totalDuration);
+        long totalDurationSeconds = ChronoUnit.SECONDS.between(entityStart, currentTime);
+        String totalDurationFormatted = formatDuration(totalDurationSeconds);
+        log.info("  Total duration for {}: {}\n", entity.getName(), totalDurationFormatted);
+    }
+
+    private String formatDuration(long seconds) {
+        long minutes = seconds / 60;
+        long secs = seconds % 60;
+        if (minutes > 0) {
+            return String.format("%dm %ds", minutes, secs);
+        } else {
+            return String.format("%ds", secs);
+        }
     }
 }
