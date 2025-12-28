@@ -49,9 +49,10 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
     return end - start;
   };
 
-  const formatDate = (dateStr: string): string => {
+  const formatTime = (dateStr: string): string => {
     const date = new Date(dateStr);
-    return date.toISOString().split('T')[0];
+    // Format as HH:MM:SS for minute/hour scale data
+    return date.toISOString().split('T')[1].split('.')[0];
   };
 
   if (!timelineData || entities.length === 0) {
@@ -100,10 +101,10 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
 
         {/* Time labels */}
         <text x={TIMELINE_START} y="15" fontSize="12" fill="#666">
-          {formatDate(timelineData.minTime.toISOString())}
+          {formatTime(timelineData.minTime.toISOString())}
         </text>
         <text x={TIMELINE_START + GRAPH_WIDTH} y="15" fontSize="12" fill="#666" textAnchor="end">
-          {formatDate(timelineData.maxTime.toISOString())}
+          {formatTime(timelineData.maxTime.toISOString())}
         </text>
 
         {/* Render each entity */}
@@ -213,8 +214,11 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
 
       <div className="timeline-info">
         <p>
-          <strong>Timeline Range:</strong> {formatDate(timelineData.minTime.toISOString())} to{' '}
-          {formatDate(timelineData.maxTime.toISOString())}
+          <strong>Timeline Range:</strong> {formatTime(timelineData.minTime.toISOString())} to{' '}
+          {formatTime(timelineData.maxTime.toISOString())}
+        </p>
+        <p>
+          <strong>Duration:</strong> {Math.round((timelineData.maxTime.getTime() - timelineData.minTime.getTime()) / 60000)} minutes
         </p>
         <p>
           <strong>Total Entities:</strong> {entities.length}

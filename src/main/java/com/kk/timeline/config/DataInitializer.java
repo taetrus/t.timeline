@@ -27,117 +27,71 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         log.info("Initializing test data...");
 
-        // Create base time
-        Instant baseTime = Instant.parse("2024-01-01T00:00:00Z");
+        // Create base time - using current time for more realistic data
+        Instant baseTime = Instant.now();
 
-        // Create Entity 1
-        E entity1 = eRepository.save(new E("E1"));
-        log.info("Created entity: {}", entity1);
-
-        // Create SMs for E1
-        // SM1: Day 0-5 (5 days)
-        SM sm1 = smRepository.save(new SM(
-            entity1.getId(),
-            baseTime,
-            baseTime.plus(5, ChronoUnit.DAYS),
-            "SM1"
-        ));
-        log.info("Created SM: {}", sm1);
-
-        // SM2: Day 5-12 (7 days)
-        SM sm2 = smRepository.save(new SM(
-            entity1.getId(),
-            baseTime.plus(5, ChronoUnit.DAYS),
-            baseTime.plus(12, ChronoUnit.DAYS),
-            "SM2"
-        ));
-        log.info("Created SM: {}", sm2);
-
-        // SM3: Day 12-18 (6 days)
-        SM sm3 = smRepository.save(new SM(
-            entity1.getId(),
-            baseTime.plus(12, ChronoUnit.DAYS),
-            baseTime.plus(18, ChronoUnit.DAYS),
-            "SM3"
-        ));
-        log.info("Created SM: {}", sm3);
-
-        // Create CMs
-        // CM1: Inside SM2, from day 6-11 (5 days within SM2)
-        CM cm1 = cmRepository.save(new CM(
-            sm2.getId(),
-            baseTime.plus(6, ChronoUnit.DAYS),
-            baseTime.plus(11, ChronoUnit.DAYS),
-            "CM1"
-        ));
-        log.info("Created CM: {}", cm1);
-
-        // CM2: Inside SM3, from day 13-17 (4 days within SM3)
-        CM cm2 = cmRepository.save(new CM(
-            sm3.getId(),
-            baseTime.plus(13, ChronoUnit.DAYS),
-            baseTime.plus(17, ChronoUnit.DAYS),
-            "CM2"
-        ));
-        log.info("Created CM: {}", cm2);
-
-        // Create Entity 2
-        E entity2 = eRepository.save(new E("E2"));
-        log.info("Created entity: {}", entity2);
-
-        // Create SMs for E2
-        // SM4: Day 2-8 (6 days)
-        SM sm4 = smRepository.save(new SM(
-            entity2.getId(),
-            baseTime.plus(2, ChronoUnit.DAYS),
-            baseTime.plus(8, ChronoUnit.DAYS),
-            "SM4"
-        ));
-        log.info("Created SM: {}", sm4);
-
-        // SM5: Day 8-15 (7 days)
-        SM sm5 = smRepository.save(new SM(
-            entity2.getId(),
-            baseTime.plus(8, ChronoUnit.DAYS),
-            baseTime.plus(15, ChronoUnit.DAYS),
-            "SM5"
-        ));
-        log.info("Created SM: {}", sm5);
-
-        // Create CMs for E2
-        // CM3: Inside SM4, from day 3-7 (4 days within SM4)
-        CM cm3 = cmRepository.save(new CM(
-            sm4.getId(),
-            baseTime.plus(3, ChronoUnit.DAYS),
-            baseTime.plus(7, ChronoUnit.DAYS),
-            "CM3"
-        ));
-        log.info("Created CM: {}", cm3);
-
-        // CM4: Inside SM5, from day 10-14 (4 days within SM5)
-        CM cm4 = cmRepository.save(new CM(
-            sm5.getId(),
-            baseTime.plus(10, ChronoUnit.DAYS),
-            baseTime.plus(14, ChronoUnit.DAYS),
-            "CM4"
-        ));
-        log.info("Created CM: {}", cm4);
+        // Create 8 entities with similar SM/CM patterns
+        for (int i = 1; i <= 8; i++) {
+            createEntityWithTimeline(i, baseTime);
+        }
 
         log.info("Test data initialization complete!");
         log.info("Summary:");
-        log.info("  - Entities: 2 (E1, E2)");
-        log.info("  - State Machines: 5 (SM1-SM5)");
-        log.info("  - Concurrent Modes: 4 (CM1-CM4)");
-        log.info("\nTimeline for E1:");
-        log.info("  SM1: [2024-01-01T00:00:00Z, 2024-01-06T00:00:00Z)");
-        log.info("  SM2: [2024-01-06T00:00:00Z, 2024-01-13T00:00:00Z)");
-        log.info("    CM1: [2024-01-07T00:00:00Z, 2024-01-12T00:00:00Z)");
-        log.info("  SM3: [2024-01-13T00:00:00Z, 2024-01-19T00:00:00Z)");
-        log.info("    CM2: [2024-01-14T00:00:00Z, 2024-01-18T00:00:00Z)");
-        log.info("\nTimeline for E2:");
-        log.info("  SM4: [2024-01-03T00:00:00Z, 2024-01-09T00:00:00Z)");
-        log.info("    CM3: [2024-01-04T00:00:00Z, 2024-01-08T00:00:00Z)");
-        log.info("  SM5: [2024-01-09T00:00:00Z, 2024-01-16T00:00:00Z)");
-        log.info("    CM4: [2024-01-11T00:00:00Z, 2024-01-15T00:00:00Z)");
+        log.info("  - Entities: 8 (E1-E8)");
+        log.info("  - SMs per entity: 3-4");
+        log.info("  - CMs per entity: 2-3");
+        log.info("  - Total duration per entity: 15-45 minutes");
+    }
+
+    private void createEntityWithTimeline(int entityNumber, Instant baseTime) {
+        // Create entity
+        E entity = eRepository.save(new E("E" + entityNumber));
+        log.info("Created entity: {}", entity);
+
+        // Offset each entity's timeline slightly for variety
+        Instant entityStart = baseTime.plus(entityNumber * 2L, ChronoUnit.MINUTES);
+
+        // Create 3-4 SMs per entity
+        int smCount = 3 + (entityNumber % 2); // Alternates between 3 and 4 SMs
+
+        Instant currentTime = entityStart;
+
+        for (int smIndex = 1; smIndex <= smCount; smIndex++) {
+            // SM duration: 5-12 minutes
+            long smDuration = 5 + (entityNumber + smIndex) % 8;
+            Instant smStart = currentTime;
+            Instant smEnd = smStart.plus(smDuration, ChronoUnit.MINUTES);
+
+            SM sm = smRepository.save(new SM(
+                entity.getId(),
+                smStart,
+                smEnd,
+                "SM" + ((entityNumber - 1) * 4 + smIndex)
+            ));
+            log.info("  Created SM: {} [{} to {}] ({}min)",
+                sm.getName(), smStart, smEnd, smDuration);
+
+            // Add CM to some SMs (skip first SM, add to others)
+            if (smIndex > 1 && smDuration > 6) {
+                // CM duration: 60-80% of SM duration
+                long cmDuration = (long) (smDuration * (0.6 + (smIndex % 3) * 0.1));
+                Instant cmStart = smStart.plus(1, ChronoUnit.MINUTES);
+                Instant cmEnd = cmStart.plus(cmDuration, ChronoUnit.MINUTES);
+
+                CM cm = cmRepository.save(new CM(
+                    sm.getId(),
+                    cmStart,
+                    cmEnd,
+                    "CM" + ((entityNumber - 1) * 3 + smIndex - 1)
+                ));
+                log.info("    Created CM: {} [{} to {}] ({}min)",
+                    cm.getName(), cmStart, cmEnd, cmDuration);
+            }
+
+            currentTime = smEnd;
+        }
+
+        long totalDuration = ChronoUnit.MINUTES.between(entityStart, currentTime);
+        log.info("  Total duration for {}: {} minutes\n", entity.getName(), totalDuration);
     }
 }
