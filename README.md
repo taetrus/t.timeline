@@ -66,6 +66,21 @@ export OPENAI_BASE_URL=https://your-company-llm-endpoint.com/v1
 export OPENAI_MODEL=your-model-name
 ```
 
+```bash
+# For OpenRouter
+$env:OPENAI_API_KEY="XXX"
+$env:OPENAI_BASE_URL="https://openrouter.ai/api/v1"
+$env:OPENAI_MODEL="mistralai/devstral-2512:free"
+mvn spring-boot:run
+
+# For Timeline
+$env:OPENAI_API_KEY="XXX"
+$env:OPENAI_BASE_URL="https://openrouter.ai/api"
+$env:OPENAI_MODEL="mistralai/devstral-2512:free"
+mvn spring-boot:run
+```
+
+
 Or create a `.env` file in the root directory (add to `.gitignore`):
 
 ```properties

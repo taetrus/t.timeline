@@ -1,32 +1,20 @@
 package com.kk.timeline.ai;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.kk.timeline.service.TimelineService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class TimelineAIService {
 
+    private final ChatClient chatClient;
     private final TimelineService timelineService;
-    private final ObjectMapper objectMapper = new ObjectMapper();
-
-    @Value("${spring.ai.openai.api-key}")
-    private String apiKey;
-
-    @Value("${spring.ai.openai.base-url}")
-    private String baseUrl;
 
     @Value("${spring.ai.openai.chat.options.model}")
     private String model;
@@ -39,75 +27,86 @@ public class TimelineAIService {
 
     public String chat(String userMessage) {
         try {
-            // Create a context-aware prompt with current timeline data
-            var entities = timelineService.getAllEntities();
+            log.info("Processing chat message: {}", userMessage);
 
-            StringBuilder context = new StringBuilder();
-            context.append("You are an AI assistant for a timeline visualization system.\n\n");
-            context.append("Current system data:\n");
+            // Build context-aware prompt with current timeline data
+            String systemPrompt = buildSystemPrompt();
+            String fullPrompt = systemPrompt + "\n\nUser question: " + userMessage;
 
-            for (var entity : entities) {
-                context.append("- Entity: ").append(entity.getName()).append(" (ID: ").append(entity.getId()).append(")\n");
-                var sms = timelineService.getStateMachinesForEntity(entity.getId());
-                for (var sm : sms) {
-                    context.append("  - State Machine: ").append(sm.getName())
-                           .append(" (ID: ").append(sm.getId()).append(")")
-                           .append(" [").append(sm.getStartTime()).append(" to ").append(sm.getEndTime()).append("]\n");
-                    var cms = timelineService.getConcurrentModesForStateMachine(sm.getId());
-                    for (var cm : cms) {
-                        context.append("    - Concurrent Mode: ").append(cm.getName())
-                               .append(" (ID: ").append(cm.getId()).append(")")
-                               .append(" [").append(cm.getStartTime()).append(" to ").append(cm.getEndTime()).append("]\n");
-                    }
-                }
-            }
+            // Use Spring AI's ChatClient with OpenRouter
+            String response = chatClient.prompt()
+                    .user(fullPrompt)
+                    .options(OpenAiChatOptions.builder().
+                            withModel(model).
+                            withTemperature(temperature).
+                            withMaxTokens(maxTokens).
+                            build())
+                    .call()
+                    .content();
 
-            context.append("\nUser question: ").append(userMessage);
-            context.append("\n\nPlease provide a helpful and concise response based on the timeline data shown above.");
-
-            // Make direct HTTP call to OpenRouter/OpenAI API
-            return callChatAPI(context.toString());
+            log.info("AI response: {}", response);
+            return response;
 
         } catch (Exception e) {
             log.error("Error calling AI model", e);
-            return "I encountered an error processing your request. Error: " + e.getMessage();
+            return "I encountered an error processing your request: " + e.getMessage();
         }
     }
 
-    private String callChatAPI(String message) throws Exception {
-        RestTemplate restTemplate = new RestTemplate();
+    private String buildSystemPrompt() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("You are an AI assistant for a timeline visualization system that tracks hierarchical data:\n\n");
+        sb.append("Data Model:\n");
+        sb.append("- E (Entities): Top-level tracked objects\n");
+        sb.append("- SM: Time-bound intervals belonging to entities\n");
+        sb.append("  * SMs for an entity are non-overlapping and contiguous\n");
+        sb.append("  * Format: [startTime, endTime) - inclusive start, exclusive end\n");
+        sb.append("- CM: Time-bound intervals nested within SMs\n");
+        sb.append("  * CMs must be fully contained within their parent SM\n");
+        sb.append("  * At most one CM active at any instant per SM\n");
+        sb.append("  * Format: [startTime, endTime) - inclusive start, exclusive end\n\n");
 
-        // Prepare headers with OpenRouter-specific requirements
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(apiKey);
-        headers.set("HTTP-Referer", "https://github.com/timeline-viewer");
-        headers.set("X-Title", "Timeline Viewer");
+        sb.append("Time Format: ISO-8601 (e.g., \"2024-01-01T00:00:00Z\")\n\n");
 
-        // Prepare request body
-        ObjectNode requestBody = objectMapper.createObjectNode();
-        requestBody.put("model", model);
-        requestBody.put("temperature", temperature);
-        requestBody.put("max_tokens", maxTokens);
+        // Add current data context
+        sb.append("===== CURRENT SYSTEM DATA =====\n\n");
+        var entities = timelineService.getAllEntities();
 
-        ArrayNode messages = requestBody.putArray("messages");
-        ObjectNode userMsg = messages.addObject();
-        userMsg.put("role", "user");
-        userMsg.put("content", message);
+        if (entities.isEmpty()) {
+            sb.append("No entities exist in the system yet.\n");
+        } else {
+            for (var entity : entities) {
+                sb.append("Entity: ").append(entity.getName()).append(" (ID: ").append(entity.getId()).append(")\n");
+                var sms = timelineService.getStateMachinesForEntity(entity.getId());
 
-        HttpEntity<String> request = new HttpEntity<>(
-            objectMapper.writeValueAsString(requestBody),
-            headers
-        );
+                if (sms.isEmpty()) {
+                    sb.append("  No SMs\n");
+                } else {
+                    for (var sm : sms) {
+                        sb.append("  SM: ").append(sm.getName())
+                                .append(" (ID: ").append(sm.getId()).append(")")
+                                .append(" [").append(sm.getStartTime()).append(" to ").append(sm.getEndTime()).append("]\n");
 
-        // Call the API
-        String url = baseUrl + "/chat/completions";
-        log.info("Calling OpenRouter API at: {}", url);
+                        var cms = timelineService.getConcurrentModesForStateMachine(sm.getId());
+                        if (cms.isEmpty()) {
+                            sb.append("    No CMs\n");
+                        } else {
+                            for (var cm : cms) {
+                                sb.append("    CM: ").append(cm.getName())
+                                        .append(" (ID: ").append(cm.getId()).append(")")
+                                        .append(" [").append(cm.getStartTime()).append(" to ").append(cm.getEndTime()).append("]\n");
+                            }
+                        }
+                    }
+                }
+                sb.append("\n");
+            }
+        }
 
-        String response = restTemplate.postForObject(url, request, String.class);
+        sb.append("===== END OF SYSTEM DATA =====\n\n");
+        sb.append("Please provide helpful, concise responses based on the timeline data shown above.\n");
+        sb.append("If asked about data not present, indicate that it doesn't exist in the current system.\n");
 
-        // Parse response
-        JsonNode responseJson = objectMapper.readTree(response);
-        return responseJson.path("choices").get(0).path("message").path("content").asText();
+        return sb.toString();
     }
 }

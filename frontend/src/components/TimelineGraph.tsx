@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Entity, StateMachine, ConcurrentMode } from '../types';
+import { Entity } from '../types';
 import './TimelineGraph.css';
 
 interface TimelineGraphProps {

@@ -5,7 +5,8 @@
       "Bash(mvn:*)",
       "Bash(curl:*)",
       "Bash(dir:*)",
-      "Bash(where:*)"
+      "Bash(where:*)",
+      "Bash(findstr:*)"
     ]
   }
 }
