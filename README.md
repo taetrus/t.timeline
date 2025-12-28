@@ -60,10 +60,16 @@ export OPENAI_API_KEY=your-openrouter-api-key
 export OPENAI_BASE_URL=https://openrouter.ai/api/v1
 export OPENAI_MODEL=qwen/qvq-72b-preview
 
+$env:OPENAI_API_KEY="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"; $env:OPENAI_BASE_URL="https://openrouter.ai/api/v1"; $env:OPENAI_MODEL="mistralai/devstral-2512:free"; mvn spring-boot:run
+
+
 # For company LLM (OpenAI-compatible endpoint)
 export OPENAI_API_KEY=your-company-api-key
 export OPENAI_BASE_URL=https://your-company-llm-endpoint.com/v1
 export OPENAI_MODEL=your-model-name
+
+$env:OPENAI_API_KEY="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"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="mistralai/devstral-2512:free"; mvn spring-boot:run
+
 ```
 
 ```bash
