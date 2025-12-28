@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: timeline
+
+  # Database Configuration
+  datasource:
+    url: jdbc:h2:mem:timelinedb
+    driverClassName: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+
+  h2:
+    console:
+      enabled: true
+
+  # OpenRouter/OpenAI API Configuration
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:your-api-key-here}
+      base-url: ${OPENAI_BASE_URL:https://openrouter.ai/api}
+      chat:
+        options:
+          model: ${OPENAI_MODEL:mistralai/devstral-2512:free}
+          temperature: 0.7
+          max-tokens: 500
+
+# OpenRouter Headers Configuration
+app:
+  openrouter:
+    referer: https://github.com/timeline-viewer
+    title: Timeline Viewer
