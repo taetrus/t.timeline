@@ -70,22 +70,22 @@ public class TimelineAIService {
 
             // Configure options with function calling
             OpenAiChatOptions options = OpenAiChatOptions.builder()
-                .withModel(model)
-                .withTemperature(temperature)
-                .withMaxTokens(maxTokens)
-                .withFunction("getAllEntities")
-                .withFunction("getEntityById")
-                .withFunction("getStateMachinesForEntity")
-                .withFunction("getConcurrentModesForStateMachine")
-                .withFunction("createEntity")
-                .withFunction("createStateMachine")
-                .withFunction("createConcurrentMode")
+                .model(model)
+                .temperature(temperature)
+                .maxTokens(maxTokens)
+                .function("getAllEntities")
+                .function("getEntityById")
+                .function("getStateMachinesForEntity")
+                .function("getConcurrentModesForStateMachine")
+                .function("createEntity")
+                .function("createStateMachine")
+                .function("createConcurrentMode")
                 .build();
 
             // Call the chat model
             Prompt prompt = new Prompt(messages, options);
             ChatResponse chatResponse = chatModel.call(prompt);
-            String response = chatResponse.getResult().getOutput().getContent();
+            String response = chatResponse.getResult().getOutput().getText();
 
             log.info("AI response: {}", response);
             return response;
