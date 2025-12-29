@@ -165,14 +165,15 @@ The application uses **function calling** (NOT context-based prompting) to enabl
 ```
 User Query → AIController → TimelineAIService.chat()
     ↓
-ChatClient.prompt()
-  .system(systemPrompt)
-  .user(userMessage)
-  .options(OpenAiChatOptions.builder()
-    .withFunction("getAllEntities")
-    .withFunction("getEntityById")
-    ... // All 7 functions registered
-  )
+Build Prompt with Messages (SystemMessage, UserMessage)
+    ↓
+Configure OpenAiChatOptions with:
+  - Model, temperature, max tokens
+  - .withFunction("getAllEntities")
+  - .withFunction("getEntityById")
+  - ... // All 7 functions registered
+    ↓
+chatModel.call(prompt)
     ↓
 LLM decides which function(s) to call
     ↓
@@ -181,13 +182,15 @@ Spring AI invokes Java function via @Bean
 Function queries TimelineService → Repository → Database
     ↓
 Result returned to LLM → LLM generates response → User
+    ↓
+Extract response: chatResponse.getResult().getOutput().getContent()
 ```
 
 #### Key Files for AI Integration
 
-- **`TimelineAIService.java`**: Main service, configures ChatClient with function calling
+- **`TimelineAIService.java`**: Main service, uses ChatModel with function calling
 - **`TimelineFunctions.java`**: Defines 7 functions as Spring @Beans with @Description
-- **`ChatClientConfiguration.java`**: Creates ChatClient bean + RestClientCustomizer for OpenRouter headers
+- **`ChatClientConfiguration.java`**: Configures RestClientCustomizer for OpenRouter headers (ChatModel is auto-configured)
 - **`OpenRouterHeadersProperties.java`**: Configures HTTP-Referer and X-Title headers (REQUIRED by OpenRouter)
 - **`application.yml`**: AI config (api-key, base-url, model, temperature, max-tokens)
 
@@ -374,8 +377,14 @@ const { data } = await api.getEntities();
 ### Spring AI Version
 - **Current**: Spring AI 1.1.2 (stable release)
 - **Note**: Function calling API is stable and production-ready
-- **Package**: Use `org.springframework.ai.chat.client.ChatClient`
-- **API**: `.withModel()`, `.content()`, `.withFunction()`
+- **Core Package**: `org.springframework.ai.chat.model.ChatModel`
+- **Key Classes**:
+  - `ChatModel` - Main interface for chat interactions
+  - `Prompt` - Wraps messages and options
+  - `SystemMessage`, `UserMessage` - Message types
+  - `ChatResponse` - Contains LLM response
+  - `OpenAiChatOptions` - Configure model, temperature, functions
+- **Function Calling**: Use `.withFunction("functionName")` in OpenAiChatOptions
 
 ### OpenRouter Configuration
 - **Headers required**: HTTP-Referer, X-Title
@@ -406,11 +415,11 @@ public Function<...> myNewFunction() { ... }
 // TimelineAIService.java - FORGOT to add .withFunction("myNewFunction")
 ```
 
-✅ **Correct**: Always add to ChatClient options
+✅ **Correct**: Always add to OpenAiChatOptions
 ```java
-.options(OpenAiChatOptions.builder()
+OpenAiChatOptions options = OpenAiChatOptions.builder()
     .withFunction("myNewFunction")  // ← Add this
-    .build())
+    .build();
 ```
 
 ### 3. Incorrect Time Format
@@ -431,9 +440,9 @@ RestTemplate restTemplate = new RestTemplate();
 // Missing HTTP-Referer and X-Title → HTTP 405
 ```
 
-✅ **Correct**: Use ChatClient which has customizer applied
+✅ **Correct**: Use ChatModel which has customizer applied
 ```java
-chatClient.prompt().user(message).call().content();  // OK
+chatModel.call(prompt);  // RestClientCustomizer automatically adds headers
 ```
 
 ### 5. Mutating Domain Objects Without Transactions
