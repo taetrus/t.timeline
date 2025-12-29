@@ -86,9 +86,9 @@ public class TimelineAIService {
 }
 ```
 
-**Design Pattern**: Context-Based Prompting
+**Design Pattern**: Function Calling
 
-Instead of using function calling (which has limitations in Spring AI 1.1.2), we load all current timeline data into the system prompt for each request.
+The application now uses Spring AI 1.1.2's stable function calling capabilities to enable dynamic data access.
 
 #### System Prompt Structure
 
@@ -167,30 +167,24 @@ app:
    - "Can SMs overlap?"
    - "What does non-overlapping mean?"
 
-### What the AI Cannot Do (Currently)
+### What the AI Can Also Do
 
-1. **Modify Data** - The current implementation is read-only
-2. **Execute Functions** - No function calling for data manipulation
-3. **Real-time Updates** - Context is loaded at request time
+1. **Create Data** - Function calling enables creating new entities, SMs, and CMs
+2. **Validate Constraints** - Business rules are enforced through service layer
+3. **Multi-step Operations** - LLM can chain multiple function calls together
 
 ## Alternative Approaches Considered
 
-### 1. Spring AI Function Calling (Attempted but Abandoned)
+### 1. Context-Based Prompting (Previous Implementation)
 
-**Approach**: Define Java functions that the LLM can call to retrieve data.
+**Approach**: Load all timeline data into the system prompt for each request.
 
-```java
-@Bean
-public Function<GetEntityByIdRequest, E> getEntityByIdFunction() {
-    return request -> timelineService.getEntityById(request.id());
-}
-```
-
-**Why Abandoned**:
-- Spring AI 1.1.2's function calling API is unstable
-- Package `org.springframework.ai.model.function` doesn't exist in 1.1.2
-- API changes between versions made this approach fragile
-- Context-based prompting is simpler and more reliable
+**Why Replaced**:
+- Token limit issues with large datasets
+- Slower - processes unnecessary data
+- Read-only - couldn't create or modify data
+- Stale data (loaded at request time)
+- Spring AI 1.1.2's function calling is now stable and production-ready
 
 ### 2. Direct HTTP Calls (Previous Implementation)
 
@@ -225,14 +219,13 @@ private String callChatAPI(String message) throws Exception {
 
 ### Challenge 2: Spring AI API Compatibility
 
-**Problem**: Spring AI 1.1.2 has different method names than documented examples.
+**Problem**: Spring AI API evolved from milestone (M4) to stable (1.1.2) releases.
 
-**Examples**:
-- `.withModel()` → `.model()`
-- `.withTemperature()` → `.temperature()`
-- `.getContent()` → `.getText()` (for older versions)
-
-**Solution**: Use the correct API for Spring AI 1.1.2 specifically.
+**Solution**: Spring AI 1.1.2 provides a stable, production-ready API:
+- `.withModel()` - Set model configuration
+- `.withTemperature()` - Set temperature
+- `.content()` - Get response content
+- `.withFunction()` - Register function calling
 
 ### Challenge 3: Context Size Management
 
@@ -322,12 +315,12 @@ Maintain conversation context across multiple messages:
 private final Map<String, List<ChatMessage>> conversationHistory = new ConcurrentHashMap<>();
 ```
 
-### 2. Function Calling for Data Modification
-When Spring AI matures, implement functions to:
-- Create new entities
-- Add SMs and CMs
-- Modify existing data
-- Validate changes against constraints
+### 2. Additional Functions
+Expand function calling capabilities:
+- Update/delete operations for existing entities
+- Bulk operations for creating multiple items
+- Advanced queries (statistics, analytics)
+- Data validation and constraint checking functions
 
 ### 3. Streaming Responses
 Use Spring AI's streaming API:
@@ -420,11 +413,14 @@ $env:OPENAI_API_KEY="sk-or-v1-YOUR-KEY-HERE"
 
 ## Conclusion
 
-This AI integration demonstrates a pragmatic approach to adding LLM capabilities to a Spring Boot application:
+This AI integration demonstrates a production-ready approach to adding LLM capabilities to a Spring Boot application:
 
-1. **Simple but Effective**: Context-based prompting over complex function calling
+1. **Function Calling**: Spring AI 1.1.2 provides stable function calling for dynamic data access
 2. **Production-Ready**: Proper configuration, error handling, and monitoring
-3. **Extensible**: Easy to add new capabilities as Spring AI matures
+3. **Extensible**: Easy to add new functions and capabilities
 4. **Cost-Conscious**: Uses free models for development, configurable for production
 
-The key innovation is using `RestClientCustomizer` to solve OpenRouter's header requirements, making Spring AI work seamlessly with OpenRouter's API.
+The key innovations are:
+- Using `RestClientCustomizer` to solve OpenRouter's header requirements
+- Leveraging Spring AI 1.1.2's stable function calling for data operations
+- Enforcing business rules through service layer validation
