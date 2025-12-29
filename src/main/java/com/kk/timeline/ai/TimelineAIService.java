@@ -68,20 +68,11 @@ public class TimelineAIService {
                 new UserMessage(userMessage)
             );
 
-            // Configure options with function calling
+            // Configure options (function calling is auto-discovered from @Bean functions)
             OpenAiChatOptions options = OpenAiChatOptions.builder()
                 .model(model)
                 .temperature(temperature)
                 .maxTokens(maxTokens)
-                .functions(java.util.Set.of(
-                    "getAllEntities",
-                    "getEntityById",
-                    "getStateMachinesForEntity",
-                    "getConcurrentModesForStateMachine",
-                    "createEntity",
-                    "createStateMachine",
-                    "createConcurrentMode"
-                ))
                 .build();
 
             // Call the chat model
