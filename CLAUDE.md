@@ -8,7 +8,7 @@
 
 - **Repository**: t.timeline
 - **Primary Language**: Java 21 (Backend), TypeScript (Frontend)
-- **Framework**: Spring Boot 3.5.9, Spring AI 1.0.0-M4, React 18
+- **Framework**: Spring Boot 3.5.9, Spring AI 1.1.2, React 18
 - **Database**: H2 (in-memory)
 - **AI Integration**: Spring AI with OpenRouter API
 - **Build Tools**: Maven (backend), Vite (frontend)
@@ -146,7 +146,7 @@ public class CM {
 
 ## AI Integration Architecture
 
-### Current Implementation: Spring AI Function Calling (1.0.0-M4)
+### Current Implementation: Spring AI Function Calling (1.1.2)
 
 The application uses **function calling** (NOT context-based prompting) to enable the LLM to interact with timeline data.
 
@@ -371,11 +371,11 @@ const { data } = await api.getEntities();
 
 **Impact**: All existing documentation references to "days" should be interpreted as "minutes/seconds" in current implementation.
 
-### Spring AI Version (CRITICAL)
-- **Current**: Spring AI 1.0.0-M4 (milestone release)
-- **Note**: Function calling API differs between versions
-- **Package**: Use `org.springframework.ai.chat.client.ChatClient`, NOT older packages
-- **API changes**: `.withModel()` (not `.model()`), `.content()` (not `.getText()`)
+### Spring AI Version
+- **Current**: Spring AI 1.1.2 (stable release)
+- **Note**: Function calling API is stable and production-ready
+- **Package**: Use `org.springframework.ai.chat.client.ChatClient`
+- **API**: `.withModel()`, `.content()`, `.withFunction()`
 
 ### OpenRouter Configuration
 - **Headers required**: HTTP-Referer, X-Title
@@ -568,7 +568,7 @@ curl -X POST http://localhost:8080/api/ai/chat \
 
 ### Backend (pom.xml)
 - Spring Boot: 3.5.9
-- Spring AI: 1.0.0-M4 (milestone)
+- Spring AI: 1.1.2 (stable)
 - Java: 21
 - Database: H2 (runtime)
 - Lombok: (optional, compile-time)
