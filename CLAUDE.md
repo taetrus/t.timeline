@@ -169,9 +169,7 @@ Build Prompt with Messages (SystemMessage, UserMessage)
     ↓
 Configure OpenAiChatOptions with:
   - .model(), .temperature(), .maxTokens()
-  - .function("getAllEntities")
-  - .function("getEntityById")
-  - ... // All 7 functions registered
+  - .functions(Set.of("getAllEntities", "getEntityById", ...))
     ↓
 chatModel.call(prompt)
     ↓
@@ -269,7 +267,11 @@ npm run dev
 4. Register in `TimelineAIService.java`:
    ```java
    OpenAiChatOptions options = OpenAiChatOptions.builder()
-       .function("myFunction")  // Bean name
+       .functions(Set.of(
+           "existingFunction1",
+           "existingFunction2",
+           "myFunction"  // ← Add new function to set
+       ))
        .build();
    ```
 5. Test via chat interface
@@ -386,7 +388,7 @@ const { data } = await api.getEntities();
   - `SystemMessage`, `UserMessage` - Message types
   - `ChatResponse` - Contains LLM response
   - `OpenAiChatOptions` - Configure model, temperature, functions
-- **Function Calling**: Use `.function("functionName")` in OpenAiChatOptions builder
+- **Function Calling**: Use `.functions(Set.of("functionName1", "functionName2", ...))` in OpenAiChatOptions builder
 
 ### OpenRouter Configuration
 - **Headers required**: HTTP-Referer, X-Title
@@ -414,13 +416,13 @@ createStateMachine(1L, "SM2", "10:10", "10:20");  // OK
 @Bean
 public Function<...> myNewFunction() { ... }
 
-// TimelineAIService.java - FORGOT to add .function("myNewFunction")
+// TimelineAIService.java - FORGOT to add "myNewFunction" to .functions() set
 ```
 
-✅ **Correct**: Always add to OpenAiChatOptions
+✅ **Correct**: Always add to functions set
 ```java
 OpenAiChatOptions options = OpenAiChatOptions.builder()
-    .function("myNewFunction")  // ← Add this
+    .functions(Set.of("existingFunc1", "existingFunc2", "myNewFunction"))  // ← Add to set
     .build();
 ```
 
