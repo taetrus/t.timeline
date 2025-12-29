@@ -9,17 +9,19 @@ import com.kk.timeline.domain.E;
 import com.kk.timeline.domain.SM;
 import com.kk.timeline.service.TimelineService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.ai.model.function.FunctionCallback;
+import org.springframework.ai.model.function.FunctionCallbackWrapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Description;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.function.Function;
 
 /**
  * Spring AI Function Calling definitions for Timeline operations.
  * These functions can be invoked by the LLM to query and manipulate timeline data.
+ *
+ * Using FunctionCallback with explicit names to ensure LLM compatibility.
  */
 @Configuration
 @RequiredArgsConstructor
@@ -30,58 +32,114 @@ public class TimelineFunctions {
     // ==================== Query Functions ====================
 
     @Bean
-    @Description("Get all entities in the timeline system")
-    public Function<EmptyRequest, List<E>> getAllEntities() {
-        return request -> timelineService.getAllEntities();
+    public FunctionCallback getAllEntities() {
+        return FunctionCallbackWrapper.builder(new java.util.function.Function<EmptyRequest, List<E>>() {
+            @Override
+            public List<E> apply(EmptyRequest request) {
+                return timelineService.getAllEntities();
+            }
+        })
+        .withName("getAllEntities")
+        .withDescription("Get all entities in the timeline system")
+        .withInputType(EmptyRequest.class)
+        .build();
     }
 
     @Bean
-    @Description("Get a specific entity by its ID")
-    public Function<GetEntityRequest, E> getEntityById() {
-        return request -> timelineService.getEntityById(request.id())
-            .orElseThrow(() -> new IllegalArgumentException("Entity not found with ID: " + request.id()));
+    public FunctionCallback getEntityById() {
+        return FunctionCallbackWrapper.builder(new java.util.function.Function<GetEntityRequest, E>() {
+            @Override
+            public E apply(GetEntityRequest request) {
+                return timelineService.getEntityById(request.id())
+                    .orElseThrow(() -> new IllegalArgumentException("Entity not found with ID: " + request.id()));
+            }
+        })
+        .withName("getEntityById")
+        .withDescription("Get a specific entity by its ID")
+        .withInputType(GetEntityRequest.class)
+        .build();
     }
 
     @Bean
-    @Description("Get all SMs for a specific entity")
-    public Function<GetSMsRequest, List<SM>> getStateMachinesForEntity() {
-        return request -> timelineService.getStateMachinesForEntity(request.entityId());
+    public FunctionCallback getStateMachinesForEntity() {
+        return FunctionCallbackWrapper.builder(new java.util.function.Function<GetSMsRequest, List<SM>>() {
+            @Override
+            public List<SM> apply(GetSMsRequest request) {
+                return timelineService.getStateMachinesForEntity(request.entityId());
+            }
+        })
+        .withName("getStateMachinesForEntity")
+        .withDescription("Get all SMs for a specific entity")
+        .withInputType(GetSMsRequest.class)
+        .build();
     }
 
     @Bean
-    @Description("Get all CMs for a specific SM")
-    public Function<GetCMsRequest, List<CM>> getConcurrentModesForStateMachine() {
-        return request -> timelineService.getConcurrentModesForStateMachine(request.smId());
+    public FunctionCallback getConcurrentModesForStateMachine() {
+        return FunctionCallbackWrapper.builder(new java.util.function.Function<GetCMsRequest, List<CM>>() {
+            @Override
+            public List<CM> apply(GetCMsRequest request) {
+                return timelineService.getConcurrentModesForStateMachine(request.smId());
+            }
+        })
+        .withName("getConcurrentModesForStateMachine")
+        .withDescription("Get all CMs for a specific SM")
+        .withInputType(GetCMsRequest.class)
+        .build();
     }
 
     // ==================== Create Functions ====================
 
     @Bean
-    @Description("Create a new entity in the timeline system")
-    public Function<CreateEntityRequest, E> createEntity() {
-        return request -> timelineService.createEntity(request.name());
+    public FunctionCallback createEntity() {
+        return FunctionCallbackWrapper.builder(new java.util.function.Function<CreateEntityRequest, E>() {
+            @Override
+            public E apply(CreateEntityRequest request) {
+                return timelineService.createEntity(request.name());
+            }
+        })
+        .withName("createEntity")
+        .withDescription("Create a new entity in the timeline system")
+        .withInputType(CreateEntityRequest.class)
+        .build();
     }
 
     @Bean
-    @Description("Create a new SM for an entity. SMs must be non-overlapping and contiguous within an entity. Time format: ISO-8601 (e.g., 2024-01-01T10:00:00Z)")
-    public Function<CreateSMRequest, SM> createStateMachine() {
-        return request -> timelineService.createStateMachine(
-            request.entityId(),
-            request.name(),
-            Instant.parse(request.startTime()),
-            Instant.parse(request.endTime())
-        );
+    public FunctionCallback createStateMachine() {
+        return FunctionCallbackWrapper.builder(new java.util.function.Function<CreateSMRequest, SM>() {
+            @Override
+            public SM apply(CreateSMRequest request) {
+                return timelineService.createStateMachine(
+                    request.entityId(),
+                    request.name(),
+                    Instant.parse(request.startTime()),
+                    Instant.parse(request.endTime())
+                );
+            }
+        })
+        .withName("createStateMachine")
+        .withDescription("Create a new SM for an entity. SMs must be non-overlapping and contiguous within an entity. Time format: ISO-8601 (e.g., 2024-01-01T10:00:00Z)")
+        .withInputType(CreateSMRequest.class)
+        .build();
     }
 
     @Bean
-    @Description("Create a new CM within an SM. CMs must start at or after the SM start time but may extend beyond SM end time. Time format: ISO-8601 (e.g., 2024-01-01T10:00:00Z)")
-    public Function<CreateCMRequest, CM> createConcurrentMode() {
-        return request -> timelineService.createConcurrentMode(
-            request.smId(),
-            request.name(),
-            Instant.parse(request.startTime()),
-            Instant.parse(request.endTime())
-        );
+    public FunctionCallback createConcurrentMode() {
+        return FunctionCallbackWrapper.builder(new java.util.function.Function<CreateCMRequest, CM>() {
+            @Override
+            public CM apply(CreateCMRequest request) {
+                return timelineService.createConcurrentMode(
+                    request.smId(),
+                    request.name(),
+                    Instant.parse(request.startTime()),
+                    Instant.parse(request.endTime())
+                );
+            }
+        })
+        .withName("createConcurrentMode")
+        .withDescription("Create a new CM within an SM. CMs must start at or after the SM start time but may extend beyond SM end time. Time format: ISO-8601 (e.g., 2024-01-01T10:00:00Z)")
+        .withInputType(CreateCMRequest.class)
+        .build();
     }
 
     // ==================== Request DTOs ====================
