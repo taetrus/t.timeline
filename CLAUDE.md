@@ -168,9 +168,9 @@ User Query → AIController → TimelineAIService.chat()
 Build Prompt with Messages (SystemMessage, UserMessage)
     ↓
 Configure OpenAiChatOptions with:
-  - Model, temperature, max tokens
-  - .withFunction("getAllEntities")
-  - .withFunction("getEntityById")
+  - .model(), .temperature(), .maxTokens()
+  - .function("getAllEntities")
+  - .function("getEntityById")
   - ... // All 7 functions registered
     ↓
 chatModel.call(prompt)
@@ -183,7 +183,7 @@ Function queries TimelineService → Repository → Database
     ↓
 Result returned to LLM → LLM generates response → User
     ↓
-Extract response: chatResponse.getResult().getOutput().getContent()
+Extract response: chatResponse.getResult().getOutput().getText()
 ```
 
 #### Key Files for AI Integration
@@ -268,7 +268,9 @@ npm run dev
    ```
 4. Register in `TimelineAIService.java`:
    ```java
-   .withFunction("myFunction")  // Bean name
+   OpenAiChatOptions options = OpenAiChatOptions.builder()
+       .function("myFunction")  // Bean name
+       .build();
    ```
 5. Test via chat interface
 
@@ -384,7 +386,7 @@ const { data } = await api.getEntities();
   - `SystemMessage`, `UserMessage` - Message types
   - `ChatResponse` - Contains LLM response
   - `OpenAiChatOptions` - Configure model, temperature, functions
-- **Function Calling**: Use `.withFunction("functionName")` in OpenAiChatOptions
+- **Function Calling**: Use `.function("functionName")` in OpenAiChatOptions builder
 
 ### OpenRouter Configuration
 - **Headers required**: HTTP-Referer, X-Title
@@ -412,13 +414,13 @@ createStateMachine(1L, "SM2", "10:10", "10:20");  // OK
 @Bean
 public Function<...> myNewFunction() { ... }
 
-// TimelineAIService.java - FORGOT to add .withFunction("myNewFunction")
+// TimelineAIService.java - FORGOT to add .function("myNewFunction")
 ```
 
 ✅ **Correct**: Always add to OpenAiChatOptions
 ```java
 OpenAiChatOptions options = OpenAiChatOptions.builder()
-    .withFunction("myNewFunction")  // ← Add this
+    .function("myNewFunction")  // ← Add this
     .build();
 ```
 
