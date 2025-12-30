@@ -2,17 +2,24 @@ package com.kk.timeline.ai;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class TimelineAIService {
 
-    private final ChatClient chatClient;
+    private final ChatModel chatModel;
 
     @Value("${spring.ai.openai.chat.options.model}")
     private String model;
@@ -54,24 +61,32 @@ public class TimelineAIService {
                 Always provide helpful, concise responses based on the data retrieved from function calls.
                 """;
 
-            // Use ChatClient with function calling enabled
-            String response = chatClient.prompt()
-                .system(systemPrompt)
-                .user(userMessage)
-                .options(OpenAiChatOptions.builder()
-                    .withModel(model)
-                    .withTemperature(temperature)
-                    .withMaxTokens(maxTokens)
-                    .withFunction("getAllEntities")
-                    .withFunction("getEntityById")
-                    .withFunction("getStateMachinesForEntity")
-                    .withFunction("getConcurrentModesForStateMachine")
-                    .withFunction("createEntity")
-                    .withFunction("createStateMachine")
-                    .withFunction("createConcurrentMode")
-                    .build())
-                .call()
-                .content();
+            // Build messages
+            List<Message> messages = List.of(
+                new SystemMessage(systemPrompt),
+                new UserMessage(userMessage)
+            );
+
+            // Configure options with tool names referencing function beans
+            OpenAiChatOptions options = OpenAiChatOptions.builder()
+                .model(model)
+                .temperature(temperature)
+                .maxTokens(maxTokens)
+                .toolNames(
+                    "getAllEntities",
+                    "getEntityById",
+                    "getStateMachinesForEntity",
+                    "getConcurrentModesForStateMachine",
+                    "createEntity",
+                    "createStateMachine",
+                    "createConcurrentMode"
+                )
+                .build();
+
+            // Call the chat model
+            Prompt prompt = new Prompt(messages, options);
+            ChatResponse chatResponse = chatModel.call(prompt);
+            String response = chatResponse.getResult().getOutput().getText();
 
             log.info("AI response: {}", response);
             return response;

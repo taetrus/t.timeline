@@ -189,7 +189,7 @@ Re-render UI
 
 ### Backend
 - **Spring Boot 3.5.9**: Web framework
-- **Spring AI 1.1.2**: LLM integration with function calling
+- **Spring AI 1.1.2 (stable)**: LLM integration with function calling
 - **Spring Data JPA**: Database abstraction
 - **H2 Database**: In-memory database for development
 - **Lombok**: Reduces boilerplate code

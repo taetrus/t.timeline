@@ -8,7 +8,7 @@
 
 - **Repository**: t.timeline
 - **Primary Language**: Java 21 (Backend), TypeScript (Frontend)
-- **Framework**: Spring Boot 3.5.9, Spring AI 1.0.0-M4, React 18
+- **Framework**: Spring Boot 3.5.9, Spring AI 1.1.2, React 18
 - **Database**: H2 (in-memory)
 - **AI Integration**: Spring AI with OpenRouter API
 - **Build Tools**: Maven (backend), Vite (frontend)
@@ -146,7 +146,7 @@ public class CM {
 
 ## AI Integration Architecture
 
-### Current Implementation: Spring AI Function Calling (1.0.0-M4)
+### Current Implementation: Spring AI Function Calling (1.1.2)
 
 The application uses **function calling** (NOT context-based prompting) to enable the LLM to interact with timeline data.
 
@@ -165,31 +165,41 @@ The application uses **function calling** (NOT context-based prompting) to enabl
 ```
 User Query → AIController → TimelineAIService.chat()
     ↓
-ChatClient.prompt()
-  .system(systemPrompt)
-  .user(userMessage)
-  .options(OpenAiChatOptions.builder()
-    .withFunction("getAllEntities")
-    .withFunction("getEntityById")
-    ... // All 7 functions registered
-  )
+Build Prompt with Messages (SystemMessage, UserMessage)
+    ↓
+Configure OpenAiChatOptions with:
+  - .model(), .temperature(), .maxTokens()
+  - .toolNames() - registers function bean names for LLM to call
+    ↓
+chatModel.call(prompt)
     ↓
 LLM decides which function(s) to call
     ↓
-Spring AI invokes Java function via @Bean
+Spring AI resolves and invokes Java function via bean name
     ↓
 Function queries TimelineService → Repository → Database
     ↓
 Result returned to LLM → LLM generates response → User
+    ↓
+Extract response: chatResponse.getResult().getOutput().getText()
 ```
+
+**How Tool Registration Works (Spring AI 1.1.2):**
+- Function `@Bean` methods that return `Function<Request, Response>` are defined in `TimelineFunctions.java`
+- The bean **method name** becomes the function/tool name (e.g., `getAllEntities`)
+- The `@Description` annotation provides the function description to the LLM
+- Jackson annotations on request DTOs generate JSON schemas
+- Bean names must be registered using `.toolNames()` in `OpenAiChatOptions` for the LLM to invoke them
+- Spring AI's `SpringBeanToolCallbackResolver` dynamically resolves and wraps these beans at runtime
 
 #### Key Files for AI Integration
 
-- **`TimelineAIService.java`**: Main service, configures ChatClient with function calling
-- **`TimelineFunctions.java`**: Defines 7 functions as Spring @Beans with @Description
-- **`ChatClientConfiguration.java`**: Creates ChatClient bean + RestClientCustomizer for OpenRouter headers
+- **`TimelineAIService.java`**: Main service, uses ChatModel with auto-discovered functions
+- **`TimelineFunctions.java`**: Defines 7 functions as @Bean + @Description (auto-discovered)
+- **`ChatClientConfiguration.java`**: Configures RestClientCustomizer for OpenRouter headers (ChatModel is auto-configured)
 - **`OpenRouterHeadersProperties.java`**: Configures HTTP-Referer and X-Title headers (REQUIRED by OpenRouter)
 - **`application.yml`**: AI config (api-key, base-url, model, temperature, max-tokens)
+- **`pom.xml`**: Uses `spring-ai-starter-model-openai` for auto-configuration
 
 ### OpenRouter Integration Pattern (CRITICAL)
 
@@ -263,11 +273,23 @@ npm run dev
        return request -> timelineService.myMethod(request.param());
    }
    ```
-4. Register in `TimelineAIService.java`:
+4. Register the bean name in `TimelineAIService.java` by adding it to `.toolNames()`:
    ```java
-   .withFunction("myFunction")  // Bean name
+   OpenAiChatOptions options = OpenAiChatOptions.builder()
+       .model(model)
+       .temperature(temperature)
+       .maxTokens(maxTokens)
+       .toolNames(
+           "getAllEntities",
+           "getEntityById",
+           // ... other tools ...
+           "myFunction"  // Add your new function here
+       )
+       .build();
    ```
 5. Test via chat interface
+
+**Note**: The bean method name (`myFunction`) becomes the function name exposed to the LLM and must match the name in `.toolNames()`.
 
 ### 3. Adding REST Endpoints
 
@@ -371,11 +393,17 @@ const { data } = await api.getEntities();
 
 **Impact**: All existing documentation references to "days" should be interpreted as "minutes/seconds" in current implementation.
 
-### Spring AI Version (CRITICAL)
-- **Current**: Spring AI 1.0.0-M4 (milestone release)
-- **Note**: Function calling API differs between versions
-- **Package**: Use `org.springframework.ai.chat.client.ChatClient`, NOT older packages
-- **API changes**: `.withModel()` (not `.model()`), `.content()` (not `.getText()`)
+### Spring AI Version
+- **Current**: Spring AI 1.1.2 (stable release)
+- **Note**: Function calling API is stable and production-ready
+- **Core Package**: `org.springframework.ai.chat.model.ChatModel`
+- **Key Classes**:
+  - `ChatModel` - Main interface for chat interactions
+  - `Prompt` - Wraps messages and options
+  - `SystemMessage`, `UserMessage` - Message types
+  - `ChatResponse` - Contains LLM response
+  - `OpenAiChatOptions` - Configure model, temperature, functions
+- **Function Calling**: Auto-discovered from @Bean methods returning Function<T, R> with @Description
 
 ### OpenRouter Configuration
 - **Headers required**: HTTP-Referer, X-Title
@@ -396,22 +424,22 @@ createStateMachine(1L, "SM2", "10:05", "10:15");  // FAILS
 createStateMachine(1L, "SM2", "10:10", "10:20");  // OK
 ```
 
-### 2. Forgetting to Register Functions
-❌ **Wrong**: Add function to TimelineFunctions but forget to register in TimelineAIService
+### 2. Function Name Mismatches
+❌ **Wrong**: Using unclear or generic bean names
 ```java
-// TimelineFunctions.java
 @Bean
-public Function<...> myNewFunction() { ... }
-
-// TimelineAIService.java - FORGOT to add .withFunction("myNewFunction")
+@Description("Get entities")
+public Function<EmptyRequest, List<E>> getData() { ... }  // Unclear name
 ```
 
-✅ **Correct**: Always add to ChatClient options
+✅ **Correct**: Use descriptive bean method names
 ```java
-.options(OpenAiChatOptions.builder()
-    .withFunction("myNewFunction")  // ← Add this
-    .build())
+@Bean
+@Description("Get all entities in the timeline system")
+public Function<EmptyRequest, List<E>> getAllEntities() { ... }  // Clear, specific name
 ```
+
+**Note**: The bean method name becomes the function name. LLMs may sometimes transform names (e.g., `getAllEntities` → `get_all_entities`). Use clear, consistent naming to avoid issues.
 
 ### 3. Incorrect Time Format
 ❌ **Wrong**: Using LocalDateTime or formatted strings
@@ -431,9 +459,9 @@ RestTemplate restTemplate = new RestTemplate();
 // Missing HTTP-Referer and X-Title → HTTP 405
 ```
 
-✅ **Correct**: Use ChatClient which has customizer applied
+✅ **Correct**: Use ChatModel which has customizer applied
 ```java
-chatClient.prompt().user(message).call().content();  // OK
+chatModel.call(prompt);  // RestClientCustomizer automatically adds headers
 ```
 
 ### 5. Mutating Domain Objects Without Transactions
@@ -568,7 +596,7 @@ curl -X POST http://localhost:8080/api/ai/chat \
 
 ### Backend (pom.xml)
 - Spring Boot: 3.5.9
-- Spring AI: 1.0.0-M4 (milestone)
+- Spring AI: 1.1.2 (stable)
 - Java: 21
 - Database: H2 (runtime)
 - Lombok: (optional, compile-time)

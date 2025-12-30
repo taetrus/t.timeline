@@ -20,6 +20,13 @@ import java.util.function.Function;
 /**
  * Spring AI Function Calling definitions for Timeline operations.
  * These functions can be invoked by the LLM to query and manipulate timeline data.
+ *
+ * Spring AI 1.1.2 auto-discovers @Bean methods that return Function<T, R>.
+ * The bean method name becomes the function name exposed to the LLM.
+ * These bean names must be registered in OpenAiChatOptions using .toolNames()
+ * for the LLM to invoke them during chat interactions.
+ *
+ * @see TimelineAIService where toolNames are configured
  */
 @Configuration
 @RequiredArgsConstructor
