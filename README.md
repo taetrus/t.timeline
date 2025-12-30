@@ -215,7 +215,7 @@ spring.ai.openai.chat.options.temperature=0.7
 
 ### Backend
 - Spring Boot 3.5.9
-- Spring AI 1.1.2
+- Spring AI 1.1.2 (stable)
 - Spring Data JPA
 - H2 Database
 - Lombok
