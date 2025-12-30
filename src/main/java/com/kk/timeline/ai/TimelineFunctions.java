@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Description;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -31,6 +32,16 @@ import java.util.function.Function;
 @Configuration
 @RequiredArgsConstructor
 public class TimelineFunctions {
+
+    public static final Set<String> TOOL_NAMES = Set.of(
+        "getAllEntities",
+        "getEntityById",
+        "getStateMachinesForEntity",
+        "getConcurrentModesForStateMachine",
+        "createEntity",
+        "createStateMachine",
+        "createConcurrentMode"
+    );
 
     private final TimelineService timelineService;
 

@@ -72,15 +72,7 @@ public class TimelineAIService {
                 .model(model)
                 .temperature(temperature)
                 .maxTokens(maxTokens)
-                .toolNames(
-                    "getAllEntities",
-                    "getEntityById",
-                    "getStateMachinesForEntity",
-                    "getConcurrentModesForStateMachine",
-                    "createEntity",
-                    "createStateMachine",
-                    "createConcurrentMode"
-                )
+                .toolNames(TimelineFunctions.TOOL_NAMES)
                 .build();
 
             // Call the chat model

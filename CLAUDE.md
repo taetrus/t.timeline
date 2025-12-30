@@ -40,9 +40,7 @@ t.timeline/
 │   │   └── TimelineService.java          # CRUD + validation (CRITICAL)
 │   ├── ai/                                # AI integration (Spring AI)
 │   │   ├── TimelineAIService.java        # Main AI service with function calling
-│   │   ├── TimelineFunctions.java        # Function definitions (7 tools)
-│   │   ├── ToolRegistry.java             # Legacy tool registry
-│   │   └── ToolDefinition.java           # Tool metadata
+│   │   └── TimelineFunctions.java        # Function definitions (7 tools, single source)
 │   ├── controller/                        # REST API
 │   │   ├── TimelineController.java       # Timeline CRUD endpoints
 │   │   └── AIController.java             # AI chat endpoint
