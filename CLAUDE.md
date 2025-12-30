@@ -169,13 +169,13 @@ Build Prompt with Messages (SystemMessage, UserMessage)
     ↓
 Configure OpenAiChatOptions with:
   - .model(), .temperature(), .maxTokens()
-  - Functions auto-discovered from @Bean definitions
+  - .toolNames() - registers function bean names for LLM to call
     ↓
 chatModel.call(prompt)
     ↓
 LLM decides which function(s) to call
     ↓
-Spring AI invokes Java function via @Bean
+Spring AI resolves and invokes Java function via bean name
     ↓
 Function queries TimelineService → Repository → Database
     ↓
@@ -184,11 +184,13 @@ Result returned to LLM → LLM generates response → User
 Extract response: chatResponse.getResult().getOutput().getText()
 ```
 
-**How Auto-Discovery Works:**
-- Spring AI scans for `@Bean` methods that return `Function<Request, Response>`
-- The bean **method name** becomes the function name (e.g., `getAllEntities`)
+**How Tool Registration Works (Spring AI 1.1.2):**
+- Function `@Bean` methods that return `Function<Request, Response>` are defined in `TimelineFunctions.java`
+- The bean **method name** becomes the function/tool name (e.g., `getAllEntities`)
 - The `@Description` annotation provides the function description to the LLM
 - Jackson annotations on request DTOs generate JSON schemas
+- Bean names must be registered using `.toolNames()` in `OpenAiChatOptions` for the LLM to invoke them
+- Spring AI's `SpringBeanToolCallbackResolver` dynamically resolves and wraps these beans at runtime
 
 #### Key Files for AI Integration
 
@@ -271,10 +273,23 @@ npm run dev
        return request -> timelineService.myMethod(request.param());
    }
    ```
-4. **That's it!** Spring AI auto-discovers the function. No need to register it manually.
+4. Register the bean name in `TimelineAIService.java` by adding it to `.toolNames()`:
+   ```java
+   OpenAiChatOptions options = OpenAiChatOptions.builder()
+       .model(model)
+       .temperature(temperature)
+       .maxTokens(maxTokens)
+       .toolNames(
+           "getAllEntities",
+           "getEntityById",
+           // ... other tools ...
+           "myFunction"  // Add your new function here
+       )
+       .build();
+   ```
 5. Test via chat interface
 
-**Note**: The bean method name (`myFunction`) becomes the function name exposed to the LLM.
+**Note**: The bean method name (`myFunction`) becomes the function name exposed to the LLM and must match the name in `.toolNames()`.
 
 ### 3. Adding REST Endpoints
 
