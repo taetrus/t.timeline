@@ -4,16 +4,17 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.function.Function;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +22,7 @@ import java.util.List;
 public class TimelineAIService {
 
     private final ChatModel chatModel;
+    private final ApplicationContext applicationContext;
 
     @Value("${spring.ai.openai.chat.options.model}")
     private String model;
@@ -68,11 +70,37 @@ public class TimelineAIService {
                 new UserMessage(userMessage)
             );
 
-            // Configure options (function calling is auto-discovered from @Bean functions)
+            // Get all function beans from the context
+            List<String> functionNames = List.of(
+                "getAllEntities",
+                "getEntityById",
+                "getStateMachinesForEntity",
+                "getConcurrentModesForStateMachine",
+                "createEntity",
+                "createStateMachine",
+                "createConcurrentMode"
+            );
+
+            // Configure options with explicit function callbacks
             OpenAiChatOptions options = OpenAiChatOptions.builder()
                 .model(model)
                 .temperature(temperature)
                 .maxTokens(maxTokens)
+                .functionCallbacks(functionNames.stream()
+                    .map(name -> {
+                        try {
+                            Function<?, ?> function = applicationContext.getBean(name, Function.class);
+                            return org.springframework.ai.model.function.FunctionCallbackWrapper.builder(function)
+                                .withName(name)
+                                .withDescription(getDescription(name))
+                                .build();
+                        } catch (Exception e) {
+                            log.warn("Failed to register function: {}", name, e);
+                            return null;
+                        }
+                    })
+                    .filter(java.util.Objects::nonNull)
+                    .toList())
                 .build();
 
             // Call the chat model
@@ -87,5 +115,18 @@ public class TimelineAIService {
             log.error("Error calling AI model with function calling", e);
             return "I encountered an error processing your request: " + e.getMessage();
         }
+    }
+
+    private String getDescription(String functionName) {
+        return switch (functionName) {
+            case "getAllEntities" -> "Get all entities in the timeline system";
+            case "getEntityById" -> "Get a specific entity by its ID";
+            case "getStateMachinesForEntity" -> "Get all SMs for a specific entity";
+            case "getConcurrentModesForStateMachine" -> "Get all CMs for a specific SM";
+            case "createEntity" -> "Create a new entity in the timeline system";
+            case "createStateMachine" -> "Create a new SM for an entity. SMs must be non-overlapping and contiguous within an entity. Time format: ISO-8601 (e.g., 2024-01-01T10:00:00Z)";
+            case "createConcurrentMode" -> "Create a new CM within an SM. CMs must start at or after the SM start time but may extend beyond SM end time. Time format: ISO-8601 (e.g., 2024-01-01T10:00:00Z)";
+            default -> "";
+        };
     }
 }
