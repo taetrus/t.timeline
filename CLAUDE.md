@@ -169,7 +169,7 @@ Build Prompt with Messages (SystemMessage, UserMessage)
     ↓
 Configure OpenAiChatOptions with:
   - .model(), .temperature(), .maxTokens()
-  - .functions(Set.of("getAllEntities", "getEntityById", ...))
+  - Functions auto-discovered from @Bean definitions
     ↓
 chatModel.call(prompt)
     ↓
@@ -184,13 +184,20 @@ Result returned to LLM → LLM generates response → User
 Extract response: chatResponse.getResult().getOutput().getText()
 ```
 
+**How Auto-Discovery Works:**
+- Spring AI scans for `@Bean` methods that return `Function<Request, Response>`
+- The bean **method name** becomes the function name (e.g., `getAllEntities`)
+- The `@Description` annotation provides the function description to the LLM
+- Jackson annotations on request DTOs generate JSON schemas
+
 #### Key Files for AI Integration
 
-- **`TimelineAIService.java`**: Main service, uses ChatModel with function calling
-- **`TimelineFunctions.java`**: Defines 7 functions as Spring @Beans with @Description
+- **`TimelineAIService.java`**: Main service, uses ChatModel with auto-discovered functions
+- **`TimelineFunctions.java`**: Defines 7 functions as @Bean + @Description (auto-discovered)
 - **`ChatClientConfiguration.java`**: Configures RestClientCustomizer for OpenRouter headers (ChatModel is auto-configured)
 - **`OpenRouterHeadersProperties.java`**: Configures HTTP-Referer and X-Title headers (REQUIRED by OpenRouter)
 - **`application.yml`**: AI config (api-key, base-url, model, temperature, max-tokens)
+- **`pom.xml`**: Uses `spring-ai-starter-model-openai` for auto-configuration
 
 ### OpenRouter Integration Pattern (CRITICAL)
 
@@ -264,17 +271,10 @@ npm run dev
        return request -> timelineService.myMethod(request.param());
    }
    ```
-4. Register in `TimelineAIService.java`:
-   ```java
-   OpenAiChatOptions options = OpenAiChatOptions.builder()
-       .functions(Set.of(
-           "existingFunction1",
-           "existingFunction2",
-           "myFunction"  // ← Add new function to set
-       ))
-       .build();
-   ```
+4. **That's it!** Spring AI auto-discovers the function. No need to register it manually.
 5. Test via chat interface
+
+**Note**: The bean method name (`myFunction`) becomes the function name exposed to the LLM.
 
 ### 3. Adding REST Endpoints
 
@@ -388,7 +388,7 @@ const { data } = await api.getEntities();
   - `SystemMessage`, `UserMessage` - Message types
   - `ChatResponse` - Contains LLM response
   - `OpenAiChatOptions` - Configure model, temperature, functions
-- **Function Calling**: Use `.functions(Set.of("functionName1", "functionName2", ...))` in OpenAiChatOptions builder
+- **Function Calling**: Auto-discovered from @Bean methods returning Function<T, R> with @Description
 
 ### OpenRouter Configuration
 - **Headers required**: HTTP-Referer, X-Title
@@ -409,22 +409,22 @@ createStateMachine(1L, "SM2", "10:05", "10:15");  // FAILS
 createStateMachine(1L, "SM2", "10:10", "10:20");  // OK
 ```
 
-### 2. Forgetting to Register Functions
-❌ **Wrong**: Add function to TimelineFunctions but forget to register in TimelineAIService
+### 2. Function Name Mismatches
+❌ **Wrong**: Using unclear or generic bean names
 ```java
-// TimelineFunctions.java
 @Bean
-public Function<...> myNewFunction() { ... }
-
-// TimelineAIService.java - FORGOT to add "myNewFunction" to .functions() set
+@Description("Get entities")
+public Function<EmptyRequest, List<E>> getData() { ... }  // Unclear name
 ```
 
-✅ **Correct**: Always add to functions set
+✅ **Correct**: Use descriptive bean method names
 ```java
-OpenAiChatOptions options = OpenAiChatOptions.builder()
-    .functions(Set.of("existingFunc1", "existingFunc2", "myNewFunction"))  // ← Add to set
-    .build();
+@Bean
+@Description("Get all entities in the timeline system")
+public Function<EmptyRequest, List<E>> getAllEntities() { ... }  // Clear, specific name
 ```
+
+**Note**: The bean method name becomes the function name. LLMs may sometimes transform names (e.g., `getAllEntities` → `get_all_entities`). Use clear, consistent naming to avoid issues.
 
 ### 3. Incorrect Time Format
 ❌ **Wrong**: Using LocalDateTime or formatted strings
