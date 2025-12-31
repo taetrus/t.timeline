@@ -40,7 +40,8 @@ t.timeline/
 │   │   └── TimelineService.java          # CRUD + validation (CRITICAL)
 │   ├── ai/                                # AI integration (Spring AI)
 │   │   ├── TimelineAIService.java        # Main AI service with function calling
-│   │   └── TimelineFunctions.java        # Function definitions (7 tools, single source)
+│   │   ├── TimelineTools.java            # Declarative @Tool definitions (7 tools)
+│   │   └── ToolCallbackConfig.java       # Tool callback provider wiring
 │   ├── controller/                        # REST API
 │   │   ├── TimelineController.java       # Timeline CRUD endpoints
 │   │   └── AIController.java             # AI chat endpoint
@@ -144,11 +145,11 @@ public class CM {
 
 ## AI Integration Architecture
 
-### Current Implementation: Spring AI Function Calling (1.1.2)
+### Current Implementation: Spring AI Tool Calling (1.1.2)
 
-The application uses **function calling** (NOT context-based prompting) to enable the LLM to interact with timeline data.
+The application uses **declarative tools** (NOT context-based prompting) to let the LLM interact with timeline data. Tools are defined with `@Tool` on `TimelineTools` methods and exposed via `MethodToolCallbackProvider`.
 
-#### Available Functions (TimelineFunctions.java)
+#### Available Tools (TimelineTools.java)
 
 1. **getAllEntities** → `List<E>` - Get all entities
 2. **getEntityById** → `E` - Get specific entity by ID
@@ -158,7 +159,7 @@ The application uses **function calling** (NOT context-based prompting) to enabl
 6. **createStateMachine** → `SM` - Create new SM (validates constraints)
 7. **createConcurrentMode** → `CM` - Create new CM (validates constraints)
 
-#### Function Calling Flow
+#### Tool Calling Flow
 
 ```
 User Query → AIController → TimelineAIService.chat()
@@ -167,15 +168,15 @@ Build Prompt with Messages (SystemMessage, UserMessage)
     ↓
 Configure OpenAiChatOptions with:
   - .model(), .temperature(), .maxTokens()
-  - .toolNames() - registers function bean names for LLM to call
+  - .toolCallbacks() - registers the declarative tools from `MethodToolCallbackProvider`
     ↓
 chatModel.call(prompt)
     ↓
-LLM decides which function(s) to call
+LLM decides which tool(s) to call
     ↓
-Spring AI resolves and invokes Java function via bean name
+Spring AI resolves and invokes Java method via tool callback
     ↓
-Function queries TimelineService → Repository → Database
+Tool queries TimelineService → Repository → Database
     ↓
 Result returned to LLM → LLM generates response → User
     ↓
@@ -183,17 +184,16 @@ Extract response: chatResponse.getResult().getOutput().getText()
 ```
 
 **How Tool Registration Works (Spring AI 1.1.2):**
-- Function `@Bean` methods that return `Function<Request, Response>` are defined in `TimelineFunctions.java`
-- The bean **method name** becomes the function/tool name (e.g., `getAllEntities`)
-- The `@Description` annotation provides the function description to the LLM
-- Jackson annotations on request DTOs generate JSON schemas
-- Bean names must be registered using `.toolNames()` in `OpenAiChatOptions` for the LLM to invoke them
-- Spring AI's `SpringBeanToolCallbackResolver` dynamically resolves and wraps these beans at runtime
+- `@Tool` methods live in `TimelineTools.java`; parameters are described with `@ToolParam`
+- `MethodToolCallbackProvider` builds tool callbacks from the annotated methods
+- `ToolCallbackConfig` exposes a `ToolCallbackProvider` bean
+- `TimelineAIService` passes `toolCallbacks(...)` to `OpenAiChatOptions`
 
 #### Key Files for AI Integration
 
-- **`TimelineAIService.java`**: Main service, uses ChatModel with auto-discovered functions
-- **`TimelineFunctions.java`**: Defines 7 functions as @Bean + @Description (auto-discovered)
+- **`TimelineAIService.java`**: Main service, uses ChatModel with declarative tool callbacks
+- **`TimelineTools.java`**: Defines 7 tools with `@Tool` + `@ToolParam`
+- **`ToolCallbackConfig.java`**: Builds `MethodToolCallbackProvider` from `TimelineTools`
 - **`ChatClientConfiguration.java`**: Configures RestClientCustomizer for OpenRouter headers (ChatModel is auto-configured)
 - **`OpenRouterHeadersProperties.java`**: Configures HTTP-Referer and X-Title headers (REQUIRED by OpenRouter)
 - **`application.yml`**: AI config (api-key, base-url, model, temperature, max-tokens)
@@ -249,45 +249,24 @@ npm install  # First time only
 npm run dev
 ```
 
-### 2. Adding New AI Functions
+### 2. Adding New AI Tools
 
 **Step-by-step**:
 
 1. Add method to `TimelineService.java` (business logic)
-2. Create request DTO with Jackson annotations:
+2. Add a declarative tool to `TimelineTools.java`:
    ```java
-   @JsonClassDescription("Request description")
-   public record MyRequest(
-       @JsonProperty(required = true, value = "param")
-       @JsonPropertyDescription("Parameter description")
-       String param
-   ) {}
-   ```
-3. Add function to `TimelineFunctions.java`:
-   ```java
-   @Bean
-   @Description("Function description for LLM")
-   public Function<MyRequest, MyResult> myFunction() {
-       return request -> timelineService.myMethod(request.param());
+   @Tool(name = "myFunction", description = "Function description for LLM")
+   public MyResult myFunction(
+       @ToolParam(required = true, description = "Parameter description") String param
+   ) {
+       return timelineService.myMethod(param);
    }
    ```
-4. Register the bean name in `TimelineAIService.java` by adding it to `.toolNames()`:
-   ```java
-   OpenAiChatOptions options = OpenAiChatOptions.builder()
-       .model(model)
-       .temperature(temperature)
-       .maxTokens(maxTokens)
-       .toolNames(
-           "getAllEntities",
-           "getEntityById",
-           // ... other tools ...
-           "myFunction"  // Add your new function here
-       )
-       .build();
-   ```
-5. Test via chat interface
+3. No extra registration is needed; `MethodToolCallbackProvider` exposes tools automatically.
+4. Test via chat interface
 
-**Note**: The bean method name (`myFunction`) becomes the function name exposed to the LLM and must match the name in `.toolNames()`.
+**Note**: The `@Tool` name becomes the tool name exposed to the LLM.
 
 ### 3. Adding REST Endpoints
 
@@ -639,7 +618,7 @@ curl -X POST http://localhost:8080/api/ai/chat \
 
 1. **Check existing patterns**: Review similar features first
 2. **Follow layers**: Controller → Service → Repository
-3. **Add AI function if needed**: Update TimelineFunctions.java
+3. **Add AI tool if needed**: Update TimelineTools.java
 4. **Update frontend if needed**: Modify types.ts, api.ts, components
 5. **Document changes**: Update relevant .md files
 
