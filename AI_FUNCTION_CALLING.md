@@ -31,58 +31,43 @@ User Query → ChatClient → LLM Decision → Function Call → Java Method →
 
 ## Implementation
 
-### 1. Function Definitions (TimelineFunctions.java)
+### 1. Tool Definitions (TimelineTools.java)
 
 ```java
-@Configuration
+@Component
 @RequiredArgsConstructor
-public class TimelineFunctions {
+public class TimelineTools {
 
     private final TimelineService timelineService;
 
-    @Bean
-    @Description("Get all entities in the timeline system")
-    public Function<EmptyRequest, List<E>> getAllEntities() {
-        return request -> timelineService.getAllEntities();
+    @Tool(name = "getAllEntities", description = "Get all entities in the timeline system")
+    public List<E> getAllEntities() {
+        return timelineService.getAllEntities();
     }
 
-    @Bean
-    @Description("Get a specific entity by its ID")
-    public Function<GetEntityRequest, E> getEntityById() {
-        return request -> timelineService.getEntityById(request.id())
+    @Tool(name = "getEntityById", description = "Get a specific entity by its ID")
+    public E getEntityById(
+        @ToolParam(required = true, description = "The ID of the entity to retrieve")
+        Long id
+    ) {
+        return timelineService.getEntityById(id)
             .orElseThrow(() -> new IllegalArgumentException("Entity not found"));
     }
 
-    // ... more functions
+    // ... more tools
 }
 ```
 
 **Key Features**:
-- `@Bean` - Registers function as Spring bean (required for auto-discovery)
-- `@Description` - Describes function purpose to the LLM
-- `Function<Input, Output>` - Type-safe function signature
-- Jackson annotations on request DTOs for JSON schema generation
+- `@Tool` - Declares a tool and its description
+- `@ToolParam` - Documents each parameter for schema generation
+- Methods call `TimelineService` directly (no wrapper `Function` beans needed)
 
-### 2. Request DTOs with JSON Schema
+### 2. Parameter Metadata
 
-```java
-@JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonClassDescription("Request to get SMs for an entity")
-public record GetSMsRequest(
-    @JsonProperty(required = true, value = "entityId")
-    @JsonPropertyDescription("The ID of the entity whose SMs to retrieve")
-    Long entityId
-) {}
-```
+Use `@ToolParam` on method parameters to describe required inputs. Spring AI generates JSON schemas for the tool automatically based on these annotations and Java types.
 
-**Jackson Annotations**:
-- `@JsonClassDescription` - Describes the request object
-- `@JsonProperty` - Marks required fields and provides JSON names
-- `@JsonPropertyDescription` - Describes individual parameters
-
-These annotations generate JSON schemas that the LLM uses to understand how to call the functions.
-
-### 3. AI Service with Function Calling (TimelineAIService.java)
+### 3. AI Service with Tool Calling (TimelineAIService.java)
 
 ```java
 String response = chatClient.prompt()
@@ -92,23 +77,17 @@ String response = chatClient.prompt()
         .withModel(model)
         .withTemperature(temperature)
         .withMaxTokens(maxTokens)
-        .withFunction("getAllEntities")
-        .withFunction("getEntityById")
-        .withFunction("getStateMachinesForEntity")
-        .withFunction("getConcurrentModesForStateMachine")
-        .withFunction("createEntity")
-        .withFunction("createStateMachine")
-        .withFunction("createConcurrentMode")
+        .toolCallbacks(toolCallbackProvider.getToolCallbacks())
         .build())
     .call()
     .content();
 ```
 
 **Key Points**:
-- `.withFunction("functionName")` - Registers each function by bean name
-- Function names must match the `@Bean` method names
-- LLM receives function definitions along with the user's question
-- Spring AI handles function invocation automatically
+- `.toolCallbacks(...)` - Registers tool callbacks built from `TimelineTools`
+- Tool names come from the `@Tool` annotation on each method
+- LLM receives tool definitions along with the user's question
+- Spring AI handles tool invocation automatically
 
 ## Available Functions
 
