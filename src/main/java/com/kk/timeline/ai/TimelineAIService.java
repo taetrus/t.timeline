@@ -2,13 +2,14 @@ package com.kk.timeline.ai;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -20,6 +21,7 @@ import java.util.List;
 public class TimelineAIService {
 
     private final ChatModel chatModel;
+    private final ToolCallbackProvider toolCallbackProvider;
 
     @Value("${spring.ai.openai.chat.options.model}")
     private String model;
@@ -72,15 +74,7 @@ public class TimelineAIService {
                 .model(model)
                 .temperature(temperature)
                 .maxTokens(maxTokens)
-                .toolNames(
-                    "getAllEntities",
-                    "getEntityById",
-                    "getStateMachinesForEntity",
-                    "getConcurrentModesForStateMachine",
-                    "createEntity",
-                    "createStateMachine",
-                    "createConcurrentMode"
-                )
+                .toolCallbacks(toolCallbackProvider.getToolCallbacks())
                 .build();
 
             // Call the chat model

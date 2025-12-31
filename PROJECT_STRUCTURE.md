@@ -22,8 +22,8 @@ t.timeline/
 │   │   └── TimelineService.java          # CRUD operations + validation
 │   │
 │   ├── ai/                                # AI integration layer
-│   │   ├── ToolDefinition.java           # Tool metadata record
-│   │   ├── ToolRegistry.java             # Maps tools to service methods
+│   │   ├── TimelineTools.java            # Declarative @Tool definitions
+│   │   ├── ToolCallbackConfig.java       # ToolCallbackProvider wiring for the chat model
 │   │   └── TimelineAIService.java        # LLM integration with tool calling
 │   │
 │   ├── dto/                               # Data Transfer Objects
@@ -103,9 +103,9 @@ LLM (OpenRouter / Company LLM)
     ↓
 [If tool call needed]
     ↓
-ToolRegistry.getTool()
+Spring AI invokes TimelineTools callback
     ↓
-TimelineService.method()
+TimelineService.method() (via TimelineTools)
     ↓
 Repository query
     ↓
@@ -152,10 +152,14 @@ Re-render UI
 
 ### AI Integration
 
-- **ToolRegistry.java**:
-  - Registers 7 tools that the LLM can call
-  - Maps tool names to service methods
-  - Defines input schemas for each tool
+- **TimelineTools.java**:
+  - Declares the 7 Spring AI tools with `@Tool`
+  - Defines input parameters with `@ToolParam`
+  - Serves as the single source for tool callbacks used by `TimelineAIService`
+
+- **ToolCallbackConfig.java**:
+  - Builds a `ToolCallbackProvider` from `TimelineTools`
+  - Supplies tool callbacks to the chat options
 
 - **TimelineAIService.java**:
   - Implements the tool calling loop
@@ -176,7 +180,7 @@ Re-render UI
 4. TimelineAIService sends prompt to LLM with tool definitions
 5. LLM decides to call `createEntity` tool with parameter `name: "E3"`
 6. Spring AI invokes the registered callback
-7. ToolRegistry routes to TimelineService.createEntity("E3")
+7. TimelineTools delegates to TimelineService.createEntity("E3")
 8. TimelineService saves new entity to database
 9. Result returned to LLM
 10. LLM generates human-readable response
@@ -207,9 +211,8 @@ Re-render UI
 ### Add a new AI tool
 
 1. Add method to `TimelineService.java`
-2. Register tool in `ToolRegistry.java`
-3. Define request DTO if needed
-4. Tool is automatically available to LLM
+2. Add a declarative tool method in `TimelineTools.java` and annotate parameters with `@ToolParam` as needed
+3. Tool is automatically available to LLM
 
 ### Add a new REST endpoint
 
