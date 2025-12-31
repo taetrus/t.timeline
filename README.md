@@ -18,7 +18,7 @@ An AI-powered timeline graph UI for tracking hierarchical state machines and con
 - **Repositories**: Spring Data JPA repositories for data access
 - **Services**: `TimelineService` for business logic
 - **AI Integration**:
-  - `ToolRegistry`: Maps tool names to service methods
+  - `TimelineTools`: Declarative `@Tool` methods that invoke `TimelineService`
   - `TimelineAIService`: Implements tool calling loop with Spring AI
 - **REST API**: Controllers for timeline data and AI chat
 
