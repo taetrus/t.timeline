@@ -134,3 +134,28 @@
   padding-top: 4px;
   margin-top: 2px;
 }
+
+.tooltip-delta {
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: bold;
+  margin: 4px 0;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.delta-positive {
+  color: #4ade80;
+  background-color: rgba(74, 222, 128, 0.15);
+}
+
+.delta-negative {
+  color: #f87171;
+  background-color: rgba(248, 113, 113, 0.15);
+}
+
+/* Marker line */
+.marker-line {
+  stroke: #FF9500;
+  pointer-events: none;
+}
