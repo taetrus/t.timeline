@@ -1,0 +1,55 @@
+.dynamic-renderer {
+  width: 100%;
+  min-height: 200px;
+}
+
+.dynamic-renderer-error {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 1rem;
+  color: #991b1b;
+}
+
+.dynamic-renderer-error h3 {
+  margin: 0 0 0.5rem 0;
+  color: #dc2626;
+}
+
+.dynamic-renderer-error pre {
+  background-color: #fee2e2;
+  padding: 0.5rem;
+  border-radius: 4px;
+  overflow-x: auto;
+  font-size: 12px;
+  margin: 0.5rem 0;
+}
+
+.dynamic-renderer-error details {
+  margin-top: 1rem;
+}
+
+.dynamic-renderer-error summary {
+  cursor: pointer;
+  color: #b91c1c;
+  font-weight: 500;
+}
+
+.dynamic-renderer-error .jsx-code {
+  max-height: 200px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.dynamic-renderer-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  background-color: #f9fafb;
+  border: 2px dashed #e5e7eb;
+  border-radius: 8px;
+  color: #9ca3af;
+  font-style: italic;
+}

@@ -13,4 +13,12 @@ export const timelineApi = {
     const response = await axios.post(`${API_BASE_URL}/ai/chat`, { message });
     return response.data.response;
   },
+
+  generateUI: async (prompt: string): Promise<string> => {
+    const response = await axios.post(`${API_BASE_URL}/ai/generate-ui`, { prompt });
+    return response.data.content;
+  },
 };
+
+// Alias for convenience
+export const api = timelineApi;

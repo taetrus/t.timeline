@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { timelineApi } from './api';
 import { Entity, ChatMessage } from './types';
-import TimelineGraph from './components/TimelineGraph';
+import DynamicTimeline from './components/DynamicTimeline';
 import ChatPanel from './components/ChatPanel';
 import './App.css';
 
@@ -77,7 +77,7 @@ function App() {
       <div className="app-content">
         <div className="timeline-section">
           <h2>Timeline Graph</h2>
-          <TimelineGraph entities={entities} />
+          <DynamicTimeline entities={entities} />
         </div>
 
         <div className="chat-section">

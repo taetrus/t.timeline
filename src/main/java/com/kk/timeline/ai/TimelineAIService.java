@@ -90,4 +90,56 @@ public class TimelineAIService {
             return "I encountered an error processing your request: " + e.getMessage();
         }
     }
+
+    /**
+     * Generate dynamic UI components using AI.
+     * Returns JSX code that can be rendered in the frontend.
+     */
+    public String generateUI(String uiRequest) {
+        try {
+            log.info("Processing UI generation request: {}", uiRequest);
+
+            String systemPrompt = """
+                You are an AI that generates React JSX code for timeline visualizations.
+
+                When the user requests a UI component, you MUST call the generateTimelineUI or generateCustomVisualization tool.
+                After calling the tool, return the generated JSX code to the user.
+
+                IMPORTANT:
+                - Always call one of the UI generation tools
+                - Return the JSX code from the tool result
+                - The JSX will be dynamically rendered in the browser
+                - Keep the code simple and focused on the requested feature
+
+                Available data through props:
+                - entities: Array of Entity objects
+                - Each entity has: id, name, stateMachines[]
+                - Each stateMachine has: id, name, startTime, endTime, concurrentModes[]
+                - Each concurrentMode has: id, name, startTime, endTime
+                """;
+
+            List<Message> messages = List.of(
+                new SystemMessage(systemPrompt),
+                new UserMessage(uiRequest)
+            );
+
+            OpenAiChatOptions options = OpenAiChatOptions.builder()
+                .model(model)
+                .temperature(0.3) // Lower temperature for code generation
+                .maxTokens(2000) // More tokens for code
+                .toolCallbacks(toolCallbackProvider.getToolCallbacks())
+                .build();
+
+            Prompt prompt = new Prompt(messages, options);
+            ChatResponse chatResponse = chatModel.call(prompt);
+            String response = chatResponse.getResult().getOutput().getText();
+
+            log.info("UI generation response: {}", response);
+            return response;
+
+        } catch (Exception e) {
+            log.error("Error generating UI", e);
+            return "Error generating UI: " + e.getMessage();
+        }
+    }
 }
