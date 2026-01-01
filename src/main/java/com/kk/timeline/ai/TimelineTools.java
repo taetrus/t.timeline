@@ -3,6 +3,7 @@ package com.kk.timeline.ai;
 import com.kk.timeline.domain.CM;
 import com.kk.timeline.domain.E;
 import com.kk.timeline.domain.SM;
+import com.kk.timeline.dto.TimelineJsxRequest;
 import com.kk.timeline.service.TimelineService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.tool.annotation.Tool;
@@ -11,10 +12,19 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
 public class TimelineTools {
+
+    private static final int MAX_JSX_LENGTH = 5000;
+    private static final List<Pattern> BLOCKED_JSX_PATTERNS = List.of(
+        Pattern.compile("\\bimport\\b", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("\\bfetch\\b", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("\\beval\\b", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("\\brequire\\b", Pattern.CASE_INSENSITIVE)
+    );
 
     private final TimelineService timelineService;
 
@@ -113,5 +123,82 @@ public class TimelineTools {
             Instant.parse(startTime),
             Instant.parse(endTime)
         );
+    }
+
+    @Tool(
+        name = "generateTimelineJsx",
+        description = "Generate a JSX snippet for displaying timeline data using the provided layout goal, sample data, and optional design hints."
+    )
+    public String generateTimelineJsx(
+        @ToolParam(required = true, description = "Layout goal describing the desired visualization and call-to-action for the timeline.")
+        TimelineJsxRequest request
+    ) {
+        if (request == null) {
+            throw new IllegalArgumentException("Timeline JSX request is required.");
+        }
+
+        String layoutGoal = sanitizeInput(request.layoutGoal(), "Timeline overview");
+        String dataSample = sanitizeInput(request.dataSample(), "[]");
+        String designHints = sanitizeInput(request.designHints(), "");
+
+        String jsxSnippet = """
+            const TimelinePreview = ({ items }) => (
+              <div className="timeline" aria-label="%s">
+                {items.map((item, index) => (
+                  <div key={index} className="timeline-row">
+                    <div className="timeline-label">{item.label}</div>
+                    <div className="timeline-range">
+                      <span className="timeline-start">{item.start}</span>
+                      <span className="timeline-end">{item.end}</span>
+                    </div>
+                    <div className="timeline-meta">{item.status || ''}</div>
+                  </div>
+                ))}
+              </div>
+            );
+
+            const sampleItems = %s;
+
+            export default function TimelineSection() {
+              return (
+                <section className="timeline-section">
+                  <h2>%s</h2>
+                  %s
+                  <TimelinePreview items={sampleItems} />
+                </section>
+              );
+            }
+            """.formatted(
+            layoutGoal,
+            dataSample,
+            layoutGoal,
+            designHints.isBlank() ? "<></>" : "<p className=\"timeline-hints\">" + designHints + "</p>"
+        );
+
+        validateJsxOutput(jsxSnippet);
+        return jsxSnippet;
+    }
+
+    private String sanitizeInput(String value, String fallback) {
+        if (value == null || value.isBlank()) {
+            return fallback;
+        }
+        return value.trim();
+    }
+
+    private void validateJsxOutput(String jsxSnippet) {
+        if (jsxSnippet == null || jsxSnippet.isBlank()) {
+            throw new IllegalArgumentException("Generated JSX is empty.");
+        }
+
+        if (jsxSnippet.length() > MAX_JSX_LENGTH) {
+            throw new IllegalArgumentException("Generated JSX exceeds allowed length.");
+        }
+
+        BLOCKED_JSX_PATTERNS.forEach(pattern -> {
+            if (pattern.matcher(jsxSnippet).find()) {
+                throw new IllegalArgumentException("Generated JSX contains blocked content: " + pattern.pattern());
+            }
+        });
     }
 }
