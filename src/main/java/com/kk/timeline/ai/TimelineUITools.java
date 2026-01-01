@@ -166,4 +166,8 @@ public class TimelineUITools {
             </svg>
             """.formatted(type, dataDesc);
     }
+
+    private String generateDefaultTimelineCss() {
+        return "";
+    }
 }
