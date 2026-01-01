@@ -12,6 +12,67 @@ interface TimelineData {
   totalDuration: number;
 }
 
+interface TickIntervals {
+  major: number; // milliseconds
+  minor: number; // milliseconds
+}
+
+interface Tick {
+  time: Date;
+  position: number;
+  isMajor: boolean;
+  label?: string;
+}
+
+// Calculate appropriate tick intervals based on total duration
+const calculateTickIntervals = (durationMs: number): TickIntervals => {
+  const durationMinutes = durationMs / 60000;
+
+  if (durationMinutes < 10) {
+    return { major: 60000, minor: 15000 }; // 1 min major, 15 sec minor
+  } else if (durationMinutes < 30) {
+    return { major: 300000, minor: 60000 }; // 5 min major, 1 min minor
+  } else if (durationMinutes < 60) {
+    return { major: 600000, minor: 120000 }; // 10 min major, 2 min minor
+  } else {
+    return { major: 900000, minor: 300000 }; // 15 min major, 5 min minor
+  }
+};
+
+// Generate tick marks for the timeline
+const generateTicks = (
+  minTime: Date,
+  maxTime: Date,
+  intervals: TickIntervals,
+  graphWidth: number
+): Tick[] => {
+  const ticks: Tick[] = [];
+  const totalDuration = maxTime.getTime() - minTime.getTime();
+
+  // Round start time down to nearest minor interval
+  const startMs = Math.floor(minTime.getTime() / intervals.minor) * intervals.minor;
+
+  for (let timeMs = startMs; timeMs <= maxTime.getTime(); timeMs += intervals.minor) {
+    if (timeMs < minTime.getTime()) continue;
+
+    const isMajor = timeMs % intervals.major === 0;
+    const position = ((timeMs - minTime.getTime()) / totalDuration) * graphWidth;
+    const time = new Date(timeMs);
+
+    // Format label for major ticks
+    let label: string | undefined;
+    if (isMajor) {
+      const hours = time.getUTCHours().toString().padStart(2, '0');
+      const minutes = time.getUTCMinutes().toString().padStart(2, '0');
+      label = `${hours}:${minutes}`;
+    }
+
+    ticks.push({ time, position, isMajor, label });
+  }
+
+  return ticks;
+};
+
 const TimelineGraph = ({ entities }: TimelineGraphProps) => {
   const [timelineData, setTimelineData] = useState<TimelineData | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -89,23 +150,55 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
         height={entities.length * ROW_HEIGHT + 100}
         style={{ border: '1px solid #ddd' }}
       >
-        {/* Time axis */}
+        {/* Time axis line */}
         <line
           x1={TIMELINE_START}
-          y1="20"
+          y1="30"
           x2={TIMELINE_START + GRAPH_WIDTH}
-          y2="20"
-          stroke="#ccc"
-          strokeWidth="2"
+          y2="30"
+          stroke="#999"
+          strokeWidth="1"
+          className="timeline-axis"
         />
 
-        {/* Time labels */}
-        <text x={TIMELINE_START} y="15" fontSize="12" fill="#666">
-          {formatTime(timelineData.minTime.toISOString())}
-        </text>
-        <text x={TIMELINE_START + GRAPH_WIDTH} y="15" fontSize="12" fill="#666" textAnchor="end">
-          {formatTime(timelineData.maxTime.toISOString())}
-        </text>
+        {/* Tick marks */}
+        {(() => {
+          const intervals = calculateTickIntervals(timelineData.totalDuration);
+          const ticks = generateTicks(
+            timelineData.minTime,
+            timelineData.maxTime,
+            intervals,
+            GRAPH_WIDTH
+          );
+
+          return ticks.map((tick, index) => (
+            <g key={index}>
+              {/* Tick line */}
+              <line
+                x1={TIMELINE_START + tick.position}
+                y1={tick.isMajor ? 18 : 24}
+                x2={TIMELINE_START + tick.position}
+                y2={30}
+                stroke={tick.isMajor ? '#666' : '#aaa'}
+                strokeWidth={tick.isMajor ? 1.5 : 1}
+                className={tick.isMajor ? 'tick-major' : 'tick-minor'}
+              />
+              {/* Label for major ticks */}
+              {tick.isMajor && tick.label && (
+                <text
+                  x={TIMELINE_START + tick.position}
+                  y="12"
+                  fontSize="10"
+                  fill="#666"
+                  textAnchor="middle"
+                  className="tick-label"
+                >
+                  {tick.label}
+                </text>
+              )}
+            </g>
+          ));
+        })()}
 
         {/* Render each entity */}
         {entities.map((entity, entityIndex) => {
