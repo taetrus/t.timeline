@@ -45,6 +45,24 @@
   background-color: #fafafa;
 }
 
+.timeline-axis {
+  stroke: #999;
+}
+
+.tick-major {
+  stroke: #666;
+}
+
+.tick-minor {
+  stroke: #bbb;
+}
+
+.tick-label {
+  font-family: monospace;
+  font-size: 10px;
+  fill: #555;
+}
+
 .sm-rect {
   cursor: pointer;
   transition: opacity 0.2s;
