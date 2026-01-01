@@ -24,6 +24,22 @@ interface Tick {
   label?: string;
 }
 
+interface TooltipState {
+  visible: boolean;
+  x: number;
+  y: number;
+  time: string;
+  entityName?: string;
+  smName?: string;
+  cmName?: string;
+}
+
+interface HitInfo {
+  entityName?: string;
+  smName?: string;
+  cmName?: string;
+}
+
 // Calculate appropriate tick intervals based on total duration
 const calculateTickIntervals = (durationMs: number): TickIntervals => {
   const durationMinutes = durationMs / 60000;
@@ -75,7 +91,14 @@ const generateTicks = (
 
 const TimelineGraph = ({ entities }: TimelineGraphProps) => {
   const [timelineData, setTimelineData] = useState<TimelineData | null>(null);
+  const [tooltip, setTooltip] = useState<TooltipState>({
+    visible: false,
+    x: 0,
+    y: 0,
+    time: '',
+  });
   const svgRef = useRef<SVGSVGElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (entities.length === 0) return;
@@ -116,10 +139,7 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
     return date.toISOString().split('T')[1].split('.')[0];
   };
 
-  if (!timelineData || entities.length === 0) {
-    return <div className="timeline-empty">No timeline data available</div>;
-  }
-
+  // Layout constants
   const ROW_HEIGHT = 80;
   const SM_HEIGHT = 30;
   const CM_HEIGHT = 20;
@@ -128,8 +148,110 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
   const SVG_WIDTH = 1200;
   const GRAPH_WIDTH = SVG_WIDTH - TIMELINE_START - 50;
 
+  // Calculate time from x position
+  const getTimeFromX = (x: number): Date | null => {
+    if (!timelineData) return null;
+    const relativeX = x - TIMELINE_START;
+    if (relativeX < 0 || relativeX > GRAPH_WIDTH) return null;
+    const ratio = relativeX / GRAPH_WIDTH;
+    const timeMs = timelineData.minTime.getTime() + ratio * timelineData.totalDuration;
+    return new Date(timeMs);
+  };
+
+  // Detect which element (if any) is under the cursor
+  const getHitInfo = (x: number, y: number): HitInfo => {
+    const result: HitInfo = {};
+    const relativeX = x - TIMELINE_START;
+
+    for (let entityIndex = 0; entityIndex < entities.length; entityIndex++) {
+      const entity = entities[entityIndex];
+      const yOffset = 50 + entityIndex * ROW_HEIGHT;
+
+      for (const sm of entity.stateMachines) {
+        const smXStart = getXPosition(sm.startTime, GRAPH_WIDTH);
+        const smWidth = getWidth(sm.startTime, sm.endTime, GRAPH_WIDTH);
+        const smYStart = yOffset;
+        const smYEnd = yOffset + SM_HEIGHT;
+
+        // Check if cursor is over this SM
+        if (
+          relativeX >= smXStart &&
+          relativeX <= smXStart + smWidth &&
+          y >= smYStart &&
+          y <= smYEnd
+        ) {
+          result.entityName = entity.name;
+          result.smName = sm.name;
+        }
+
+        // Check CMs
+        for (let cmIndex = 0; cmIndex < sm.concurrentModes.length; cmIndex++) {
+          const cm = sm.concurrentModes[cmIndex];
+          const cmXStart = getXPosition(cm.startTime, GRAPH_WIDTH);
+          const cmWidth = getWidth(cm.startTime, cm.endTime, GRAPH_WIDTH);
+          const cmYStart = yOffset + SM_HEIGHT + 5 + cmIndex * (CM_HEIGHT + 2);
+          const cmYEnd = cmYStart + CM_HEIGHT;
+
+          if (
+            relativeX >= cmXStart &&
+            relativeX <= cmXStart + cmWidth &&
+            y >= cmYStart &&
+            y <= cmYEnd
+          ) {
+            result.entityName = entity.name;
+            result.smName = sm.name;
+            result.cmName = cm.name;
+          }
+        }
+      }
+    }
+
+    return result;
+  };
+
+  // Mouse move handler
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!svgRef.current || !timelineData) return;
+
+    const rect = svgRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    // Only show tooltip when over the graph area
+    if (x < TIMELINE_START || x > TIMELINE_START + GRAPH_WIDTH) {
+      setTooltip((prev) => ({ ...prev, visible: false }));
+      return;
+    }
+
+    const time = getTimeFromX(x);
+    if (!time) {
+      setTooltip((prev) => ({ ...prev, visible: false }));
+      return;
+    }
+
+    const hitInfo = getHitInfo(x, y);
+    const timeStr = time.toISOString().split('T')[1].split('.')[0]; // HH:MM:SS
+
+    setTooltip({
+      visible: true,
+      x: e.clientX,
+      y: e.clientY,
+      time: timeStr,
+      ...hitInfo,
+    });
+  };
+
+  // Mouse leave handler
+  const handleMouseLeave = () => {
+    setTooltip((prev) => ({ ...prev, visible: false }));
+  };
+
+  if (!timelineData || entities.length === 0) {
+    return <div className="timeline-empty">No timeline data available</div>;
+  }
+
   return (
-    <div className="timeline-graph">
+    <div className="timeline-graph" ref={containerRef}>
       <div className="timeline-header">
         <div className="timeline-legend">
           <div className="legend-item">
@@ -149,6 +271,8 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
         width={SVG_WIDTH}
         height={entities.length * ROW_HEIGHT + 100}
         style={{ border: '1px solid #ddd' }}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
       >
         {/* Time axis line */}
         <line
@@ -304,6 +428,26 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
           );
         })}
       </svg>
+
+      {/* Tooltip */}
+      {tooltip.visible && (
+        <div
+          className="timeline-tooltip"
+          style={{
+            left: tooltip.x + 10,
+            top: tooltip.y - 10,
+          }}
+        >
+          <div className="tooltip-time">{tooltip.time}</div>
+          {(tooltip.entityName || tooltip.smName || tooltip.cmName) && (
+            <div className="tooltip-path">
+              {[tooltip.entityName, tooltip.smName, tooltip.cmName]
+                .filter(Boolean)
+                .join(' → ')}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="timeline-info">
         <p>
