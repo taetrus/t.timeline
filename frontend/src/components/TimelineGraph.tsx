@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Entity } from '../types';
 import './TimelineGraph.css';
 
@@ -29,6 +29,8 @@ interface TooltipState {
   x: number;
   y: number;
   time: string;
+  delta?: string;
+  deltaMs?: number;
   entityName?: string;
   smName?: string;
   cmName?: string;
@@ -39,6 +41,27 @@ interface HitInfo {
   smName?: string;
   cmName?: string;
 }
+
+interface MarkerState {
+  active: boolean;
+  time: Date | null;
+  xPosition: number;
+}
+
+// Format time delta as ±MM:SS or ±H:MM:SS
+const formatDelta = (deltaMs: number): string => {
+  const sign = deltaMs >= 0 ? '+' : '-';
+  const absDelta = Math.abs(deltaMs);
+  const totalSeconds = Math.floor(absDelta / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (hours > 0) {
+    return `${sign}${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  }
+  return `${sign}${minutes}:${seconds.toString().padStart(2, '0')}`;
+};
 
 // Calculate appropriate tick intervals based on total duration
 const calculateTickIntervals = (durationMs: number): TickIntervals => {
@@ -97,8 +120,30 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
     y: 0,
     time: '',
   });
+  const [marker, setMarker] = useState<MarkerState>({
+    active: false,
+    time: null,
+    xPosition: 0,
+  });
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Clear marker function
+  const clearMarker = useCallback(() => {
+    setMarker({ active: false, time: null, xPosition: 0 });
+  }, []);
+
+  // Esc key listener to clear marker
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && marker.active) {
+        clearMarker();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [marker.active, clearMarker]);
 
   useEffect(() => {
     if (entities.length === 0) return;
@@ -232,11 +277,21 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
     const hitInfo = getHitInfo(x, y);
     const timeStr = time.toISOString().split('T')[1].split('.')[0]; // HH:MM:SS
 
+    // Calculate delta if marker is active
+    let delta: string | undefined;
+    let deltaMs: number | undefined;
+    if (marker.active && marker.time) {
+      deltaMs = time.getTime() - marker.time.getTime();
+      delta = formatDelta(deltaMs);
+    }
+
     setTooltip({
       visible: true,
       x: e.clientX,
       y: e.clientY,
       time: timeStr,
+      delta,
+      deltaMs,
       ...hitInfo,
     });
   };
@@ -244,6 +299,33 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
   // Mouse leave handler
   const handleMouseLeave = () => {
     setTooltip((prev) => ({ ...prev, visible: false }));
+  };
+
+  // Double-click handler to set marker
+  const handleDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!svgRef.current || !timelineData) return;
+
+    const rect = svgRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+
+    // Only set marker in graph area
+    if (x < TIMELINE_START || x > TIMELINE_START + GRAPH_WIDTH) return;
+
+    const time = getTimeFromX(x);
+    if (!time) return;
+
+    setMarker({
+      active: true,
+      time,
+      xPosition: x,
+    });
+  };
+
+  // Click handler to clear marker
+  const handleClick = () => {
+    if (marker.active) {
+      clearMarker();
+    }
   };
 
   if (!timelineData || entities.length === 0) {
@@ -270,9 +352,11 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
         className="timeline-svg"
         width={SVG_WIDTH}
         height={entities.length * ROW_HEIGHT + 100}
-        style={{ border: '1px solid #ddd' }}
+        style={{ border: '1px solid #ddd', cursor: marker.active ? 'crosshair' : 'default' }}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
+        onDoubleClick={handleDoubleClick}
+        onClick={handleClick}
       >
         {/* Time axis line */}
         <line
@@ -427,6 +511,20 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
             </g>
           );
         })}
+
+        {/* Marker line */}
+        {marker.active && (
+          <line
+            x1={marker.xPosition}
+            y1={30}
+            x2={marker.xPosition}
+            y2={entities.length * ROW_HEIGHT + 50}
+            stroke="#FF9500"
+            strokeWidth="2"
+            strokeDasharray="6,3"
+            className="marker-line"
+          />
+        )}
       </svg>
 
       {/* Tooltip */}
@@ -439,6 +537,11 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
           }}
         >
           <div className="tooltip-time">{tooltip.time}</div>
+          {tooltip.delta && (
+            <div className={`tooltip-delta ${tooltip.deltaMs && tooltip.deltaMs >= 0 ? 'delta-positive' : 'delta-negative'}`}>
+              Δ {tooltip.delta}
+            </div>
+          )}
           {(tooltip.entityName || tooltip.smName || tooltip.cmName) && (
             <div className="tooltip-path">
               {[tooltip.entityName, tooltip.smName, tooltip.cmName]
