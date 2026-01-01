@@ -51,7 +51,8 @@ t.timeline/
 │   │   ├── OpenRouterHeadersProperties.java  # Config properties
 │   │   ├── OpenRouterHeaderInterceptor.java  # HTTP interceptor
 │   │   └── RestClientConfig.java         # RestClient customization
-│   └── dto/                               # Data Transfer Objects (if present)
+│   └── dto/                               # Data Transfer Objects
+│       └── TimelineDTO.java              # Timeline data transfer object
 │
 ├── src/main/resources/
 │   └── application.yml                    # Spring Boot config + AI settings
@@ -590,9 +591,11 @@ curl -X POST http://localhost:8080/api/ai/chat \
 - **PROJECT_STRUCTURE.md**: Detailed file structure, component interactions
 - **AI_INTEGRATION_GUIDE.md**: Deep dive into AI architecture, OpenRouter setup
 - **AI_FUNCTION_CALLING.md**: Function calling implementation details
+- **AI_INTEGRATION_STATUS.md**: Current status of AI integration features
 - **TIME_SCALE_UPDATE.md**: Recent time scale changes (days → minutes/seconds)
 - **QUICKSTART.md**: Step-by-step setup guide
 - **TROUBLESHOOTING.md**: Common issues and solutions
+- **DEPLOYMENT_SUMMARY.md**: Deployment configuration and summary
 - **CLAUDE.md** (this file): AI assistant guide
 
 ## Best Practices for AI Assistants
@@ -637,7 +640,7 @@ curl -X POST http://localhost:8080/api/ai/chat \
 ## Git Workflow
 
 ### Current Branch
-- **Branch**: `claude/claude-md-mjr2u631lm15uqqc-7NnQy`
+- **Branch**: `claude/update-claude-md-Idrwt`
 - **Main branch**: (not specified - check with user)
 
 ### Commit Guidelines
@@ -648,10 +651,11 @@ curl -X POST http://localhost:8080/api/ai/chat \
 
 ### Recent Commits
 ```
-43a6c3c - ✅ Minute/second precision instead of days...
-a9a01e1 - README.md updated
-a2fec92 - AI_INTEGRATION_GUIDE.md created, sample size increased
-a42449c - .properties replaced with .yaml
+2663395 - Merge pull request #3 (analyze-code-and-suggest-improvements)
+53b445f - Use declarative tool callbacks for AI
+6190323 - Consolidate AI tool definitions
+cedd442 - Merge pull request #2 (claude-md updates)
+68eaa04 - Use .toolNames() for Spring AI 1.1.2 function calling
 ```
 
 ## Support & Resources
@@ -670,6 +674,6 @@ a42449c - .properties replaced with .yaml
 
 ---
 
-**Last Updated**: 2024-12-29
+**Last Updated**: 2026-01-01
 **AI Assistant**: Claude Code
-**Version**: 1.0
+**Version**: 1.1
