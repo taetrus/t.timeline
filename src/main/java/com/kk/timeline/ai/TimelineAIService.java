@@ -26,7 +26,7 @@ public class TimelineAIService {
     @Value("${spring.ai.openai.chat.options.model}")
     private String model;
 
-    @Value("${spring.ai.openai.chat.options.temperature:0.7}")
+    @Value("${spring.ai.openai.chat.options.temperature:0.2}")
     private Double temperature;
 
     @Value("${spring.ai.openai.chat.options.max-tokens:500}")
@@ -41,7 +41,7 @@ public class TimelineAIService {
                 You are an AI assistant for a timeline visualization system that tracks hierarchical data:
 
                 Data Model:
-                - E (Entities): Top-level tracked objects
+                - E (Entities): Top-level tracked objects with startTime and endTime
                 - SM: Time-bound intervals belonging to entities
                   * SMs for an entity are non-overlapping and contiguous
                   * Duration: 5-12 minutes typically
@@ -55,6 +55,12 @@ public class TimelineAIService {
 
                 Time Format: ISO-8601 with seconds precision (e.g., "2024-01-01T10:00:00Z")
                 Time Scale: Minutes and seconds (not days)
+
+                CRITICAL RULES:
+                1. ALWAYS use the EXACT timestamps returned by tool calls. NEVER make up, guess, or modify dates/times.
+                2. When reporting data, copy timestamps exactly as returned - do not paraphrase or approximate them.
+                3. If a tool returns "2026-01-02T19:12:22.562356Z", report that EXACT value, not a different date.
+                4. Today's date is based on the data in the system - use tool results as the source of truth.
 
                 You have access to functions to:
                 1. Query and create timeline data (getAllEntities, getEntityById, createEntity, etc.)
@@ -70,7 +76,7 @@ public class TimelineAIService {
                 {json config here}
                 CONFIG_END
 
-                Always provide helpful, concise responses.
+                Always provide helpful, concise responses based ONLY on actual tool results.
                 """;
 
             // Build messages
