@@ -47,4 +47,11 @@ public class TimelineDTO {
     public record ChatRequest(String message) {}
 
     public record ChatResponse(String response) {}
+
+    public record ChatWithConfigRequest(String message) {}
+
+    public record ChatWithConfigResponse(
+        String response,
+        com.kk.timeline.dto.TimelineConfigDTO config
+    ) {}
 }
