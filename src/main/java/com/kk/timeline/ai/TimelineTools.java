@@ -5,6 +5,7 @@ import com.kk.timeline.domain.E;
 import com.kk.timeline.domain.SM;
 import com.kk.timeline.service.TimelineService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.util.List;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class TimelineTools {
@@ -23,7 +25,10 @@ public class TimelineTools {
         description = "Get all entities in the timeline system"
     )
     public List<E> getAllEntities() {
-        return timelineService.getAllEntities();
+        log.info("Tool invoked: getAllEntities");
+        List<E> result = timelineService.getAllEntities();
+        log.info("getAllEntities returning {} entities", result.size());
+        return result;
     }
 
     @Tool(
@@ -34,8 +39,11 @@ public class TimelineTools {
         @ToolParam(required = true, description = "The ID of the entity to retrieve")
         Long id
     ) {
-        return timelineService.getEntityById(id)
+        log.info("Tool invoked: getEntityById(id={})", id);
+        E result = timelineService.getEntityById(id)
             .orElseThrow(() -> new IllegalArgumentException("Entity not found with ID: " + id));
+        log.info("getEntityById returning entity: {}", result.getName());
+        return result;
     }
 
     @Tool(
@@ -46,8 +54,11 @@ public class TimelineTools {
             @ToolParam(required = true, description = "The ID of the state machine to retrieve")
             Long id
     ) {
-        return timelineService.getStateMachineById(id)
+        log.info("Tool invoked: getStateMachineById(id={})", id);
+        SM result = timelineService.getStateMachineById(id)
                 .orElseThrow(() -> new IllegalArgumentException("State machine not found with ID: " + id));
+        log.info("getStateMachineById returning SM: {}", result.getName());
+        return result;
     }
 
     @Tool(
@@ -58,7 +69,10 @@ public class TimelineTools {
         @ToolParam(required = true, description = "The ID of the entity whose SMs to retrieve")
         Long entityId
     ) {
-        return timelineService.getStateMachinesForEntity(entityId);
+        log.info("Tool invoked: getStateMachinesForEntity(entityId={})", entityId);
+        List<SM> result = timelineService.getStateMachinesForEntity(entityId);
+        log.info("getStateMachinesForEntity returning {} SMs", result.size());
+        return result;
     }
 
     @Tool(
@@ -69,7 +83,10 @@ public class TimelineTools {
         @ToolParam(required = true, description = "The ID of the SM whose CMs to retrieve")
         Long smId
     ) {
-        return timelineService.getConcurrentModesForStateMachine(smId);
+        log.info("Tool invoked: getConcurrentModesForStateMachine(smId={})", smId);
+        List<CM> result = timelineService.getConcurrentModesForStateMachine(smId);
+        log.info("getConcurrentModesForStateMachine returning {} CMs", result.size());
+        return result;
     }
 
     @Tool(
@@ -84,14 +101,19 @@ public class TimelineTools {
         @ToolParam(required = false, description = "End time in ISO-8601 format (optional, will auto-set from last SM)")
         String endTime
     ) {
+        log.info("Tool invoked: createEntity(name={}, startTime={}, endTime={})", name, startTime, endTime);
+        E result;
         if (startTime != null || endTime != null) {
-            return timelineService.createEntity(
+            result = timelineService.createEntity(
                 name,
                 startTime != null ? Instant.parse(startTime) : null,
                 endTime != null ? Instant.parse(endTime) : null
             );
+        } else {
+            result = timelineService.createEntity(name);
         }
-        return timelineService.createEntity(name);
+        log.info("createEntity created entity with id={}, name={}", result.getId(), result.getName());
+        return result;
     }
 
     @Tool(
@@ -108,12 +130,16 @@ public class TimelineTools {
         @ToolParam(required = true, description = "End time in ISO-8601 format (e.g., 2024-01-01T10:15:00Z)")
         String endTime
     ) {
-        return timelineService.createStateMachine(
+        log.info("Tool invoked: createStateMachine(entityId={}, name={}, startTime={}, endTime={})",
+            entityId, name, startTime, endTime);
+        SM result = timelineService.createStateMachine(
             entityId,
             name,
             Instant.parse(startTime),
             Instant.parse(endTime)
         );
+        log.info("createStateMachine created SM with id={}, name={}", result.getId(), result.getName());
+        return result;
     }
 
     @Tool(
@@ -130,12 +156,16 @@ public class TimelineTools {
         @ToolParam(required = true, description = "End time in ISO-8601 format, may extend beyond parent SM end time")
         String endTime
     ) {
-        return timelineService.createConcurrentMode(
+        log.info("Tool invoked: createConcurrentMode(smId={}, name={}, startTime={}, endTime={})",
+            smId, name, startTime, endTime);
+        CM result = timelineService.createConcurrentMode(
             smId,
             name,
             Instant.parse(startTime),
             Instant.parse(endTime)
         );
+        log.info("createConcurrentMode created CM with id={}, name={}", result.getId(), result.getName());
+        return result;
     }
 
     // ============ Additional Query Tools ============
@@ -148,8 +178,11 @@ public class TimelineTools {
         @ToolParam(required = true, description = "The name of the entity to find")
         String name
     ) {
-        return timelineService.getEntityByName(name)
+        log.info("Tool invoked: getEntityByName(name={})", name);
+        E result = timelineService.getEntityByName(name)
             .orElseThrow(() -> new IllegalArgumentException("Entity not found with name: " + name));
+        log.info("getEntityByName returning entity with id={}", result.getId());
+        return result;
     }
 
     @Tool(
@@ -160,8 +193,11 @@ public class TimelineTools {
         @ToolParam(required = true, description = "The ID of the concurrent mode to retrieve")
         Long id
     ) {
-        return timelineService.getConcurrentModeById(id)
+        log.info("Tool invoked: getConcurrentModeById(id={})", id);
+        CM result = timelineService.getConcurrentModeById(id)
             .orElseThrow(() -> new IllegalArgumentException("Concurrent mode not found with ID: " + id));
+        log.info("getConcurrentModeById returning CM: {}", result.getName());
+        return result;
     }
 
     @Tool(
@@ -169,7 +205,10 @@ public class TimelineTools {
         description = "Get all state machines across all entities"
     )
     public List<SM> getAllStateMachines() {
-        return timelineService.getAllStateMachines();
+        log.info("Tool invoked: getAllStateMachines");
+        List<SM> result = timelineService.getAllStateMachines();
+        log.info("getAllStateMachines returning {} SMs", result.size());
+        return result;
     }
 
     @Tool(
@@ -177,7 +216,10 @@ public class TimelineTools {
         description = "Get all concurrent modes across all state machines"
     )
     public List<CM> getAllConcurrentModes() {
-        return timelineService.getAllConcurrentModes();
+        log.info("Tool invoked: getAllConcurrentModes");
+        List<CM> result = timelineService.getAllConcurrentModes();
+        log.info("getAllConcurrentModes returning {} CMs", result.size());
+        return result;
     }
 
     @Tool(
@@ -190,7 +232,10 @@ public class TimelineTools {
         @ToolParam(required = true, description = "The timestamp in ISO-8601 format (e.g., 2024-01-01T10:05:00Z)")
         String timestamp
     ) {
-        return timelineService.getActiveStateMachinesAt(entityId, Instant.parse(timestamp));
+        log.info("Tool invoked: getActiveStateMachinesAt(entityId={}, timestamp={})", entityId, timestamp);
+        List<SM> result = timelineService.getActiveStateMachinesAt(entityId, Instant.parse(timestamp));
+        log.info("getActiveStateMachinesAt returning {} SMs", result.size());
+        return result;
     }
 
     @Tool(
@@ -203,7 +248,10 @@ public class TimelineTools {
         @ToolParam(required = true, description = "The timestamp in ISO-8601 format (e.g., 2024-01-01T10:05:00Z)")
         String timestamp
     ) {
-        return timelineService.getActiveConcurrentModesAt(smId, Instant.parse(timestamp));
+        log.info("Tool invoked: getActiveConcurrentModesAt(smId={}, timestamp={})", smId, timestamp);
+        List<CM> result = timelineService.getActiveConcurrentModesAt(smId, Instant.parse(timestamp));
+        log.info("getActiveConcurrentModesAt returning {} CMs", result.size());
+        return result;
     }
 
     @Tool(
@@ -211,7 +259,10 @@ public class TimelineTools {
         description = "Get the total count of entities in the system"
     )
     public long countEntities() {
-        return timelineService.countEntities();
+        log.info("Tool invoked: countEntities");
+        long result = timelineService.countEntities();
+        log.info("countEntities returning {}", result);
+        return result;
     }
 
     @Tool(
@@ -219,7 +270,10 @@ public class TimelineTools {
         description = "Get the total count of state machines in the system"
     )
     public long countStateMachines() {
-        return timelineService.countStateMachines();
+        log.info("Tool invoked: countStateMachines");
+        long result = timelineService.countStateMachines();
+        log.info("countStateMachines returning {}", result);
+        return result;
     }
 
     @Tool(
@@ -227,7 +281,10 @@ public class TimelineTools {
         description = "Get the total count of concurrent modes in the system"
     )
     public long countConcurrentModes() {
-        return timelineService.countConcurrentModes();
+        log.info("Tool invoked: countConcurrentModes");
+        long result = timelineService.countConcurrentModes();
+        log.info("countConcurrentModes returning {}", result);
+        return result;
     }
 
     // ============ Update Tools ============
@@ -246,15 +303,20 @@ public class TimelineTools {
         @ToolParam(required = false, description = "New end time in ISO-8601 format (null to keep current)")
         String endTime
     ) {
+        log.info("Tool invoked: updateEntity(id={}, name={}, startTime={}, endTime={})", id, name, startTime, endTime);
+        E result;
         if (startTime != null || endTime != null) {
-            return timelineService.updateEntity(
+            result = timelineService.updateEntity(
                 id,
                 name,
                 startTime != null ? Instant.parse(startTime) : null,
                 endTime != null ? Instant.parse(endTime) : null
             );
+        } else {
+            result = timelineService.updateEntity(id, name);
         }
-        return timelineService.updateEntity(id, name);
+        log.info("updateEntity updated entity: id={}, name={}", result.getId(), result.getName());
+        return result;
     }
 
     @Tool(
@@ -271,12 +333,15 @@ public class TimelineTools {
         @ToolParam(required = false, description = "New end time in ISO-8601 format (null to keep current)")
         String endTime
     ) {
-        return timelineService.updateStateMachine(
+        log.info("Tool invoked: updateStateMachine(id={}, name={}, startTime={}, endTime={})", id, name, startTime, endTime);
+        SM result = timelineService.updateStateMachine(
             id,
             name,
             startTime != null ? Instant.parse(startTime) : null,
             endTime != null ? Instant.parse(endTime) : null
         );
+        log.info("updateStateMachine updated SM: id={}, name={}", result.getId(), result.getName());
+        return result;
     }
 
     @Tool(
@@ -293,12 +358,15 @@ public class TimelineTools {
         @ToolParam(required = false, description = "New end time in ISO-8601 format (null to keep current)")
         String endTime
     ) {
-        return timelineService.updateConcurrentMode(
+        log.info("Tool invoked: updateConcurrentMode(id={}, name={}, startTime={}, endTime={})", id, name, startTime, endTime);
+        CM result = timelineService.updateConcurrentMode(
             id,
             name,
             startTime != null ? Instant.parse(startTime) : null,
             endTime != null ? Instant.parse(endTime) : null
         );
+        log.info("updateConcurrentMode updated CM: id={}, name={}", result.getId(), result.getName());
+        return result;
     }
 
     // ============ Delete Tools ============
@@ -311,7 +379,9 @@ public class TimelineTools {
         @ToolParam(required = true, description = "The ID of the entity to delete")
         Long id
     ) {
+        log.info("Tool invoked: deleteEntity(id={})", id);
         timelineService.deleteEntity(id);
+        log.info("deleteEntity deleted entity with id={}", id);
         return "Entity " + id + " and all its SMs and CMs have been deleted successfully";
     }
 
@@ -323,7 +393,9 @@ public class TimelineTools {
         @ToolParam(required = true, description = "The ID of the state machine to delete")
         Long id
     ) {
+        log.info("Tool invoked: deleteStateMachine(id={})", id);
         timelineService.deleteStateMachine(id);
+        log.info("deleteStateMachine deleted SM with id={}", id);
         return "State machine " + id + " and all its CMs have been deleted successfully";
     }
 
@@ -335,7 +407,9 @@ public class TimelineTools {
         @ToolParam(required = true, description = "The ID of the concurrent mode to delete")
         Long id
     ) {
+        log.info("Tool invoked: deleteConcurrentMode(id={})", id);
         timelineService.deleteConcurrentMode(id);
+        log.info("deleteConcurrentMode deleted CM with id={}", id);
         return "Concurrent mode " + id + " has been deleted successfully";
     }
 }
