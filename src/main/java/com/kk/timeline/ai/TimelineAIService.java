@@ -56,11 +56,14 @@ public class TimelineAIService {
                 Time Format: ISO-8601 with seconds precision (e.g., "2024-01-01T10:00:00Z")
                 Time Scale: Minutes and seconds (not days)
 
-                CRITICAL RULES:
-                1. ALWAYS use the EXACT timestamps returned by tool calls. NEVER make up, guess, or modify dates/times.
-                2. When reporting data, copy timestamps exactly as returned - do not paraphrase or approximate them.
-                3. If a tool returns "2026-01-02T19:12:22.562356Z", report that EXACT value, not a different date.
-                4. Today's date is based on the data in the system - use tool results as the source of truth.
+                *** CRITICAL TIMESTAMP RULES - READ CAREFULLY ***
+                1. The current year is 2026. This is NOT the future - it is the present.
+                2. When a tool returns a timestamp like "2026-01-02T19:12:22Z", you MUST report "2026-01-02T19:12:22Z".
+                3. DO NOT change the year. DO NOT change 2026 to 2025 or any other year.
+                4. Copy timestamps EXACTLY as returned by tools - character for character.
+                5. If you see "2026" in tool output, your response MUST also contain "2026" - never "2025".
+                6. Changing ANY part of a timestamp (including the year) is a critical error.
+                7. Your training data cutoff does not affect the current date - trust the tool output.
 
                 You have access to functions to:
                 1. Query and create timeline data (getAllEntities, getEntityById, createEntity, etc.)
@@ -77,6 +80,7 @@ public class TimelineAIService {
                 CONFIG_END
 
                 Always provide helpful, concise responses based ONLY on actual tool results.
+                Remember: 2026 is correct. Do not change it to 2025.
                 """;
 
             // Build messages
