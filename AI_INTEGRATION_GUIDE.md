@@ -307,20 +307,30 @@ private String callChatAPI(String message) throws Exception {
    - Production: Consider paid models for better quality
    - Balance cost vs. quality based on use case
 
-## Future Enhancements
+## Implemented Features
 
-### 1. Conversation History
-Maintain conversation context across multiple messages:
+### 1. Conversation History (IMPLEMENTED)
+Session-based conversation history is now implemented:
 ```java
-private final Map<String, List<ChatMessage>> conversationHistory = new ConcurrentHashMap<>();
+private final Map<String, ChatSession> chatSessions = new ConcurrentHashMap<>();
+// Max 20 messages per session, 30-minute TTL, automatic cleanup
 ```
 
-### 2. Additional Functions
-Expand function calling capabilities:
-- Update/delete operations for existing entities
-- Bulk operations for creating multiple items
-- Advanced queries (statistics, analytics)
-- Data validation and constraint checking functions
+Features:
+- Context-aware follow-up questions ("What SMs does it have?")
+- Session cleanup every 5 minutes via `@Scheduled`
+- Clear button in UI to reset conversation
+- SessionId returned in API responses
+
+### 2. Comprehensive CRUD Functions (IMPLEMENTED)
+24 tools now available:
+- Query: getAllEntities, getEntityById, getEntityByName, countEntities, etc.
+- Create: createEntity, createStateMachine, createConcurrentMode
+- Update: updateEntity, updateStateMachine, updateConcurrentMode
+- Delete: deleteEntity, deleteStateMachine, deleteConcurrentMode
+- System: getCurrentDateTime (helps LLM know current year is 2026)
+
+## Future Enhancements
 
 ### 3. Streaming Responses
 Use Spring AI's streaming API:

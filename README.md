@@ -7,7 +7,8 @@ An AI-powered timeline graph UI for tracking hierarchical state machines and con
 - **Hierarchical State Machine Tracking**: Track entities (E), state machines (SM), and concurrent modes (CM)
 - **Timeline Visualization**: Interactive SVG-based timeline graph showing temporal relationships
 - **AI Assistant**: Chat with an LLM to query and manipulate timeline data using natural language
-- **Tool Calling**: LLM can invoke backend services through Spring AI function calling
+- **Conversation History**: Session-based chat maintains context for follow-up questions
+- **24 AI Tools**: Query, create, update, and delete operations via Spring AI function calling
 - **OpenRouter Support**: Compatible with OpenRouter API for accessing various LLM models
 
 ## Architecture
@@ -138,15 +139,38 @@ The frontend will start on `http://localhost:3000`
 
 ### Using the AI Assistant
 
-The AI assistant provides context-aware responses about your timeline data. It has access to all entities, state machines, and concurrent modes in the system and can answer questions like:
+The AI assistant uses **24 tools** for comprehensive timeline operations:
 
+**Query Examples:**
 - "Show me all entities"
-- "What state machines are there for E1?"
-- "List all concurrent modes"
-- "When does SM2 start and end?"
-- "What concurrent modes are in SM3?"
+- "What state machines does E1 have?"
+- "How many concurrent modes are there?"
+- "What was active for E1 at 10:30?"
+- "Get entity E3"
 
-**Note**: The current implementation uses context-based prompting rather than function calling. The AI receives a snapshot of the current timeline data with each query and provides intelligent responses based on that context. For production use with function calling capabilities, you can extend the `TimelineAIService` to use Spring AI's function calling features when using compatible models.
+**Create Examples:**
+- "Create a new entity called E9"
+- "Add a state machine to E1 from 10:00 to 10:30"
+- "Create a CM for SM5 from 11:05 to 11:25"
+
+**Update Examples:**
+- "Rename entity E1 to MainProduction"
+- "Update SM 3's end time to 15:30"
+
+**Delete Examples:**
+- "Delete entity 8"
+- "Remove state machine 15"
+
+**Follow-up Questions (session history):**
+```
+User: "Show me E1"
+AI: "E1 (ID: 1) runs from 2026-01-02T10:00:00Z..."
+
+User: "What SMs does it have?"  // "it" refers to E1 from context
+AI: "E1 has 3 state machines..."
+```
+
+Click **Clear** in the chat panel to reset conversation history.
 
 ## API Endpoints
 
@@ -162,38 +186,63 @@ The AI assistant provides context-aware responses about your timeline data. It h
 
 ### AI Endpoints
 
-- `POST /api/ai/chat` - Send message to AI assistant
+- `POST /api/ai/chat` - Send message to AI assistant (with session support)
+- `DELETE /api/ai/chat/session/{sessionId}` - Clear chat session history
 
-Request body:
+**New Conversation:**
 ```json
+// Request
 {
   "message": "Show me all entities"
 }
-```
 
-Response:
-```json
+// Response
 {
-  "response": "Here are all the entities..."
+  "response": "Here are all the entities...",
+  "sessionId": "abc-123-def"
 }
 ```
 
+**Continue Conversation:**
+```json
+// Request (include sessionId for context)
+{
+  "message": "What SMs does it have?",
+  "sessionId": "abc-123-def"
+}
+
+// Response
+{
+  "response": "E1 has 3 state machines...",
+  "sessionId": "abc-123-def"
+}
+```
+
+**Session Features:**
+- Max 20 messages per session
+- 30-minute TTL with automatic cleanup
+- Sessions enable context-aware follow-up questions
+
 ## Test Data
 
-The application initializes with sample data:
+The application initializes with 8 entities, each with multiple state machines and concurrent modes:
 
-### Entity E1
-- **SM1**: 2024-01-01 to 2024-01-06 (5 days)
-- **SM2**: 2024-01-06 to 2024-01-13 (7 days)
-  - **CM1**: 2024-01-07 to 2024-01-12 (5 days within SM2)
-- **SM3**: 2024-01-13 to 2024-01-19 (6 days)
-  - **CM2**: 2024-01-14 to 2024-01-18 (4 days within SM3)
+- **Time Scale**: Minutes and seconds (not days)
+- **Duration**: 15-45 minutes per entity
+- **Format**: ISO-8601 timestamps (e.g., `2026-01-02T10:00:00Z`)
 
-### Entity E2
-- **SM4**: 2024-01-03 to 2024-01-09 (6 days)
-  - **CM3**: 2024-01-04 to 2024-01-08 (4 days within SM4)
-- **SM5**: 2024-01-09 to 2024-01-16 (7 days)
-  - **CM4**: 2024-01-11 to 2024-01-15 (4 days within SM5)
+Example structure:
+```
+E1 [10:00 - 10:45]
+├── SM1 [10:00 - 10:15]
+│   └── CM1 [10:02 - 10:12]
+├── SM2 [10:15 - 10:30]
+│   └── CM2 [10:18 - 10:28]
+└── SM3 [10:30 - 10:45]
+    └── CM3 [10:32 - 10:42]
+```
+
+Note: CMs may extend beyond SM boundaries (30% probability in test data).
 
 ## Configuration
 
