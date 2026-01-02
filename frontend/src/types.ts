@@ -1,6 +1,8 @@
 export interface Entity {
   id: number;
   name: string;
+  startTime: string | null;
+  endTime: string | null;
   stateMachines: StateMachine[];
 }
 
