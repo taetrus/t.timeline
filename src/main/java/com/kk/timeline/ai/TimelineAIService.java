@@ -1,7 +1,7 @@
 package com.kk.timeline.ai;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -11,17 +11,29 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class TimelineAIService {
 
     private final ChatModel chatModel;
     private final ToolCallbackProvider toolCallbackProvider;
+
+    // Session storage: sessionId -> ChatSession
+    private final Map<String, ChatSession> chatSessions = new ConcurrentHashMap<>();
+
+    // Configuration
+    private static final int MAX_HISTORY_MESSAGES = 20; // Max messages per session (user + assistant pairs)
+    private static final long SESSION_TTL_MINUTES = 30; // Session expires after 30 minutes of inactivity
 
     @Value("${spring.ai.openai.chat.options.model}")
     private String model;
@@ -32,65 +44,92 @@ public class TimelineAIService {
     @Value("${spring.ai.openai.chat.options.max-tokens:500}")
     private Integer maxTokens;
 
-    public String chat(String userMessage) {
+    private final String systemPrompt = """
+        You are an AI assistant for a timeline visualization system that tracks hierarchical data:
+
+        Data Model:
+        - E (Entities): Top-level tracked objects with startTime and endTime
+        - SM: Time-bound intervals belonging to entities
+          * SMs for an entity are non-overlapping and contiguous
+          * Duration: 5-12 minutes typically
+          * Format: [startTime, endTime) - inclusive start, exclusive end
+        - CM: Time-bound intervals nested within SMs
+          * CMs start at or after parent SM start time
+          * CMs may extend beyond parent SM end time
+          * Duration: 60-80% of parent SM duration
+          * At most one CM active at any instant per SM
+          * Format: [startTime, endTime) - inclusive start, exclusive end
+
+        Time Format: ISO-8601 with seconds precision (e.g., "2024-01-01T10:00:00Z")
+        Time Scale: Minutes and seconds (not days)
+
+        *** CRITICAL TIMESTAMP RULES - READ CAREFULLY ***
+        1. The current year is 2026. This is NOT the future - it is the present.
+        2. Use the getCurrentDateTime tool if you need to verify the current date.
+        3. When a tool returns a timestamp like "2026-01-02T19:12:22Z", you MUST report "2026-01-02T19:12:22Z".
+        4. DO NOT change the year. DO NOT change 2026 to 2025 or any other year.
+        5. Copy timestamps EXACTLY as returned by tools - character for character.
+        6. If you see "2026" in tool output, your response MUST also contain "2026" - never "2025".
+        7. Changing ANY part of a timestamp (including the year) is a critical error.
+        8. Your training data cutoff does not affect the current date - trust the tool output.
+
+        You have access to functions to:
+        1. Query and create timeline data (getAllEntities, getEntityById, createEntity, etc.)
+        2. Configure the timeline visualization (configureTimelineDisplay, filterTimelineByEntities,
+           filterTimelineByTimeRange, highlightTimelineElements, zoomTimeline, resetTimelineConfig)
+
+        When asked about timeline data, call the appropriate query/create functions.
+        When asked to modify the visualization (colors, filters, zoom, highlights), use the config functions.
+
+        For config changes, ALWAYS include the returned JSON config in your response so the UI can apply it.
+        Format config responses as:
+        CONFIG_START
+        {json config here}
+        CONFIG_END
+
+        Always provide helpful, concise responses based ONLY on actual tool results.
+        Remember: 2026 is correct. Do not change it to 2025.
+        """;
+
+    public TimelineAIService(ChatModel chatModel, ToolCallbackProvider toolCallbackProvider) {
+        this.chatModel = chatModel;
+        this.toolCallbackProvider = toolCallbackProvider;
+    }
+
+    /**
+     * Chat with session history support.
+     * @param userMessage The user's message
+     * @param sessionId Optional session ID. If null or blank, a new session is created.
+     * @return The AI response
+     */
+    public ChatResult chat(String userMessage, String sessionId) {
         try {
-            log.info("Processing chat message with function calling: {}", userMessage);
+            // Get or create session
+            if (sessionId == null || sessionId.isBlank()) {
+                sessionId = UUID.randomUUID().toString();
+                log.info("Created new chat session: {}", sessionId);
+            }
 
-            // Build system message with domain model explanation
-            String systemPrompt = """
-                You are an AI assistant for a timeline visualization system that tracks hierarchical data:
+            ChatSession session = chatSessions.computeIfAbsent(sessionId,
+                id -> new ChatSession(id, new ArrayList<>(), Instant.now()));
 
-                Data Model:
-                - E (Entities): Top-level tracked objects with startTime and endTime
-                - SM: Time-bound intervals belonging to entities
-                  * SMs for an entity are non-overlapping and contiguous
-                  * Duration: 5-12 minutes typically
-                  * Format: [startTime, endTime) - inclusive start, exclusive end
-                - CM: Time-bound intervals nested within SMs
-                  * CMs start at or after parent SM start time
-                  * CMs may extend beyond parent SM end time
-                  * Duration: 60-80% of parent SM duration
-                  * At most one CM active at any instant per SM
-                  * Format: [startTime, endTime) - inclusive start, exclusive end
+            // Update last access time
+            session.updateLastAccess();
 
-                Time Format: ISO-8601 with seconds precision (e.g., "2024-01-01T10:00:00Z")
-                Time Scale: Minutes and seconds (not days)
+            log.info("Processing chat message for session {}: {}", sessionId, userMessage);
 
-                *** CRITICAL TIMESTAMP RULES - READ CAREFULLY ***
-                1. The current year is 2026. This is NOT the future - it is the present.
-                2. Use the getCurrentDateTime tool if you need to verify the current date.
-                3. When a tool returns a timestamp like "2026-01-02T19:12:22Z", you MUST report "2026-01-02T19:12:22Z".
-                4. DO NOT change the year. DO NOT change 2026 to 2025 or any other year.
-                5. Copy timestamps EXACTLY as returned by tools - character for character.
-                6. If you see "2026" in tool output, your response MUST also contain "2026" - never "2025".
-                7. Changing ANY part of a timestamp (including the year) is a critical error.
-                8. Your training data cutoff does not affect the current date - trust the tool output.
+            // Build messages: System + History + Current User Message
+            List<Message> messages = new ArrayList<>();
+            messages.add(new SystemMessage(systemPrompt));
 
-                You have access to functions to:
-                1. Query and create timeline data (getAllEntities, getEntityById, createEntity, etc.)
-                2. Configure the timeline visualization (configureTimelineDisplay, filterTimelineByEntities,
-                   filterTimelineByTimeRange, highlightTimelineElements, zoomTimeline, resetTimelineConfig)
+            // Add conversation history
+            messages.addAll(session.getMessages());
 
-                When asked about timeline data, call the appropriate query/create functions.
-                When asked to modify the visualization (colors, filters, zoom, highlights), use the config functions.
+            // Add current user message
+            UserMessage currentUserMessage = new UserMessage(userMessage);
+            messages.add(currentUserMessage);
 
-                For config changes, ALWAYS include the returned JSON config in your response so the UI can apply it.
-                Format config responses as:
-                CONFIG_START
-                {json config here}
-                CONFIG_END
-
-                Always provide helpful, concise responses based ONLY on actual tool results.
-                Remember: 2026 is correct. Do not change it to 2025.
-                """;
-
-            // Build messages
-            List<Message> messages = List.of(
-                new SystemMessage(systemPrompt),
-                new UserMessage(userMessage)
-            );
-
-            // Configure options with tool names referencing function beans
+            // Configure options with tools
             OpenAiChatOptions options = OpenAiChatOptions.builder()
                 .model(model)
                 .temperature(temperature)
@@ -103,12 +142,113 @@ public class TimelineAIService {
             ChatResponse chatResponse = chatModel.call(prompt);
             String response = chatResponse.getResult().getOutput().getText();
 
-            log.info("AI response: {}", response);
-            return response;
+            // Store the exchange in history
+            session.addMessage(currentUserMessage);
+            session.addMessage(new AssistantMessage(response));
+
+            // Trim history if too long
+            session.trimHistory(MAX_HISTORY_MESSAGES);
+
+            log.info("AI response for session {}: {}", sessionId, response);
+
+            return new ChatResult(response, sessionId);
 
         } catch (Exception e) {
             log.error("Error calling AI model with function calling", e);
-            return "I encountered an error processing your request: " + e.getMessage();
+            return new ChatResult("I encountered an error processing your request: " + e.getMessage(), sessionId);
+        }
+    }
+
+    /**
+     * Legacy method for backward compatibility (stateless).
+     */
+    public String chat(String userMessage) {
+        return chat(userMessage, null).response();
+    }
+
+    /**
+     * Clear a specific session's history.
+     */
+    public void clearSession(String sessionId) {
+        if (sessionId != null) {
+            chatSessions.remove(sessionId);
+            log.info("Cleared chat session: {}", sessionId);
+        }
+    }
+
+    /**
+     * Get session info for debugging.
+     */
+    public int getSessionMessageCount(String sessionId) {
+        ChatSession session = chatSessions.get(sessionId);
+        return session != null ? session.getMessages().size() : 0;
+    }
+
+    /**
+     * Scheduled cleanup of expired sessions (runs every 5 minutes).
+     */
+    @Scheduled(fixedRate = 300000) // 5 minutes
+    public void cleanupExpiredSessions() {
+        Instant cutoff = Instant.now().minusSeconds(SESSION_TTL_MINUTES * 60);
+        int removed = 0;
+
+        var iterator = chatSessions.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            if (entry.getValue().getLastAccess().isBefore(cutoff)) {
+                iterator.remove();
+                removed++;
+            }
+        }
+
+        if (removed > 0) {
+            log.info("Cleaned up {} expired chat sessions", removed);
+        }
+    }
+
+    /**
+     * Result record containing response and sessionId.
+     */
+    public record ChatResult(String response, String sessionId) {}
+
+    /**
+     * Internal class to hold chat session data.
+     */
+    private static class ChatSession {
+        private final String id;
+        private final List<Message> messages;
+        private Instant lastAccess;
+
+        public ChatSession(String id, List<Message> messages, Instant lastAccess) {
+            this.id = id;
+            this.messages = messages;
+            this.lastAccess = lastAccess;
+        }
+
+        public String getId() {
+            return id;
+        }
+
+        public List<Message> getMessages() {
+            return messages;
+        }
+
+        public Instant getLastAccess() {
+            return lastAccess;
+        }
+
+        public void updateLastAccess() {
+            this.lastAccess = Instant.now();
+        }
+
+        public void addMessage(Message message) {
+            messages.add(message);
+        }
+
+        public void trimHistory(int maxMessages) {
+            while (messages.size() > maxMessages) {
+                messages.remove(0);
+            }
         }
     }
 }

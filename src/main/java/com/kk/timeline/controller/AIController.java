@@ -16,7 +16,13 @@ public class AIController {
 
     @PostMapping("/chat")
     public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest request) {
-        String response = aiService.chat(request.message());
-        return ResponseEntity.ok(new ChatResponse(response));
+        var result = aiService.chat(request.message(), request.sessionId());
+        return ResponseEntity.ok(new ChatResponse(result.response(), result.sessionId()));
+    }
+
+    @DeleteMapping("/chat/session/{sessionId}")
+    public ResponseEntity<Void> clearSession(@PathVariable String sessionId) {
+        aiService.clearSession(sessionId);
+        return ResponseEntity.noContent().build();
     }
 }

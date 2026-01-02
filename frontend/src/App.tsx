@@ -11,6 +11,7 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [timelineConfig, setTimelineConfig] = useState<Partial<TimelineConfig>>({});
+  const [chatSessionId, setChatSessionId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     loadEntities();
@@ -35,7 +36,13 @@ function App() {
     setChatMessages((prev) => [...prev, userMessage]);
 
     try {
-      const result = await timelineApi.chat(message);
+      const result = await timelineApi.chat(message, chatSessionId);
+
+      // Store the session ID for subsequent messages
+      if (result.sessionId && result.sessionId !== chatSessionId) {
+        setChatSessionId(result.sessionId);
+      }
+
       const assistantMessage: ChatMessage = { role: 'assistant', content: result.response };
       setChatMessages((prev) => [...prev, assistantMessage]);
 
@@ -58,6 +65,18 @@ function App() {
 
   const handleResetConfig = () => {
     setTimelineConfig({});
+  };
+
+  const handleClearChat = async () => {
+    if (chatSessionId) {
+      try {
+        await timelineApi.clearChatSession(chatSessionId);
+      } catch (err) {
+        console.error('Failed to clear session on server:', err);
+      }
+    }
+    setChatMessages([]);
+    setChatSessionId(undefined);
   };
 
   if (loading) {
@@ -98,7 +117,11 @@ function App() {
         </div>
 
         <div className="chat-section">
-          <ChatPanel messages={chatMessages} onSendMessage={handleSendMessage} />
+          <ChatPanel
+            messages={chatMessages}
+            onSendMessage={handleSendMessage}
+            onClearChat={handleClearChat}
+          />
         </div>
       </div>
     </div>
