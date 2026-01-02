@@ -21,6 +21,22 @@
   opacity: 0.9;
 }
 
+.reset-config-btn {
+  margin-top: 0.75rem;
+  padding: 0.5rem 1rem;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 4px;
+  color: white;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: background 0.2s;
+}
+
+.reset-config-btn:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
 .app-content {
   flex: 1;
   display: grid;

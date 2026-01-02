@@ -19,13 +19,4 @@ public class AIController {
         String response = aiService.chat(request.message());
         return ResponseEntity.ok(new ChatResponse(response));
     }
-
-    @PostMapping("/generate-ui")
-    public ResponseEntity<UIGenerationResponse> generateUI(@RequestBody UIGenerationRequest request) {
-        String response = aiService.generateUI(request.prompt());
-        return ResponseEntity.ok(new UIGenerationResponse(response));
-    }
-
-    public record UIGenerationRequest(String prompt) {}
-    public record UIGenerationResponse(String content) {}
 }
