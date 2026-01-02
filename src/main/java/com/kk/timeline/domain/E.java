@@ -5,6 +5,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
+
 @Entity
 @Table(name = "entities")
 @Data
@@ -19,7 +21,19 @@ public class E {
     @Column(nullable = false, unique = true)
     private String name;
 
+    @Column
+    private Instant startTime;
+
+    @Column
+    private Instant endTime;
+
     public E(String name) {
         this.name = name;
+    }
+
+    public E(String name, Instant startTime, Instant endTime) {
+        this.name = name;
+        this.startTime = startTime;
+        this.endTime = endTime;
     }
 }

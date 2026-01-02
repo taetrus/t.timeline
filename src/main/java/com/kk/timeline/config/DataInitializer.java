@@ -48,17 +48,27 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void createEntityWithTimeline(int entityNumber, Instant baseTime) {
-        // Create entity
-        E entity = eRepository.save(new E("E" + entityNumber));
-        log.info("Created entity: {}", entity);
-
         // Offset each entity's timeline slightly for variety
         Instant entityStart = baseTime.plus(entityNumber * 2L, ChronoUnit.MINUTES);
 
         // Create 3-4 SMs per entity
         int smCount = 3 + (entityNumber % 2); // Alternates between 3 and 4 SMs
 
+        // Calculate entity end time first (need to know total duration)
         Instant currentTime = entityStart;
+        long totalDurationSeconds = 0;
+        for (int i = 0; i < smCount; i++) {
+            long smDurationMinutes = 5 + ((i + entityNumber) % 8);
+            long smDurationSeconds = smDurationMinutes * 60 + 30;
+            totalDurationSeconds += smDurationSeconds;
+        }
+        Instant entityEnd = entityStart.plus(totalDurationSeconds, ChronoUnit.SECONDS);
+
+        // Create entity with time bounds
+        E entity = eRepository.save(new E("E" + entityNumber, entityStart, entityEnd));
+        log.info("Created entity: {} [{} to {}]", entity.getName(), entityStart, entityEnd);
+
+        currentTime = entityStart;
 
         for (int smIndex = 1; smIndex <= smCount; smIndex++) {
             // SM duration: 5-12 minutes
@@ -119,8 +129,12 @@ public class DataInitializer implements CommandLineRunner {
             currentTime = smEnd;
         }
 
-        long totalDurationSeconds = ChronoUnit.SECONDS.between(entityStart, currentTime);
-        String totalDurationFormatted = formatDuration(totalDurationSeconds);
+        // Update entity's actual end time based on last SM
+        entity.setEndTime(currentTime);
+        eRepository.save(entity);
+
+        long actualDurationSeconds = ChronoUnit.SECONDS.between(entityStart, currentTime);
+        String totalDurationFormatted = formatDuration(actualDurationSeconds);
         log.info("  Total duration for {}: {}\n", entity.getName(), totalDurationFormatted);
     }
 

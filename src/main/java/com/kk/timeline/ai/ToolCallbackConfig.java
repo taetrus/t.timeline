@@ -11,11 +11,12 @@ import org.springframework.context.annotation.Configuration;
 public class ToolCallbackConfig {
 
     private final TimelineTools timelineTools;
+    private final TimelineConfigTools timelineConfigTools;
 
     @Bean
     public ToolCallbackProvider timelineToolCallbackProvider() {
         return MethodToolCallbackProvider.builder()
-            .toolObjects(timelineTools)
+            .toolObjects(timelineTools, timelineConfigTools)
             .build();
     }
 }

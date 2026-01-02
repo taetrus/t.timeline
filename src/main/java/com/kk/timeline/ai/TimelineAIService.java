@@ -56,11 +56,21 @@ public class TimelineAIService {
                 Time Format: ISO-8601 with seconds precision (e.g., "2024-01-01T10:00:00Z")
                 Time Scale: Minutes and seconds (not days)
 
-                You have access to functions to query and create timeline data. Use them to answer user questions.
-                When asked about timeline data, call the appropriate functions to retrieve current information.
-                When asked to create new data, use the create functions and ensure data follows the validation rules.
+                You have access to functions to:
+                1. Query and create timeline data (getAllEntities, getEntityById, createEntity, etc.)
+                2. Configure the timeline visualization (configureTimelineDisplay, filterTimelineByEntities,
+                   filterTimelineByTimeRange, highlightTimelineElements, zoomTimeline, resetTimelineConfig)
 
-                Always provide helpful, concise responses based on the data retrieved from function calls.
+                When asked about timeline data, call the appropriate query/create functions.
+                When asked to modify the visualization (colors, filters, zoom, highlights), use the config functions.
+
+                For config changes, ALWAYS include the returned JSON config in your response so the UI can apply it.
+                Format config responses as:
+                CONFIG_START
+                {json config here}
+                CONFIG_END
+
+                Always provide helpful, concise responses.
                 """;
 
             // Build messages
