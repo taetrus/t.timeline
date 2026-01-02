@@ -5,9 +5,10 @@ import './ChatPanel.css';
 interface ChatPanelProps {
   messages: ChatMessage[];
   onSendMessage: (message: string) => void;
+  onClearChat?: () => void;
 }
 
-const ChatPanel = ({ messages, onSendMessage }: ChatPanelProps) => {
+const ChatPanel = ({ messages, onSendMessage, onClearChat }: ChatPanelProps) => {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -45,7 +46,14 @@ const ChatPanel = ({ messages, onSendMessage }: ChatPanelProps) => {
   return (
     <div className="chat-panel">
       <div className="chat-header">
-        <h3>AI Assistant</h3>
+        <div className="chat-header-top">
+          <h3>AI Assistant</h3>
+          {messages.length > 0 && onClearChat && (
+            <button className="clear-chat-btn" onClick={onClearChat} title="Clear chat history">
+              Clear
+            </button>
+          )}
+        </div>
         <p>Ask questions about your timeline data</p>
       </div>
 

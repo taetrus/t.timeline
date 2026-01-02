@@ -2,14 +2,16 @@
 
 ## Overview
 
-This document explains how the Timeline Viewer uses Spring AI 1.0.0-M4's function calling capabilities to enable the LLM to directly interact with timeline data through Java functions.
+This document explains how the Timeline Viewer uses Spring AI 1.1.2's function calling capabilities to enable the LLM to directly interact with timeline data through Java functions.
 
 ## What is Function Calling?
 
 Function calling allows the LLM to invoke Java methods when it needs to:
 - Query current system data
 - Create new entities, SMs, or CMs
-- Perform operations that require up-to-date information
+- Update existing records
+- Delete data
+- Get real-time information (like current date/time)
 
 Instead of loading all data into the context (which has token limits), the LLM can selectively call functions to retrieve only the data it needs.
 
@@ -18,22 +20,46 @@ Instead of loading all data into the context (which has token limits), the LLM c
 ### Component Flow
 
 ```
-User Query → ChatClient → LLM Decision → Function Call → Java Method → Database → Response → LLM → User
+User Query → AIController → TimelineAIService → ChatModel + Tools → LLM
+                                                       ↓
+                                              LLM decides tool calls
+                                                       ↓
+                                              Spring AI invokes tools
+                                                       ↓
+                                              TimelineTools methods
+                                                       ↓
+                                              TimelineService → DB
+                                                       ↓
+                                              Results → LLM → Response
 ```
 
-1. User asks a question
-2. ChatClient sends query + available function definitions to LLM
-3. LLM decides which function(s) to call
-4. Spring AI invokes the Java function
-5. Function queries database and returns data
-6. LLM receives function result and formulates answer
-7. Response sent back to user
+### Session-Based Chat History
+
+The AI service maintains conversation history per session:
+
+```
+Frontend → POST /api/ai/chat { message, sessionId }
+                    ↓
+         TimelineAIService
+         - chatSessions: Map<sessionId, ChatSession>
+         - Builds: SystemMessage + History + UserMessage
+         - Calls LLM with tool callbacks
+         - Stores exchange in history
+                    ↓
+         Response: { response, sessionId }
+```
+
+**Session Features**:
+- Max 20 messages per session (FIFO trimming)
+- 30-minute TTL with automatic cleanup
+- Sessions allow context-aware follow-up questions
 
 ## Implementation
 
 ### 1. Tool Definitions (TimelineTools.java)
 
 ```java
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class TimelineTools {
@@ -42,7 +68,10 @@ public class TimelineTools {
 
     @Tool(name = "getAllEntities", description = "Get all entities in the timeline system")
     public List<E> getAllEntities() {
-        return timelineService.getAllEntities();
+        log.info("Tool invoked: getAllEntities");
+        List<E> result = timelineService.getAllEntities();
+        log.info("getAllEntities returning {} entities", result.size());
+        return result;
     }
 
     @Tool(name = "getEntityById", description = "Get a specific entity by its ID")
@@ -50,417 +79,545 @@ public class TimelineTools {
         @ToolParam(required = true, description = "The ID of the entity to retrieve")
         Long id
     ) {
+        log.info("Tool invoked: getEntityById(id={})", id);
         return timelineService.getEntityById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Entity not found"));
+            .orElseThrow(() -> new IllegalArgumentException("Entity not found with ID: " + id));
     }
 
-    // ... more tools
+    // ... 22 more tools
 }
 ```
 
 **Key Features**:
-- `@Tool` - Declares a tool and its description
+- `@Tool` - Declares a tool with name and description
 - `@ToolParam` - Documents each parameter for schema generation
-- Methods call `TimelineService` directly (no wrapper `Function` beans needed)
+- `@Slf4j` - All tools log invocation and results for debugging
+- Methods call `TimelineService` directly
 
-### 2. Parameter Metadata
-
-Use `@ToolParam` on method parameters to describe required inputs. Spring AI generates JSON schemas for the tool automatically based on these annotations and Java types.
-
-### 3. AI Service with Tool Calling (TimelineAIService.java)
+### 2. AI Service with Session History (TimelineAIService.java)
 
 ```java
-String response = chatClient.prompt()
-    .system(systemPrompt)
-    .user(userMessage)
-    .options(OpenAiChatOptions.builder()
-        .withModel(model)
-        .withTemperature(temperature)
-        .withMaxTokens(maxTokens)
-        .toolCallbacks(toolCallbackProvider.getToolCallbacks())
-        .build())
-    .call()
-    .content();
+@Service
+public class TimelineAIService {
+    private final Map<String, ChatSession> chatSessions = new ConcurrentHashMap<>();
+
+    public ChatResult chat(String userMessage, String sessionId) {
+        // Get or create session
+        ChatSession session = chatSessions.computeIfAbsent(sessionId,
+            id -> new ChatSession(id, new ArrayList<>(), Instant.now()));
+
+        // Build messages: System + History + Current
+        List<Message> messages = new ArrayList<>();
+        messages.add(new SystemMessage(systemPrompt));
+        messages.addAll(session.getMessages());  // Previous exchanges
+        messages.add(new UserMessage(userMessage));
+
+        // Call LLM with tools
+        OpenAiChatOptions options = OpenAiChatOptions.builder()
+            .model(model)
+            .temperature(temperature)
+            .toolCallbacks(toolCallbackProvider.getToolCallbacks())
+            .build();
+
+        ChatResponse chatResponse = chatModel.call(new Prompt(messages, options));
+        String response = chatResponse.getResult().getOutput().getText();
+
+        // Store exchange in history
+        session.addMessage(new UserMessage(userMessage));
+        session.addMessage(new AssistantMessage(response));
+        session.trimHistory(MAX_HISTORY_MESSAGES);
+
+        return new ChatResult(response, sessionId);
+    }
+}
 ```
 
-**Key Points**:
-- `.toolCallbacks(...)` - Registers tool callbacks built from `TimelineTools`
-- Tool names come from the `@Tool` annotation on each method
-- LLM receives tool definitions along with the user's question
-- Spring AI handles tool invocation automatically
+---
 
-## Available Functions
+## Available Tools (24 Total)
 
-### Query Functions
+### System Tools
 
-#### 1. getAllEntities
+#### 1. getCurrentDateTime
+**Description**: Get the current server date and time. Use this to know what the current date is.
+**Parameters**: None
+**Returns**: String with current date/time in ISO and human-readable format
+
+**Example Chat Inputs**:
+```
+"What is the current date and time?"
+"What's today's date?"
+"Tell me the current time"
+```
+
+---
+
+### Query Tools - Entities
+
+#### 2. getAllEntities
 **Description**: Get all entities in the timeline system
 **Parameters**: None
 **Returns**: `List<E>`
-**Example LLM Usage**: "How many entities are there?"
 
-#### 2. getEntityById
+**Example Chat Inputs**:
+```
+"Show me all entities"
+"List all entities in the system"
+"How many entities are there?"
+"What entities exist?"
+```
+
+#### 3. getEntityById
 **Description**: Get a specific entity by its ID
 **Parameters**:
-- `id` (Long) - The entity ID
+- `id` (Long, required) - The entity ID
 **Returns**: `E`
-**Example LLM Usage**: "Show me entity with ID 1"
 
-#### 3. getStateMachinesForEntity
-**Description**: Get all SMs for a specific entity
+**Example Chat Inputs**:
+```
+"Show me entity with ID 1"
+"Get entity 5"
+"What is entity number 3?"
+"Fetch the entity with id 2"
+```
+
+#### 4. getEntityByName
+**Description**: Find an entity by its name
 **Parameters**:
-- `entityId` (Long) - The entity ID
-**Returns**: `List<SM>`
-**Example LLM Usage**: "What SMs does E1 have?"
-
-#### 4. getConcurrentModesForStateMachine
-**Description**: Get all CMs for a specific SM
-**Parameters**:
-- `smId` (Long) - The SM ID
-**Returns**: `List<CM>`
-**Example LLM Usage**: "Show CMs in SM2"
-
-### Create Functions
-
-#### 5. createEntity
-**Description**: Create a new entity
-**Parameters**:
-- `name` (String) - The entity name
+- `name` (String, required) - The entity name
 **Returns**: `E`
-**Example LLM Usage**: "Create a new entity called E9"
 
-#### 6. createStateMachine
-**Description**: Create a new SM for an entity
+**Example Chat Inputs**:
+```
+"Find entity named E1"
+"Get entity E3"
+"Show me the entity called E5"
+"Look up entity E2"
+```
+
+#### 5. countEntities
+**Description**: Get the total count of entities in the system
+**Parameters**: None
+**Returns**: `long`
+
+**Example Chat Inputs**:
+```
+"How many entities are there?"
+"Count all entities"
+"What's the total number of entities?"
+"Give me the entity count"
+```
+
+---
+
+### Query Tools - State Machines
+
+#### 6. getStateMachineById
+**Description**: Get a specific state machine by its ID
 **Parameters**:
-- `entityId` (Long) - The entity ID
-- `name` (String) - The SM name
-- `startTime` (String) - ISO-8601 format
-- `endTime` (String) - ISO-8601 format
+- `id` (Long, required) - The state machine ID
 **Returns**: `SM`
-**Validation**: SMs must be non-overlapping and contiguous
-**Example LLM Usage**: "Create SM for E1 from 10:00 to 10:15"
 
-#### 7. createConcurrentMode
-**Description**: Create a new CM within an SM
+**Example Chat Inputs**:
+```
+"Show me state machine 5"
+"Get SM with ID 3"
+"What is state machine number 7?"
+"Fetch SM 10"
+```
+
+#### 7. getStateMachinesForEntity
+**Description**: Get all state machines for a specific entity
 **Parameters**:
-- `smId` (Long) - The SM ID
-- `name` (String) - The CM name
-- `startTime` (String) - ISO-8601 format
-- `endTime` (String) - ISO-8601 format
+- `entityId` (Long, required) - The entity ID
+**Returns**: `List<SM>`
+
+**Example Chat Inputs**:
+```
+"What state machines does E1 have?"
+"Show SMs for entity 1"
+"List all state machines belonging to E3"
+"Get the SMs of entity 5"
+```
+
+#### 8. getAllStateMachines
+**Description**: Get all state machines across all entities
+**Parameters**: None
+**Returns**: `List<SM>`
+
+**Example Chat Inputs**:
+```
+"Show me all state machines"
+"List every SM in the system"
+"Get all SMs"
+"What state machines exist?"
+```
+
+#### 9. getActiveStateMachinesAt
+**Description**: Get state machines active at a specific timestamp for an entity
+**Parameters**:
+- `entityId` (Long, required) - The entity ID
+- `timestamp` (String, required) - ISO-8601 timestamp
+**Returns**: `List<SM>`
+
+**Example Chat Inputs**:
+```
+"What SM was active for E1 at 2026-01-02T10:30:00Z?"
+"Which state machine was running for entity 2 at 19:15?"
+"Show active SMs for E3 at the current time"
+"Find the SM that was active for E1 five minutes ago"
+```
+
+#### 10. countStateMachines
+**Description**: Get the total count of state machines in the system
+**Parameters**: None
+**Returns**: `long`
+
+**Example Chat Inputs**:
+```
+"How many state machines are there?"
+"Count all SMs"
+"What's the total number of state machines?"
+"Give me the SM count"
+```
+
+---
+
+### Query Tools - Concurrent Modes
+
+#### 11. getConcurrentModeById
+**Description**: Get a specific concurrent mode by its ID
+**Parameters**:
+- `id` (Long, required) - The concurrent mode ID
 **Returns**: `CM`
-**Validation**: CMs must be fully contained within parent SM
-**Example LLM Usage**: "Add a CM to SM3 from 10:05 to 10:10"
 
-## How Function Calling Works
-
-### Request Flow Example
-
-**User**: "How many SMs does E1 have?"
-
-**Step 1**: LLM receives:
-- User question
-- System prompt with domain model rules
-- Available functions with descriptions
-
-**Step 2**: LLM decides to call:
-```json
-{
-  "function": "getStateMachinesForEntity",
-  "arguments": {
-    "entityId": 1
-  }
-}
+**Example Chat Inputs**:
+```
+"Show me concurrent mode 5"
+"Get CM with ID 3"
+"What is concurrent mode number 7?"
+"Fetch CM 10"
 ```
 
-**Step 3**: Spring AI invokes:
-```java
-getStateMachinesForEntity().apply(new GetSMsRequest(1L))
+#### 12. getConcurrentModesForStateMachine
+**Description**: Get all concurrent modes for a specific state machine
+**Parameters**:
+- `smId` (Long, required) - The SM ID
+**Returns**: `List<CM>`
+
+**Example Chat Inputs**:
+```
+"What concurrent modes does SM1 have?"
+"Show CMs for state machine 5"
+"List all concurrent modes in SM3"
+"Get the CMs of state machine 10"
 ```
 
-**Step 4**: Function returns:
-```json
-[
-  {
-    "id": 1,
-    "entityId": 1,
-    "name": "SM1",
-    "startTime": "2024-12-28T10:00:00Z",
-    "endTime": "2024-12-28T10:05:00Z"
-  },
-  {
-    "id": 2,
-    "entityId": 1,
-    "name": "SM2",
-    ...
-  }
-]
+#### 13. getAllConcurrentModes
+**Description**: Get all concurrent modes across all state machines
+**Parameters**: None
+**Returns**: `List<CM>`
+
+**Example Chat Inputs**:
+```
+"Show me all concurrent modes"
+"List every CM in the system"
+"Get all CMs"
+"What concurrent modes exist?"
 ```
 
-**Step 5**: LLM formulates response:
-"E1 has 3 state machines: SM1, SM2, and SM3."
+#### 14. getActiveConcurrentModesAt
+**Description**: Get concurrent modes active at a specific timestamp for a state machine
+**Parameters**:
+- `smId` (Long, required) - The state machine ID
+- `timestamp` (String, required) - ISO-8601 timestamp
+**Returns**: `List<CM>`
 
-### Multi-Step Function Calls
+**Example Chat Inputs**:
+```
+"What CM was active for SM1 at 2026-01-02T10:30:00Z?"
+"Which concurrent mode was running for state machine 5 at 19:15?"
+"Show active CMs for SM3 at the current time"
+"Find the CM that was active for SM1 five minutes ago"
+```
 
-The LLM can chain multiple function calls:
+#### 15. countConcurrentModes
+**Description**: Get the total count of concurrent modes in the system
+**Parameters**: None
+**Returns**: `long`
 
-**User**: "Create a new entity E9 and add an SM to it"
+**Example Chat Inputs**:
+```
+"How many concurrent modes are there?"
+"Count all CMs"
+"What's the total number of concurrent modes?"
+"Give me the CM count"
+```
+
+---
+
+### Create Tools
+
+#### 16. createEntity
+**Description**: Create a new entity. Optionally specify time bounds.
+**Parameters**:
+- `name` (String, required) - The entity name
+- `startTime` (String, optional) - ISO-8601 start time
+- `endTime` (String, optional) - ISO-8601 end time
+**Returns**: `E`
+**Notes**: If SMs are added later, entity bounds auto-expand to cover them.
+
+**Example Chat Inputs**:
+```
+"Create a new entity called E9"
+"Add entity named TestEntity"
+"Make a new entity E10 starting at 2026-01-02T10:00:00Z"
+"Create entity Production with start time 09:00 and end time 17:00"
+```
+
+#### 17. createStateMachine
+**Description**: Create a new SM for an entity. SMs must be non-overlapping and contiguous.
+**Parameters**:
+- `entityId` (Long, required) - The entity ID
+- `name` (String, required) - The SM name
+- `startTime` (String, required) - ISO-8601 start time
+- `endTime` (String, required) - ISO-8601 end time
+**Returns**: `SM`
+
+**Example Chat Inputs**:
+```
+"Create SM for E1 from 2026-01-02T10:00:00Z to 2026-01-02T10:15:00Z"
+"Add a state machine to entity 5 called SM_Test from 11:00 to 11:30"
+"Make a new SM named Processing for E3 starting at 14:00 ending at 14:20"
+"Create state machine for entity 2 from now until 30 minutes from now"
+```
+
+#### 18. createConcurrentMode
+**Description**: Create a new CM within an SM. CMs must start at or after SM start time but may extend beyond SM end time.
+**Parameters**:
+- `smId` (Long, required) - The SM ID
+- `name` (String, required) - The CM name
+- `startTime` (String, required) - ISO-8601 start time
+- `endTime` (String, required) - ISO-8601 end time
+**Returns**: `CM`
+
+**Example Chat Inputs**:
+```
+"Create CM for SM1 from 2026-01-02T10:01:00Z to 2026-01-02T10:05:00Z"
+"Add a concurrent mode to state machine 5 called CM_Active from 11:05 to 11:25"
+"Make a new CM named Running for SM3 starting at 14:02 ending at 14:18"
+"Create concurrent mode for state machine 10 from 15:00 to 15:30"
+```
+
+---
+
+### Update Tools
+
+#### 19. updateEntity
+**Description**: Update an entity's name and/or time bounds. Time bounds must contain all SMs.
+**Parameters**:
+- `id` (Long, required) - The entity ID
+- `name` (String, optional) - New name (null to keep current)
+- `startTime` (String, optional) - New start time (null to keep current)
+- `endTime` (String, optional) - New end time (null to keep current)
+**Returns**: `E`
+
+**Example Chat Inputs**:
+```
+"Rename entity 1 to ProductionLine"
+"Update E3's name to TestEntity"
+"Change entity 5's end time to 2026-01-02T18:00:00Z"
+"Update entity 2 with name 'MainProcess' and extend end time by 1 hour"
+```
+
+#### 20. updateStateMachine
+**Description**: Update a state machine's name and/or time range.
+**Parameters**:
+- `id` (Long, required) - The SM ID
+- `name` (String, optional) - New name (null to keep current)
+- `startTime` (String, optional) - New start time (null to keep current)
+- `endTime` (String, optional) - New end time (null to keep current)
+**Returns**: `SM`
+
+**Example Chat Inputs**:
+```
+"Rename SM 5 to ProcessingPhase"
+"Update state machine 3's name to Initialization"
+"Change SM 10's end time to 2026-01-02T15:30:00Z"
+"Extend state machine 7's duration by 10 minutes"
+```
+
+#### 21. updateConcurrentMode
+**Description**: Update a concurrent mode's name and/or time range.
+**Parameters**:
+- `id` (Long, required) - The CM ID
+- `name` (String, optional) - New name (null to keep current)
+- `startTime` (String, optional) - New start time (null to keep current)
+- `endTime` (String, optional) - New end time (null to keep current)
+**Returns**: `CM`
+
+**Example Chat Inputs**:
+```
+"Rename CM 5 to ActiveMode"
+"Update concurrent mode 3's name to Processing"
+"Change CM 10's end time to 2026-01-02T15:25:00Z"
+"Shorten concurrent mode 7 by 5 minutes"
+```
+
+---
+
+### Delete Tools
+
+#### 22. deleteEntity
+**Description**: Delete an entity and all its state machines and concurrent modes
+**Parameters**:
+- `id` (Long, required) - The entity ID
+**Returns**: Success message
+
+**Example Chat Inputs**:
+```
+"Delete entity 5"
+"Remove entity E3"
+"Delete the entity with ID 8"
+"Destroy entity 2 and all its data"
+```
+
+#### 23. deleteStateMachine
+**Description**: Delete a state machine and all its concurrent modes
+**Parameters**:
+- `id` (Long, required) - The SM ID
+**Returns**: Success message
+
+**Example Chat Inputs**:
+```
+"Delete state machine 10"
+"Remove SM 5"
+"Delete the state machine with ID 15"
+"Destroy SM 7 and its CMs"
+```
+
+#### 24. deleteConcurrentMode
+**Description**: Delete a concurrent mode
+**Parameters**:
+- `id` (Long, required) - The CM ID
+**Returns**: Success message
+
+**Example Chat Inputs**:
+```
+"Delete concurrent mode 20"
+"Remove CM 15"
+"Delete the concurrent mode with ID 25"
+"Destroy CM 12"
+```
+
+---
+
+## Example Conversations
+
+### Simple Query Flow
+
+**User**: "How many entities are there?"
 
 **LLM Actions**:
-1. Call `createEntity({ "name": "E9" })` → Returns `E` with id=9
-2. Call `createStateMachine({ "entityId": 9, "name": "SM25", ... })` → Returns `SM`
-3. Respond: "I've created entity E9 and added SM25 to it."
+1. Calls `countEntities()` → Returns `8`
 
-## Advantages over Context-Based Prompting
+**Response**: "There are 8 entities in the system."
 
-### Context-Based (Old Approach)
-```
-❌ Loads ALL data into every request
-❌ Token limit issues with large datasets
-❌ Slower - processes unnecessary data
-❌ Read-only - can't create data
-❌ Stale data (loaded at request time)
-```
+---
 
-### Function Calling (New Approach)
-```
-✅ Loads only needed data
-✅ Scales to large datasets
-✅ Faster - selective queries
-✅ Can create and modify data
-✅ Always current data
-```
+### Follow-up Questions (Using Session History)
+
+**User**: "Show me E1"
+
+**LLM Actions**:
+1. Calls `getEntityByName("E1")` → Returns entity details
+
+**Response**: "E1 (ID: 1) runs from 2026-01-02T10:00:00Z to 2026-01-02T10:45:00Z"
+
+**User**: "What SMs does it have?"
+
+**LLM Actions** (knows "it" = E1 from history):
+1. Calls `getStateMachinesForEntity(1)` → Returns 3 SMs
+
+**Response**: "E1 has 3 state machines: SM1, SM2, and SM3..."
+
+**User**: "Tell me about the first one"
+
+**LLM Actions** (knows context from history):
+1. Calls `getStateMachineById(1)` → Returns SM1 details
+2. Calls `getConcurrentModesForStateMachine(1)` → Returns CMs
+
+**Response**: "SM1 runs from 10:00 to 10:15 and contains 2 concurrent modes..."
+
+---
+
+### Multi-Step Creation
+
+**User**: "Create a new entity E9 and add a state machine to it"
+
+**LLM Actions**:
+1. Calls `getCurrentDateTime()` → Gets current time as reference
+2. Calls `createEntity("E9")` → Returns E with id=9
+3. Calls `createStateMachine(9, "SM1", startTime, endTime)` → Returns SM
+
+**Response**: "I've created entity E9 with ID 9 and added SM1 to it running from..."
+
+---
+
+### Complex Query
+
+**User**: "Which entity has the most state machines?"
+
+**LLM Actions**:
+1. Calls `getAllEntities()` → Returns all entities
+2. For each entity, calls `getStateMachinesForEntity(entityId)` → Counts SMs
+
+**Response**: "E3 has the most state machines with 5 SMs, followed by E1 with 3 SMs..."
+
+---
+
+### Time-Based Query
+
+**User**: "What was happening for E1 at 10:30?"
+
+**LLM Actions**:
+1. Calls `getActiveStateMachinesAt(1, "2026-01-02T10:30:00Z")` → Returns active SM
+2. Calls `getActiveConcurrentModesAt(smId, "2026-01-02T10:30:00Z")` → Returns active CM
+
+**Response**: "At 10:30, E1 was in SM2 (running 10:15-10:30) with CM1 active..."
+
+---
+
+### Update and Verify
+
+**User**: "Rename E1 to MainProduction"
+
+**LLM Actions**:
+1. Calls `getEntityByName("E1")` → Gets entity ID
+2. Calls `updateEntity(1, "MainProduction", null, null)` → Updates name
+
+**Response**: "Entity E1 has been renamed to MainProduction."
+
+**User**: "Show me its current state"
+
+**LLM Actions**:
+1. Calls `getEntityById(1)` → Returns updated entity
+
+**Response**: "MainProduction (ID: 1) runs from..."
+
+---
 
 ## OpenRouter Compatibility
 
-Not all models support function calling. Recommended models:
-
-**Supported**:
+**Supported Models**:
 - `openai/gpt-4-turbo` - Best function calling support
 - `openai/gpt-3.5-turbo` - Good support, cheaper
 - `anthropic/claude-3-sonnet` - Excellent support
-- `mistralai/mixtral-8x7b-instruct` - Good support
 
-**Limited/No Support**:
-- `mistralai/devstral-2512:free` - May not support function calling
-- Most free models - Limited or no function calling
+**Limited Support**:
+- `mistralai/devstral-2512:free` - May not support function calling well
 
-**Configuration**:
-```yaml
-spring:
-  ai:
-    openai:
-      chat:
-        options:
-          model: openai/gpt-3.5-turbo  # Use a function-calling compatible model
-```
-
-## Error Handling
-
-### Function Execution Errors
-
-Functions can throw exceptions that the LLM will see:
-
-```java
-public Function<GetEntityRequest, E> getEntityById() {
-    return request -> timelineService.getEntityById(request.id())
-        .orElseThrow(() -> new IllegalArgumentException(
-            "Entity not found with ID: " + request.id()));
-}
-```
-
-The LLM receives the error and can:
-- Explain to the user why the operation failed
-- Suggest corrective actions
-- Try alternative functions
-
-### Validation Errors
-
-When creating data, validation errors are caught:
-
-```java
-@Bean
-@Description("Create a new SM. SMs must be non-overlapping and contiguous")
-public Function<CreateSMRequest, SM> createStateMachine() {
-    return request -> {
-        // TimelineService.createStateMachine validates:
-        // - No overlapping SMs
-        // - Contiguous intervals
-        // - Valid time ranges
-        // Throws IllegalStateException if validation fails
-        return timelineService.createStateMachine(...);
-    };
-}
-```
-
-The LLM can explain validation failures to users.
-
-## Testing Function Calling
-
-### Manual Testing
-
-Start the application and try these queries:
-
-**Query Examples**:
-```
-"How many entities are there?"
-"Show me all SMs for E1"
-"What CMs are in SM2?"
-"Which entity has the most SMs?"
-"What's the total duration of E3?"
-```
-
-**Create Examples**:
-```
-"Create a new entity called E9"
-"Add an SM to E1 from 11:00 to 11:15 called SM_Test"
-"Create a CM in SM1 from 10:01 to 10:04"
-```
-
-### Monitoring Function Calls
-
-Enable DEBUG logging to see function invocations:
-
-```yaml
-logging:
-  level:
-    org.springframework.ai: DEBUG
-    com.kk.timeline.ai: DEBUG
-```
-
-You'll see logs like:
-```
-Processing chat message with function calling: How many entities are there?
-Function called: getAllEntities
-Function result: [E{id=1, name='E1'}, E{id=2, name='E2'}, ...]
-AI response: There are 8 entities in the system.
-```
-
-## Performance Considerations
-
-### Function Call Overhead
-
-Each function call adds latency:
-- Function invocation: ~1-10ms
-- Database query: ~10-50ms
-- Network to LLM: ~500-2000ms (per call)
-
-**Optimization**: LLM is smart enough to:
-- Batch related queries when possible
-- Cache results within a conversation
-- Minimize unnecessary calls
-
-### Token Usage
-
-Function calling uses tokens for:
-- Function definitions (sent with each request)
-- Function arguments (LLM → Spring AI)
-- Function results (Spring AI → LLM)
-- Final response (LLM → User)
-
-**Typical breakdown**:
-- Function definitions: ~500-1000 tokens
-- Each function call: ~50-200 tokens
-- Function results: ~100-500 tokens per call
-- Total: ~1000-3000 tokens per query
-
-## Security Considerations
-
-### Input Validation
-
-All function inputs should be validated:
-
-```java
-public record CreateSMRequest(
-    @JsonProperty(required = true, value = "entityId")
-    @JsonPropertyDescription("The ID of the entity")
-    Long entityId,  // Validated in TimelineService
-
-    @JsonProperty(required = true, value = "startTime")
-    @JsonPropertyDescription("ISO-8601 format")
-    String startTime  // Parsed and validated
-) {}
-```
-
-### Authorization
-
-Currently, all functions are public. For production:
-
-```java
-@Bean
-@Description("Delete an entity (admin only)")
-@PreAuthorize("hasRole('ADMIN')")
-public Function<DeleteEntityRequest, Void> deleteEntity() {
-    return request -> {
-        // Check permissions
-        // Delete entity
-        return null;
-    };
-}
-```
-
-### Rate Limiting
-
-Implement rate limiting to prevent:
-- Excessive function calls
-- Database overload
-- Cost overruns
-
-```java
-@Bean
-public Function<CreateEntityRequest, E> createEntity() {
-    return request -> {
-        // Check rate limit for this user
-        // Create entity
-        return timelineService.createEntity(request.name());
-    };
-}
-```
-
-## Future Enhancements
-
-### 1. Bulk Operations
-
-```java
-@Bean
-@Description("Create multiple entities at once")
-public Function<CreateEntitiesRequest, List<E>> createEntitiesBulk() {
-    return request -> request.names().stream()
-        .map(timelineService::createEntity)
-        .toList();
-}
-```
-
-### 2. Complex Queries
-
-```java
-@Bean
-@Description("Find overlapping SMs across all entities")
-public Function<EmptyRequest, List<SMOverlap>> findOverlappingSMs() {
-    return request -> timelineService.findAllOverlaps();
-}
-```
-
-### 3. Data Analysis
-
-```java
-@Bean
-@Description("Calculate statistics for all entities")
-public Function<EmptyRequest, TimelineStatistics> getStatistics() {
-    return request -> timelineService.calculateStatistics();
-}
-```
-
-### 4. Streaming Results
-
-For large datasets:
-
-```java
-@Bean
-@Description("Stream all entities")
-public Function<EmptyRequest, Flux<E>> streamEntities() {
-    return request -> timelineService.streamAllEntities();
-}
-```
+---
 
 ## Troubleshooting
 
@@ -468,65 +625,47 @@ public Function<EmptyRequest, Flux<E>> streamEntities() {
 
 **Symptom**: LLM doesn't use functions, provides generic answers
 
-**Causes**:
-1. Model doesn't support function calling
-2. Function names don't match bean names
-3. Function descriptions are unclear
+**Solutions**:
+1. Use a function-calling compatible model (GPT-4-turbo recommended)
+2. Check tool registrations in logs
+3. Verify `@Tool` annotations are present
+
+### Timestamp Issues
+
+**Symptom**: LLM changes 2026 to 2025 in responses
 
 **Solutions**:
-1. Use a function-calling compatible model
-2. Verify `.withFunction("exactBeanName")`
-3. Improve function descriptions
+1. Use `getCurrentDateTime` tool to verify current date
+2. Temperature is set to 0.2 for factual responses
+3. System prompt explicitly states 2026 is correct
 
-### Function Call Errors
+### Session Not Maintained
 
-**Symptom**: `IllegalArgumentException` or `IllegalStateException`
-
-**Causes**:
-1. Invalid parameters from LLM
-2. Validation failures
-3. Database constraints violated
+**Symptom**: LLM forgets previous messages
 
 **Solutions**:
-1. Add better parameter descriptions
-2. Handle exceptions gracefully
-3. Provide clear error messages in exceptions
+1. Check that sessionId is being passed from frontend
+2. Verify session hasn't expired (30-minute TTL)
+3. Check server logs for session creation/cleanup
 
-### Slow Response Times
+---
 
-**Symptom**: Requests take >10 seconds
+## Logging
 
-**Causes**:
-1. Too many function calls
-2. Slow database queries
-3. Large function results
+All tools log their invocation and results:
 
-**Solutions**:
-1. Optimize function descriptions to reduce calls
-2. Add database indexes
-3. Limit result set sizes
+```
+INFO  c.k.t.ai.TimelineTools - Tool invoked: getAllEntities
+INFO  c.k.t.ai.TimelineTools - getAllEntities returning 8 entities
+INFO  c.k.t.ai.TimelineTools - Tool invoked: getStateMachinesForEntity(entityId=1)
+INFO  c.k.t.ai.TimelineTools - getStateMachinesForEntity returning 3 SMs
+```
 
-## Conclusion
+Enable DEBUG logging for more detail:
 
-Spring AI's function calling provides a powerful way to integrate LLMs with your application:
-
-**Benefits**:
-- ✅ Dynamic data access
-- ✅ Scalable to large datasets
-- ✅ Can create/modify data
-- ✅ Type-safe Java functions
-- ✅ Automatic JSON schema generation
-
-**Trade-offs**:
-- ⚠️ Requires function-calling compatible models
-- ⚠️ More complex than context-based prompting
-- ⚠️ Additional latency per function call
-- ⚠️ More tokens consumed
-
-**Best Use Cases**:
-- Large datasets that don't fit in context
-- Dynamic data that changes frequently
-- Applications that need data modification
-- Multi-step workflows requiring multiple queries
-
-The Timeline Viewer successfully uses function calling to provide a natural language interface to hierarchical timeline data, demonstrating the power and flexibility of Spring AI's function calling capabilities.
+```yaml
+logging:
+  level:
+    org.springframework.ai: DEBUG
+    com.kk.timeline.ai: DEBUG
+```

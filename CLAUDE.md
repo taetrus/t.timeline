@@ -39,8 +39,8 @@ t.timeline/
 │   ├── service/                           # Business logic
 │   │   └── TimelineService.java          # CRUD + validation (CRITICAL)
 │   ├── ai/                                # AI integration (Spring AI)
-│   │   ├── TimelineAIService.java        # Main AI service with function calling
-│   │   ├── TimelineTools.java            # Declarative @Tool definitions (7 tools)
+│   │   ├── TimelineAIService.java        # Main AI service with session history
+│   │   ├── TimelineTools.java            # Declarative @Tool definitions (24 tools)
 │   │   └── ToolCallbackConfig.java       # Tool callback provider wiring
 │   ├── controller/                        # REST API
 │   │   ├── TimelineController.java       # Timeline CRUD endpoints
@@ -150,22 +150,76 @@ public class CM {
 
 The application uses **declarative tools** (NOT context-based prompting) to let the LLM interact with timeline data. Tools are defined with `@Tool` on `TimelineTools` methods and exposed via `MethodToolCallbackProvider`.
 
-#### Available Tools (TimelineTools.java)
+#### Available Tools (TimelineTools.java) - 24 Total
 
-1. **getAllEntities** → `List<E>` - Get all entities
-2. **getEntityById** → `E` - Get specific entity by ID
-3. **getStateMachinesForEntity** → `List<SM>` - Get SMs for entity
-4. **getConcurrentModesForStateMachine** → `List<CM>` - Get CMs for SM
-5. **createEntity** → `E` - Create new entity
-6. **createStateMachine** → `SM` - Create new SM (validates constraints)
-7. **createConcurrentMode** → `CM` - Create new CM (validates constraints)
+**System Tools:**
+1. **getCurrentDateTime** → `String` - Get current server date/time (helps LLM know it's 2026)
+
+**Query Tools - Entities:**
+2. **getAllEntities** → `List<E>` - Get all entities
+3. **getEntityById** → `E` - Get entity by ID
+4. **getEntityByName** → `E` - Find entity by name
+5. **countEntities** → `long` - Count total entities
+
+**Query Tools - State Machines:**
+6. **getStateMachineById** → `SM` - Get SM by ID
+7. **getStateMachinesForEntity** → `List<SM>` - Get SMs for entity
+8. **getAllStateMachines** → `List<SM>` - Get all SMs across all entities
+9. **getActiveStateMachinesAt** → `List<SM>` - Get SMs active at specific time
+10. **countStateMachines** → `long` - Count total SMs
+
+**Query Tools - Concurrent Modes:**
+11. **getConcurrentModeById** → `CM` - Get CM by ID
+12. **getConcurrentModesForStateMachine** → `List<CM>` - Get CMs for SM
+13. **getAllConcurrentModes** → `List<CM>` - Get all CMs
+14. **getActiveConcurrentModesAt** → `List<CM>` - Get CMs active at specific time
+15. **countConcurrentModes** → `long` - Count total CMs
+
+**Create Tools:**
+16. **createEntity** → `E` - Create entity (with optional time bounds)
+17. **createStateMachine** → `SM` - Create SM (validates non-overlap)
+18. **createConcurrentMode** → `CM` - Create CM (validates constraints)
+
+**Update Tools:**
+19. **updateEntity** → `E` - Update entity name/time bounds
+20. **updateStateMachine** → `SM` - Update SM name/time range
+21. **updateConcurrentMode** → `CM` - Update CM name/time range
+
+**Delete Tools:**
+22. **deleteEntity** → `String` - Delete entity and all its SMs/CMs
+23. **deleteStateMachine** → `String` - Delete SM and all its CMs
+24. **deleteConcurrentMode** → `String` - Delete CM
+
+#### Chat Session History
+
+The AI service maintains **conversation history per session**, enabling context-aware follow-up questions:
+
+```
+Frontend → POST /api/ai/chat { message, sessionId }
+                    ↓
+         TimelineAIService
+         - chatSessions: Map<sessionId, ChatSession>
+         - Builds: SystemMessage + History + UserMessage
+         - Calls LLM with tool callbacks
+         - Stores exchange in history
+                    ↓
+         Response: { response, sessionId }
+```
+
+**Session Features:**
+- **Max 20 messages** per session (FIFO trimming)
+- **30-minute TTL** with automatic cleanup every 5 minutes
+- **Clear button** in UI to reset conversation
+- Sessions enable follow-ups like "tell me more about that entity"
 
 #### Tool Calling Flow
 
 ```
-User Query → AIController → TimelineAIService.chat()
+User Query → AIController → TimelineAIService.chat(message, sessionId)
     ↓
-Build Prompt with Messages (SystemMessage, UserMessage)
+Get/Create Session → Load conversation history
+    ↓
+Build Prompt with Messages (SystemMessage + History + UserMessage)
     ↓
 Configure OpenAiChatOptions with:
   - .model(), .temperature(), .maxTokens()
@@ -181,7 +235,7 @@ Tool queries TimelineService → Repository → Database
     ↓
 Result returned to LLM → LLM generates response → User
     ↓
-Extract response: chatResponse.getResult().getOutput().getText()
+Store exchange in session history → Return ChatResult(response, sessionId)
 ```
 
 **How Tool Registration Works (Spring AI 1.1.2):**
@@ -192,13 +246,12 @@ Extract response: chatResponse.getResult().getOutput().getText()
 
 #### Key Files for AI Integration
 
-- **`TimelineAIService.java`**: Main service, uses ChatModel with declarative tool callbacks
-- **`TimelineTools.java`**: Defines 7 tools with `@Tool` + `@ToolParam`
+- **`TimelineAIService.java`**: Main service with session-based chat history (max 20 messages, 30-min TTL)
+- **`TimelineTools.java`**: Defines 24 tools with `@Tool` + `@ToolParam` + logging
 - **`ToolCallbackConfig.java`**: Builds `MethodToolCallbackProvider` from `TimelineTools`
-- **`ChatClientConfiguration.java`**: Configures RestClientCustomizer for OpenRouter headers (ChatModel is auto-configured)
-- **`OpenRouterHeadersProperties.java`**: Configures HTTP-Referer and X-Title headers (REQUIRED by OpenRouter)
-- **`application.yml`**: AI config (api-key, base-url, model, temperature, max-tokens)
-- **`pom.xml`**: Uses `spring-ai-starter-model-openai` for auto-configuration
+- **`ChatClientConfiguration.java`**: Configures RestClientCustomizer for OpenRouter headers
+- **`TimelineApplication.java`**: Main class with `@EnableScheduling` for session cleanup
+- **`application.yml`**: AI config (api-key, base-url, model, temperature=0.2, max-tokens)
 
 ### OpenRouter Integration Pattern (CRITICAL)
 
@@ -483,26 +536,75 @@ public E create(@RequestBody String name) {
 
 ### Example Test Queries
 
-**Query functions**:
+**System Tools:**
 ```
-"How many entities are there?"
-"Show me all SMs for E1"
-"What CMs are in SM2?"
-"Which entity has the most SMs?"
-"What's the duration of SM1?"
+"What is the current date and time?"
+"What's today's date?"
 ```
 
-**Create functions**:
+**Entity Queries:**
+```
+"Show me all entities"
+"How many entities are there?"
+"Get entity E1"
+"Find entity named E3"
+"Count all entities"
+```
+
+**State Machine Queries:**
+```
+"Show me all state machines"
+"What SMs does E1 have?"
+"Get state machine 5"
+"How many state machines are there?"
+"What SM was active for E1 at 10:30?"
+```
+
+**Concurrent Mode Queries:**
+```
+"Show me all concurrent modes"
+"What CMs does SM1 have?"
+"Get concurrent mode 10"
+"What CM was active for SM3 at 10:15?"
+```
+
+**Create Operations:**
 ```
 "Create a new entity called E9"
-"Add an SM to E1 from 10:00 to 10:15"
-"Create a CM in SM1 from 10:01 to 10:04"
+"Add a state machine to E1 from 2026-01-02T15:00:00Z to 2026-01-02T15:30:00Z"
+"Create a CM for SM5 from 11:05 to 11:25"
+```
+
+**Update Operations:**
+```
+"Rename entity E1 to MainProduction"
+"Update SM 3's name to Initialization"
+"Change CM 5's end time to 15:30"
+```
+
+**Delete Operations:**
+```
+"Delete entity 8"
+"Remove state machine 15"
+"Delete concurrent mode 20"
+```
+
+**Follow-up Conversations (uses session history):**
+```
+User: "Show me E1"
+Assistant: "E1 (ID: 1) runs from 2026-01-02T10:00:00Z..."
+
+User: "What SMs does it have?"  // "it" refers to E1 from context
+Assistant: "E1 has 3 state machines..."
+
+User: "Tell me about the first one"  // context-aware
+Assistant: "SM1 runs from 10:00 to 10:15..."
 ```
 
 **Validation tests** (should fail gracefully):
 ```
-"Create an SM for E1 that overlaps with SM1"  // Should explain constraint
-"Add a CM to SM1 that starts before SM1"      // Should explain rule
+"Create an SM for E1 that overlaps with SM1"  // Explains non-overlap constraint
+"Add a CM to SM1 that starts before SM1"      // Explains start time rule
 ```
 
 ## Environment Configuration
@@ -561,13 +663,27 @@ app:
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/ai/chat` | Chat with AI (body: `{"message": "..."}`) |
+| POST | `/api/ai/chat` | Chat with AI (body: `{"message": "...", "sessionId": "..."}`) |
+| DELETE | `/api/ai/chat/session/{sessionId}` | Clear chat session history |
 
-**Example**:
+**Example - New conversation**:
 ```bash
 curl -X POST http://localhost:8080/api/ai/chat \
   -H "Content-Type: application/json" \
   -d '{"message": "Show me all entities"}'
+# Returns: {"response": "...", "sessionId": "abc-123"}
+```
+
+**Example - Continue conversation**:
+```bash
+curl -X POST http://localhost:8080/api/ai/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "What SMs does it have?", "sessionId": "abc-123"}'
+```
+
+**Example - Clear session**:
+```bash
+curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 ```
 
 ## Dependencies & Versions
@@ -674,6 +790,10 @@ cedd442 - Merge pull request #2 (claude-md updates)
 
 ---
 
-**Last Updated**: 2026-01-01
+**Last Updated**: 2026-01-02
 **AI Assistant**: Claude Code
-**Version**: 1.1
+**Version**: 2.0
+
+### Changelog
+- **v2.0** (2026-01-02): Added 24 tools (up from 7), session-based chat history, comprehensive CRUD operations
+- **v1.1** (2026-01-01): Initial Spring AI 1.1.2 integration with declarative tools

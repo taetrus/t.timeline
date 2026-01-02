@@ -5,6 +5,7 @@ const API_BASE_URL = '/api';
 
 export interface ChatResult {
   response: string;
+  sessionId: string;
   config?: Partial<TimelineConfig>;
 }
 
@@ -40,13 +41,19 @@ export const timelineApi = {
     return response.data;
   },
 
-  chat: async (message: string): Promise<ChatResult> => {
-    const response = await axios.post(`${API_BASE_URL}/ai/chat`, { message });
+  chat: async (message: string, sessionId?: string): Promise<ChatResult> => {
+    const response = await axios.post(`${API_BASE_URL}/ai/chat`, { message, sessionId });
     const rawResponse = response.data.response;
+    const returnedSessionId = response.data.sessionId;
     const parsed = parseConfigFromResponse(rawResponse);
     return {
       response: parsed.text,
+      sessionId: returnedSessionId,
       config: parsed.config,
     };
+  },
+
+  clearChatSession: async (sessionId: string): Promise<void> => {
+    await axios.delete(`${API_BASE_URL}/ai/chat/session/${sessionId}`);
   },
 };
