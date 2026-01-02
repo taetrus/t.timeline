@@ -11,6 +11,8 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Slf4j
@@ -19,6 +21,26 @@ import java.util.List;
 public class TimelineTools {
 
     private final TimelineService timelineService;
+
+    // ============ System Tools ============
+
+    @Tool(
+        name = "getCurrentDateTime",
+        description = "Get the current server date and time. Use this to know what the current date is. The year 2026 is correct - this is the actual current year."
+    )
+    public String getCurrentDateTime() {
+        log.info("Tool invoked: getCurrentDateTime");
+        Instant now = Instant.now();
+        String isoFormat = now.toString();
+        String humanReadable = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy 'at' HH:mm:ss z")
+            .withZone(ZoneId.of("UTC"))
+            .format(now);
+        String result = "Current date and time: " + isoFormat + " (" + humanReadable + ")";
+        log.info("getCurrentDateTime returning: {}", result);
+        return result;
+    }
+
+    // ============ Query Tools ============
 
     @Tool(
         name = "getAllEntities",

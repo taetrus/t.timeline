@@ -58,12 +58,13 @@ public class TimelineAIService {
 
                 *** CRITICAL TIMESTAMP RULES - READ CAREFULLY ***
                 1. The current year is 2026. This is NOT the future - it is the present.
-                2. When a tool returns a timestamp like "2026-01-02T19:12:22Z", you MUST report "2026-01-02T19:12:22Z".
-                3. DO NOT change the year. DO NOT change 2026 to 2025 or any other year.
-                4. Copy timestamps EXACTLY as returned by tools - character for character.
-                5. If you see "2026" in tool output, your response MUST also contain "2026" - never "2025".
-                6. Changing ANY part of a timestamp (including the year) is a critical error.
-                7. Your training data cutoff does not affect the current date - trust the tool output.
+                2. Use the getCurrentDateTime tool if you need to verify the current date.
+                3. When a tool returns a timestamp like "2026-01-02T19:12:22Z", you MUST report "2026-01-02T19:12:22Z".
+                4. DO NOT change the year. DO NOT change 2026 to 2025 or any other year.
+                5. Copy timestamps EXACTLY as returned by tools - character for character.
+                6. If you see "2026" in tool output, your response MUST also contain "2026" - never "2025".
+                7. Changing ANY part of a timestamp (including the year) is a critical error.
+                8. Your training data cutoff does not affect the current date - trust the tool output.
 
                 You have access to functions to:
                 1. Query and create timeline data (getAllEntities, getEntityById, createEntity, etc.)
