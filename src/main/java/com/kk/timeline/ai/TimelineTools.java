@@ -39,6 +39,18 @@ public class TimelineTools {
     }
 
     @Tool(
+            name = "getStateMachineById",
+            description = "Get a specific state machine by its ID"
+    )
+    public SM getStateMachineById(
+            @ToolParam(required = true, description = "The ID of the state machine to retrieve")
+            Long id
+    ) {
+        return timelineService.getStateMachineById(id)
+                .orElseThrow(() -> new IllegalArgumentException("State machine not found with ID: " + id));
+    }
+
+    @Tool(
         name = "getStateMachinesForEntity",
         description = "Get all state machines (SM) for a specific entity"
     )
