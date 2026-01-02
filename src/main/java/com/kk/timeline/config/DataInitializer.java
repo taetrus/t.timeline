@@ -133,8 +133,8 @@ public class DataInitializer implements CommandLineRunner {
         entity.setEndTime(currentTime);
         eRepository.save(entity);
 
-        long totalDurationSeconds = ChronoUnit.SECONDS.between(entityStart, currentTime);
-        String totalDurationFormatted = formatDuration(totalDurationSeconds);
+        long actualDurationSeconds = ChronoUnit.SECONDS.between(entityStart, currentTime);
+        String totalDurationFormatted = formatDuration(actualDurationSeconds);
         log.info("  Total duration for {}: {}\n", entity.getName(), totalDurationFormatted);
     }
 
