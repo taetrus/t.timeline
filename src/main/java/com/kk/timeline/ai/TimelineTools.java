@@ -74,12 +74,23 @@ public class TimelineTools {
 
     @Tool(
         name = "createEntity",
-        description = "Create a new entity in the timeline system"
+        description = "Create a new entity in the timeline system. Optionally specify time bounds. If SMs are added later, entity bounds will auto-expand to cover them."
     )
     public E createEntity(
         @ToolParam(required = true, description = "The name of the entity to create")
-        String name
+        String name,
+        @ToolParam(required = false, description = "Start time in ISO-8601 format (optional, will auto-set from first SM)")
+        String startTime,
+        @ToolParam(required = false, description = "End time in ISO-8601 format (optional, will auto-set from last SM)")
+        String endTime
     ) {
+        if (startTime != null || endTime != null) {
+            return timelineService.createEntity(
+                name,
+                startTime != null ? Instant.parse(startTime) : null,
+                endTime != null ? Instant.parse(endTime) : null
+            );
+        }
         return timelineService.createEntity(name);
     }
 
@@ -223,14 +234,26 @@ public class TimelineTools {
 
     @Tool(
         name = "updateEntity",
-        description = "Update an entity's name"
+        description = "Update an entity's name and/or time bounds. Time bounds must contain all SMs (startTime <= first SM, endTime >= last SM)."
     )
     public E updateEntity(
         @ToolParam(required = true, description = "The ID of the entity to update")
         Long id,
-        @ToolParam(required = true, description = "The new name for the entity")
-        String name
+        @ToolParam(required = false, description = "The new name for the entity (null to keep current)")
+        String name,
+        @ToolParam(required = false, description = "New start time in ISO-8601 format (null to keep current)")
+        String startTime,
+        @ToolParam(required = false, description = "New end time in ISO-8601 format (null to keep current)")
+        String endTime
     ) {
+        if (startTime != null || endTime != null) {
+            return timelineService.updateEntity(
+                id,
+                name,
+                startTime != null ? Instant.parse(startTime) : null,
+                endTime != null ? Instant.parse(endTime) : null
+            );
+        }
         return timelineService.updateEntity(id, name);
     }
 
