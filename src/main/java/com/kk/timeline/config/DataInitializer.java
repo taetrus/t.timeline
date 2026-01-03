@@ -12,6 +12,8 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Random;
 
@@ -29,8 +31,9 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         log.info("Initializing test data...");
 
-        // Create base time - using current time for more realistic data
-        Instant baseTime = Instant.now();
+        // Create base time - use today's date at 10:00:00 UTC for consistent timestamps
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        Instant baseTime = today.atTime(10, 0, 0).toInstant(ZoneOffset.UTC);
 
         // Create 8 entities with similar SM/CM patterns
         for (int i = 1; i <= 8; i++) {
