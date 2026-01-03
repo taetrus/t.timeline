@@ -352,19 +352,33 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
         className="timeline-svg"
         width={SVG_WIDTH}
         height={entities.length * ROW_HEIGHT + 100}
-        style={{ border: '1px solid #ddd', cursor: marker.active ? 'crosshair' : 'default' }}
+        style={{ cursor: marker.active ? 'crosshair' : 'default' }}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
         onDoubleClick={handleDoubleClick}
         onClick={handleClick}
       >
+        {/* Console-style progress bar patterns */}
+        <defs>
+          {/* SM striped pattern - bright amber with darker stripes */}
+          <pattern id="smPattern" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
+            <rect width="8" height="8" fill="#F5A623" />
+            <rect width="4" height="8" fill="#D4922A" />
+          </pattern>
+          {/* CM striped pattern - darker amber with even darker stripes */}
+          <pattern id="cmPattern" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#C4851C" />
+            <rect width="3" height="6" fill="#9A6A16" />
+          </pattern>
+        </defs>
+
         {/* Time axis line */}
         <line
           x1={TIMELINE_START}
           y1="30"
           x2={TIMELINE_START + GRAPH_WIDTH}
           y2="30"
-          stroke="#999"
+          stroke="#888888"
           strokeWidth="1"
           className="timeline-axis"
         />
@@ -387,7 +401,7 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
                 y1={tick.isMajor ? 18 : 24}
                 x2={TIMELINE_START + tick.position}
                 y2={30}
-                stroke={tick.isMajor ? '#666' : '#aaa'}
+                stroke={tick.isMajor ? '#b3b3b3' : '#333333'}
                 strokeWidth={tick.isMajor ? 1.5 : 1}
                 className={tick.isMajor ? 'tick-major' : 'tick-minor'}
               />
@@ -397,7 +411,7 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
                   x={TIMELINE_START + tick.position}
                   y="12"
                   fontSize="10"
-                  fill="#666"
+                  fill="#b3b3b3"
                   textAnchor="middle"
                   className="tick-label"
                 >
@@ -414,13 +428,14 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
 
           return (
             <g key={entity.id}>
-              {/* Entity label */}
+              {/* Entity label - console style */}
               <text
                 x="10"
                 y={yOffset + SM_HEIGHT / 2}
-                fontSize="14"
+                fontSize="13"
+                fontFamily="monospace"
                 fontWeight="bold"
-                fill="#333"
+                fill="#F5A623"
                 dominantBaseline="middle"
               >
                 {entity.name}
@@ -432,7 +447,7 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
                 y1={yOffset + SM_HEIGHT / 2}
                 x2={TIMELINE_START + GRAPH_WIDTH}
                 y2={yOffset + SM_HEIGHT / 2}
-                stroke="#e0e0e0"
+                stroke="#333333"
                 strokeWidth="1"
                 strokeDasharray="4"
               />
@@ -444,25 +459,44 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
 
                 return (
                   <g key={sm.id}>
-                    {/* SM rectangle */}
+                    {/* SM rectangle - console progress bar style */}
                     <rect
                       x={xStart}
                       y={yOffset}
                       width={width}
                       height={SM_HEIGHT}
-                      fill="#FF6B6B"
-                      stroke="#C92A2A"
+                      fill="url(#smPattern)"
+                      stroke="#FFB83D"
                       strokeWidth="2"
-                      rx="4"
                       className="sm-rect"
                     />
+                    {/* SM bracket caps for console look */}
+                    <text
+                      x={xStart + 3}
+                      y={yOffset + SM_HEIGHT / 2}
+                      fontSize="14"
+                      fill="#FFB83D"
+                      fontFamily="monospace"
+                      fontWeight="bold"
+                      dominantBaseline="middle"
+                    >[</text>
+                    <text
+                      x={xStart + width - 8}
+                      y={yOffset + SM_HEIGHT / 2}
+                      fontSize="14"
+                      fill="#FFB83D"
+                      fontFamily="monospace"
+                      fontWeight="bold"
+                      dominantBaseline="middle"
+                    >]</text>
 
                     {/* SM label */}
                     <text
                       x={xStart + width / 2}
                       y={yOffset + SM_HEIGHT / 2}
-                      fontSize="12"
-                      fill="white"
+                      fontSize="11"
+                      fill="#121212"
+                      fontFamily="monospace"
                       fontWeight="bold"
                       textAnchor="middle"
                       dominantBaseline="middle"
@@ -478,16 +512,15 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
 
                       return (
                         <g key={cm.id}>
-                          {/* CM rectangle */}
+                          {/* CM rectangle - console progress bar style */}
                           <rect
                             x={cmXStart}
                             y={cmYOffset}
                             width={cmWidth}
                             height={CM_HEIGHT}
-                            fill="#A78BFA"
-                            stroke="#7C3AED"
+                            fill="url(#cmPattern)"
+                            stroke="#D4962A"
                             strokeWidth="1.5"
-                            rx="3"
                             className="cm-rect"
                           />
 
@@ -495,8 +528,10 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
                           <text
                             x={cmXStart + cmWidth / 2}
                             y={cmYOffset + CM_HEIGHT / 2}
-                            fontSize="10"
-                            fill="white"
+                            fontSize="9"
+                            fill="#ffffff"
+                            fontFamily="monospace"
+                            fontWeight="bold"
                             textAnchor="middle"
                             dominantBaseline="middle"
                           >
@@ -519,7 +554,7 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
             y1={30}
             x2={marker.xPosition}
             y2={entities.length * ROW_HEIGHT + 50}
-            stroke="#FF9500"
+            stroke="#FF6B6B"
             strokeWidth="2"
             strokeDasharray="6,3"
             className="marker-line"

@@ -85,15 +85,15 @@ export interface HighlightConfig {
   dimOpacity: number;  // Opacity for non-highlighted items (0-1)
 }
 
-// Default configuration
+// Default configuration - Dark theme with amber accents
 export const DEFAULT_TIMELINE_CONFIG: TimelineConfig = {
   display: {
     entityHeight: 30,
     smHeight: 20,
     cmHeight: 14,
-    entityColor: '#4a90d9',
-    smColor: '#7fb069',
-    cmColor: '#e07b53',
+    entityColor: '#F5A623',   // Bright amber
+    smColor: '#F5A623',       // Bright amber (matches accent)
+    cmColor: '#C4851C',       // Darker amber (visual distinction)
     showLabels: true,
     showTicks: true,
     tickMode: 'auto',
@@ -121,7 +121,7 @@ export const DEFAULT_TIMELINE_CONFIG: TimelineConfig = {
     entityIds: [],
     smIds: [],
     cmIds: [],
-    highlightColor: '#ffcc00',
+    highlightColor: '#FFB83D', // Hover amber
     dimOpacity: 0.3,
   },
 };

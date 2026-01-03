@@ -423,19 +423,33 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
           className="timeline-svg"
           width={SVG_WIDTH}
           height={filteredEntities.length * ROW_HEIGHT + 100}
-          style={{ border: '1px solid #ddd', cursor: marker.active ? 'crosshair' : 'default' }}
+          style={{ cursor: marker.active ? 'crosshair' : 'default' }}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           onDoubleClick={handleDoubleClick}
           onClick={handleClick}
         >
+          {/* Console-style progress bar patterns */}
+          <defs>
+            {/* SM striped pattern - uses config.display.smColor */}
+            <pattern id="smPatternConfig" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
+              <rect width="8" height="8" fill={config.display.smColor} />
+              <rect width="4" height="8" fill="#D4922A" />
+            </pattern>
+            {/* CM striped pattern - uses config.display.cmColor */}
+            <pattern id="cmPatternConfig" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill={config.display.cmColor} />
+              <rect width="3" height="6" fill="#9A6A16" />
+            </pattern>
+          </defs>
+
           {/* Time axis line */}
           <line
             x1={TIMELINE_START}
             y1="30"
             x2={TIMELINE_START + GRAPH_WIDTH}
             y2="30"
-            stroke="#999"
+            stroke="#888888"
             strokeWidth="1"
             className="timeline-axis"
           />
@@ -463,7 +477,7 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
                     y1={tick.isMajor ? 18 : 24}
                     x2={TIMELINE_START + tick.position}
                     y2={30}
-                    stroke={tick.isMajor ? '#666' : '#aaa'}
+                    stroke={tick.isMajor ? '#b3b3b3' : '#333333'}
                     strokeWidth={tick.isMajor ? 1.5 : 1}
                     className={tick.isMajor ? 'tick-major' : 'tick-minor'}
                   />
@@ -472,7 +486,7 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
                       x={TIMELINE_START + tick.position}
                       y="12"
                       fontSize="10"
-                      fill="#666"
+                      fill="#b3b3b3"
                       textAnchor="middle"
                       className="tick-label"
                     >
@@ -493,14 +507,15 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
                 key={entity.id}
                 style={{ opacity: entityHighlight.dimmed ? config.highlight.dimOpacity : 1 }}
               >
-                {/* Entity label */}
+                {/* Entity label - console style */}
                 {config.display.showLabels && (
                   <text
                     x="10"
                     y={yOffset + SM_HEIGHT / 2}
-                    fontSize="14"
+                    fontSize="13"
+                    fontFamily="monospace"
                     fontWeight="bold"
-                    fill={entityHighlight.highlighted ? config.highlight.highlightColor : '#333'}
+                    fill={entityHighlight.highlighted ? config.highlight.highlightColor : '#F5A623'}
                     dominantBaseline="middle"
                   >
                     {entity.name}
@@ -513,7 +528,7 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
                   y1={yOffset + SM_HEIGHT / 2}
                   x2={TIMELINE_START + GRAPH_WIDTH}
                   y2={yOffset + SM_HEIGHT / 2}
-                  stroke="#e0e0e0"
+                  stroke="#333333"
                   strokeWidth="1"
                   strokeDasharray="4"
                 />
@@ -529,26 +544,45 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
                       key={sm.id}
                       style={{ opacity: smHighlight.dimmed ? config.highlight.dimOpacity : 1 }}
                     >
-                      {/* SM rectangle */}
+                      {/* SM rectangle - console progress bar style */}
                       <rect
                         x={xStart}
                         y={yOffset}
                         width={width}
                         height={SM_HEIGHT}
-                        fill={smHighlight.highlighted ? config.highlight.highlightColor : config.display.smColor}
-                        stroke={smHighlight.highlighted ? '#000' : '#C92A2A'}
+                        fill={smHighlight.highlighted ? config.highlight.highlightColor : 'url(#smPatternConfig)'}
+                        stroke={smHighlight.highlighted ? '#000' : '#FFB83D'}
                         strokeWidth={smHighlight.highlighted ? 3 : 2}
-                        rx="4"
                         className="sm-rect"
                       />
+                      {/* SM bracket caps for console look */}
+                      <text
+                        x={xStart + 3}
+                        y={yOffset + SM_HEIGHT / 2}
+                        fontSize="14"
+                        fill="#FFB83D"
+                        fontFamily="monospace"
+                        fontWeight="bold"
+                        dominantBaseline="middle"
+                      >[</text>
+                      <text
+                        x={xStart + width - 8}
+                        y={yOffset + SM_HEIGHT / 2}
+                        fontSize="14"
+                        fill="#FFB83D"
+                        fontFamily="monospace"
+                        fontWeight="bold"
+                        dominantBaseline="middle"
+                      >]</text>
 
                       {/* SM label */}
                       {config.display.showLabels && (
                         <text
                           x={xStart + width / 2}
                           y={yOffset + SM_HEIGHT / 2}
-                          fontSize="12"
-                          fill="white"
+                          fontSize="11"
+                          fill="#121212"
+                          fontFamily="monospace"
                           fontWeight="bold"
                           textAnchor="middle"
                           dominantBaseline="middle"
@@ -569,15 +603,15 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
                             key={cm.id}
                             style={{ opacity: cmHighlight.dimmed ? config.highlight.dimOpacity : 1 }}
                           >
+                            {/* CM rectangle - console progress bar style */}
                             <rect
                               x={cmXStart}
                               y={cmYOffset}
                               width={cmWidth}
                               height={CM_HEIGHT}
-                              fill={cmHighlight.highlighted ? config.highlight.highlightColor : config.display.cmColor}
-                              stroke={cmHighlight.highlighted ? '#000' : '#7C3AED'}
+                              fill={cmHighlight.highlighted ? config.highlight.highlightColor : 'url(#cmPatternConfig)'}
+                              stroke={cmHighlight.highlighted ? '#000' : '#D4962A'}
                               strokeWidth={cmHighlight.highlighted ? 2 : 1.5}
-                              rx="3"
                               className="cm-rect"
                             />
 
@@ -585,8 +619,10 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
                               <text
                                 x={cmXStart + cmWidth / 2}
                                 y={cmYOffset + CM_HEIGHT / 2}
-                                fontSize="10"
-                                fill="white"
+                                fontSize="9"
+                                fill="#ffffff"
+                                fontFamily="monospace"
+                                fontWeight="bold"
                                 textAnchor="middle"
                                 dominantBaseline="middle"
                               >
@@ -610,7 +646,7 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
               y1={30}
               x2={marker.xPosition}
               y2={filteredEntities.length * ROW_HEIGHT + 50}
-              stroke="#FF9500"
+              stroke="#FF6B6B"
               strokeWidth="2"
               strokeDasharray="6,3"
               className="marker-line"

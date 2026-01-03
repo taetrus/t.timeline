@@ -1,3 +1,44 @@
+/* CSS Custom Properties - Dark Theme */
+:root {
+  /* Background colors */
+  --bg-primary: #121212;
+  --bg-secondary: #1a1a1a;
+  --bg-tertiary: #252525;
+  --bg-hover: #2a2a2a;
+
+  /* Text colors */
+  --text-primary: #ffffff;
+  --text-secondary: #b3b3b3;
+  --text-muted: #888888;
+  --text-disabled: #555555;
+
+  /* Accent colors (bright orange-yellow) */
+  --accent-primary: #F5A623;
+  --accent-hover: #FFB83D;
+  --accent-muted: #C4851C;
+
+  /* Border colors */
+  --border-primary: #333333;
+  --border-secondary: #2a2a2a;
+  --border-accent: #F5A623;
+
+  /* Timeline colors (amber theme) */
+  --sm-fill: #F5A623;
+  --sm-stroke: #FFB83D;
+  --cm-fill: #C4851C;
+  --cm-stroke: #D4962A;
+  --marker-color: #FF6B6B;
+
+  /* Semantic colors */
+  --success: #4ade80;
+  --error: #f87171;
+  --warning: #F5A623;
+
+  /* Shadows */
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.4);
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -10,10 +51,36 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f5f5f5;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
 }
 
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
     monospace;
+}
+
+/* Custom scrollbar for dark theme */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-primary);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Text selection */
+::selection {
+  background-color: var(--accent-primary);
+  color: var(--bg-primary);
 }
