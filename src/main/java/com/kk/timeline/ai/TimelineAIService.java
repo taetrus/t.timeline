@@ -14,6 +14,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kk.timeline.dto.TimelineConfigDTO;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +30,11 @@ public class TimelineAIService {
 
     private final ChatModel chatModel;
     private final ToolCallbackProvider toolCallbackProvider;
+    private final ObjectMapper objectMapper;
+
+    // Config markers
+    private static final String CONFIG_START = "CONFIG_START";
+    private static final String CONFIG_END = "CONFIG_END";
 
     // Session storage: sessionId -> ChatSession
     private final Map<String, ChatSession> chatSessions = new ConcurrentHashMap<>();
@@ -91,9 +99,10 @@ public class TimelineAIService {
         Remember: 2026 is correct. Do not change it to 2025.
         """;
 
-    public TimelineAIService(ChatModel chatModel, ToolCallbackProvider toolCallbackProvider) {
+    public TimelineAIService(ChatModel chatModel, ToolCallbackProvider toolCallbackProvider, ObjectMapper objectMapper) {
         this.chatModel = chatModel;
         this.toolCallbackProvider = toolCallbackProvider;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -140,18 +149,24 @@ public class TimelineAIService {
             // Call the chat model
             Prompt prompt = new Prompt(messages, options);
             ChatResponse chatResponse = chatModel.call(prompt);
-            String response = chatResponse.getResult().getOutput().getText();
+            String rawResponse = chatResponse.getResult().getOutput().getText();
 
-            // Store the exchange in history
+            // Parse config from response if present
+            ParsedResponse parsed = parseConfigFromResponse(rawResponse);
+
+            // Store the exchange in history (with original response)
             session.addMessage(currentUserMessage);
-            session.addMessage(new AssistantMessage(response));
+            session.addMessage(new AssistantMessage(rawResponse));
 
             // Trim history if too long
             session.trimHistory(MAX_HISTORY_MESSAGES);
 
-            log.info("AI response for session {}: {}", sessionId, response);
+            log.info("AI response for session {}: {}", sessionId, parsed.text());
+            if (parsed.config() != null) {
+                log.info("Config extracted from response: {}", parsed.config());
+            }
 
-            return new ChatResult(response, sessionId);
+            return new ChatResult(parsed.text(), sessionId, parsed.config());
 
         } catch (Exception e) {
             log.error("Error calling AI model with function calling", e);
@@ -207,9 +222,41 @@ public class TimelineAIService {
     }
 
     /**
-     * Result record containing response and sessionId.
+     * Result record containing response, sessionId, and optional config.
      */
-    public record ChatResult(String response, String sessionId) {}
+    public record ChatResult(String response, String sessionId, TimelineConfigDTO config) {
+        public ChatResult(String response, String sessionId) {
+            this(response, sessionId, null);
+        }
+    }
+
+    /**
+     * Parse CONFIG_START/CONFIG_END markers from response and extract config.
+     */
+    private ParsedResponse parseConfigFromResponse(String response) {
+        int startIndex = response.indexOf(CONFIG_START);
+        int endIndex = response.indexOf(CONFIG_END);
+
+        if (startIndex != -1 && endIndex != -1 && endIndex > startIndex) {
+            String configJson = response.substring(startIndex + CONFIG_START.length(), endIndex).trim();
+            String textBefore = response.substring(0, startIndex).trim();
+            String textAfter = response.substring(endIndex + CONFIG_END.length()).trim();
+            String cleanText = String.join("\n", textBefore, textAfter).trim();
+
+            try {
+                TimelineConfigDTO config = objectMapper.readValue(configJson, TimelineConfigDTO.class);
+                log.info("Successfully parsed timeline config from AI response");
+                return new ParsedResponse(cleanText, config);
+            } catch (Exception e) {
+                log.warn("Failed to parse config JSON from response: {}", e.getMessage());
+                return new ParsedResponse(response, null);
+            }
+        }
+
+        return new ParsedResponse(response, null);
+    }
+
+    private record ParsedResponse(String text, TimelineConfigDTO config) {}
 
     /**
      * Internal class to hold chat session data.

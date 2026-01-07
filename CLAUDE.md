@@ -274,25 +274,35 @@ public RestClientCustomizer openRouterHeaders(OpenRouterHeadersProperties proper
 ### Model Compatibility
 
 **Function calling support required**:
+- ✅ `xiaomi/mimo-v2-flash:free` (current default - works well with function calling)
 - ✅ `openai/gpt-4-turbo` (best)
 - ✅ `openai/gpt-3.5-turbo` (good, cheaper)
 - ✅ `anthropic/claude-3-sonnet` (excellent)
-- ⚠️ `mistralai/devstral-2512:free` (limited support - current default)
 
-**Note**: Free models may not support function calling well. Use GPT-3.5-turbo or better for production.
+**Note**: The `xiaomi/mimo-v2-flash:free` model provides good function calling support for free tier usage.
 
 ## Development Workflows
 
 ### 1. Starting the Application
 
 **Backend** (port 8080):
+
+Bash/Linux/Mac:
 ```bash
 # Set environment variables first
 export OPENAI_API_KEY="your-openrouter-key"
 export OPENAI_BASE_URL="https://openrouter.ai/api"
-export OPENAI_MODEL="mistralai/devstral-2512:free"
+export OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
 
 # Start backend
+mvn spring-boot:run
+```
+
+PowerShell (Windows):
+```powershell
+$env:OPENAI_API_KEY="your-openrouter-key"
+$env:OPENAI_BASE_URL="https://openrouter.ai/api"
+$env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
 mvn spring-boot:run
 ```
 
@@ -615,7 +625,7 @@ Assistant: "SM1 runs from 10:00 to 10:15..."
 # OpenRouter API
 export OPENAI_API_KEY="sk-or-v1-..."
 export OPENAI_BASE_URL="https://openrouter.ai/api"
-export OPENAI_MODEL="mistralai/devstral-2512:free"
+export OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
 
 # Or company LLM endpoint
 export OPENAI_API_KEY="your-company-key"
@@ -633,9 +643,9 @@ spring:
       base-url: ${OPENAI_BASE_URL:https://openrouter.ai/api}
       chat:
         options:
-          model: ${OPENAI_MODEL:mistralai/devstral-2512:free}
-          temperature: 0.7        # Creativity (0.0-1.0)
-          max-tokens: 500         # Response length limit
+          model: ${OPENAI_MODEL:xiaomi/mimo-v2-flash:free}
+          temperature: 0.2        # Creativity (0.0-1.0)
+          max-tokens: 5000        # Response length limit
 
 app:
   openrouter:

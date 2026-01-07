@@ -46,7 +46,12 @@ public class TimelineDTO {
 
     public record ChatRequest(String message, String sessionId) {}
 
-    public record ChatResponse(String response, String sessionId) {}
+    public record ChatResponse(String response, String sessionId, TimelineConfigDTO config) {
+        // Constructor without config for backwards compatibility
+        public ChatResponse(String response, String sessionId) {
+            this(response, sessionId, null);
+        }
+    }
 
     public record ChatWithConfigRequest(String message) {}
 

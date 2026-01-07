@@ -1,6 +1,8 @@
 spring:
   application:
     name: timeline
+  jackson:
+    time-zone: UTC
 
   # Database Configuration
   datasource:
@@ -26,8 +28,8 @@ spring:
       base-url: ${OPENAI_BASE_URL:https://openrouter.ai/api}
       chat:
         options:
-          model: ${OPENAI_MODEL:mistralai/devstral-2512:free}
-          temperature: 0.2
+          model: ${OPENAI_MODEL:xiaomi/mimo-v2-flash:free}
+          temperature: 0.3
           max-tokens: 5000
 
 # OpenRouter Headers Configuration

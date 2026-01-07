@@ -17,7 +17,7 @@ public class AIController {
     @PostMapping("/chat")
     public ResponseEntity<ChatResponse> chat(@RequestBody ChatRequest request) {
         var result = aiService.chat(request.message(), request.sessionId());
-        return ResponseEntity.ok(new ChatResponse(result.response(), result.sessionId()));
+        return ResponseEntity.ok(new ChatResponse(result.response(), result.sessionId(), result.config()));
     }
 
     @DeleteMapping("/chat/session/{sessionId}")

@@ -1,5 +1,8 @@
 package com.kk.timeline.ai;
 
+import com.kk.timeline.ai.AIResponseDTO.ConcurrentModeDTO;
+import com.kk.timeline.ai.AIResponseDTO.EntityDTO;
+import com.kk.timeline.ai.AIResponseDTO.StateMachineDTO;
 import com.kk.timeline.domain.CM;
 import com.kk.timeline.domain.E;
 import com.kk.timeline.domain.SM;
@@ -11,7 +14,7 @@ import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -33,9 +36,9 @@ public class TimelineTools {
         Instant now = Instant.now();
         String isoFormat = now.toString();
         String humanReadable = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy 'at' HH:mm:ss z")
-            .withZone(ZoneId.of("UTC"))
+            .withZone(ZoneOffset.UTC)
             .format(now);
-        String result = "Current date and time: " + isoFormat + " (" + humanReadable + ")";
+        String result = "Current date and time (UTC): " + isoFormat + " (" + humanReadable + ")";
         log.info("getCurrentDateTime returning: {}", result);
         return result;
     }
@@ -44,236 +47,236 @@ public class TimelineTools {
 
     @Tool(
         name = "getAllEntities",
-        description = "Get all entities in the timeline system"
+        description = "Get all entities in the timeline system. All timestamps are in UTC."
     )
-    public List<E> getAllEntities() {
+    public List<EntityDTO> getAllEntities() {
         log.info("Tool invoked: getAllEntities");
-        List<E> result = timelineService.getAllEntities();
-        log.info("getAllEntities returning {} entities", result.size());
-        return result;
+        List<E> entities = timelineService.getAllEntities();
+        log.info("getAllEntities returning {} entities", entities.size());
+        return EntityDTO.fromList(entities);
     }
 
     @Tool(
         name = "getEntityById",
-        description = "Get a specific entity by its ID"
+        description = "Get a specific entity by its ID. All timestamps are in UTC."
     )
-    public E getEntityById(
+    public EntityDTO getEntityById(
         @ToolParam(required = true, description = "The ID of the entity to retrieve")
         Long id
     ) {
         log.info("Tool invoked: getEntityById(id={})", id);
-        E result = timelineService.getEntityById(id)
+        E entity = timelineService.getEntityById(id)
             .orElseThrow(() -> new IllegalArgumentException("Entity not found with ID: " + id));
-        log.info("getEntityById returning entity: {}", result.getName());
-        return result;
+        log.info("getEntityById returning entity: {}", entity.getName());
+        return EntityDTO.from(entity);
     }
 
     @Tool(
             name = "getStateMachineById",
-            description = "Get a specific state machine by its ID"
+            description = "Get a specific state machine by its ID. All timestamps are in UTC."
     )
-    public SM getStateMachineById(
+    public StateMachineDTO getStateMachineById(
             @ToolParam(required = true, description = "The ID of the state machine to retrieve")
             Long id
     ) {
         log.info("Tool invoked: getStateMachineById(id={})", id);
-        SM result = timelineService.getStateMachineById(id)
+        SM sm = timelineService.getStateMachineById(id)
                 .orElseThrow(() -> new IllegalArgumentException("State machine not found with ID: " + id));
-        log.info("getStateMachineById returning SM: {}", result.getName());
-        return result;
+        log.info("getStateMachineById returning SM: {}", sm.getName());
+        return StateMachineDTO.from(sm);
     }
 
     @Tool(
         name = "getStateMachinesForEntity",
-        description = "Get all state machines (SM) for a specific entity"
+        description = "Get all state machines (SM) for a specific entity. All timestamps are in UTC."
     )
-    public List<SM> getStateMachinesForEntity(
+    public List<StateMachineDTO> getStateMachinesForEntity(
         @ToolParam(required = true, description = "The ID of the entity whose SMs to retrieve")
         Long entityId
     ) {
         log.info("Tool invoked: getStateMachinesForEntity(entityId={})", entityId);
-        List<SM> result = timelineService.getStateMachinesForEntity(entityId);
-        log.info("getStateMachinesForEntity returning {} SMs", result.size());
-        return result;
+        List<SM> sms = timelineService.getStateMachinesForEntity(entityId);
+        log.info("getStateMachinesForEntity returning {} SMs", sms.size());
+        return StateMachineDTO.fromList(sms);
     }
 
     @Tool(
         name = "getConcurrentModesForStateMachine",
-        description = "Get all concurrent modes (CM) for a specific state machine"
+        description = "Get all concurrent modes (CM) for a specific state machine. All timestamps are in UTC."
     )
-    public List<CM> getConcurrentModesForStateMachine(
+    public List<ConcurrentModeDTO> getConcurrentModesForStateMachine(
         @ToolParam(required = true, description = "The ID of the SM whose CMs to retrieve")
         Long smId
     ) {
         log.info("Tool invoked: getConcurrentModesForStateMachine(smId={})", smId);
-        List<CM> result = timelineService.getConcurrentModesForStateMachine(smId);
-        log.info("getConcurrentModesForStateMachine returning {} CMs", result.size());
-        return result;
+        List<CM> cms = timelineService.getConcurrentModesForStateMachine(smId);
+        log.info("getConcurrentModesForStateMachine returning {} CMs", cms.size());
+        return ConcurrentModeDTO.fromList(cms);
     }
 
     @Tool(
         name = "createEntity",
-        description = "Create a new entity in the timeline system. Optionally specify time bounds. If SMs are added later, entity bounds will auto-expand to cover them."
+        description = "Create a new entity in the timeline system. Optionally specify time bounds in UTC. If SMs are added later, entity bounds will auto-expand to cover them."
     )
-    public E createEntity(
+    public EntityDTO createEntity(
         @ToolParam(required = true, description = "The name of the entity to create")
         String name,
-        @ToolParam(required = false, description = "Start time in ISO-8601 format (optional, will auto-set from first SM)")
+        @ToolParam(required = false, description = "Start time in ISO-8601 UTC format (optional, will auto-set from first SM)")
         String startTime,
-        @ToolParam(required = false, description = "End time in ISO-8601 format (optional, will auto-set from last SM)")
+        @ToolParam(required = false, description = "End time in ISO-8601 UTC format (optional, will auto-set from last SM)")
         String endTime
     ) {
         log.info("Tool invoked: createEntity(name={}, startTime={}, endTime={})", name, startTime, endTime);
-        E result;
+        E entity;
         if (startTime != null || endTime != null) {
-            result = timelineService.createEntity(
+            entity = timelineService.createEntity(
                 name,
                 startTime != null ? Instant.parse(startTime) : null,
                 endTime != null ? Instant.parse(endTime) : null
             );
         } else {
-            result = timelineService.createEntity(name);
+            entity = timelineService.createEntity(name);
         }
-        log.info("createEntity created entity with id={}, name={}", result.getId(), result.getName());
-        return result;
+        log.info("createEntity created entity with id={}, name={}", entity.getId(), entity.getName());
+        return EntityDTO.from(entity);
     }
 
     @Tool(
         name = "createStateMachine",
-        description = "Create a new SM for an entity. SMs must be non-overlapping and contiguous within an entity. Time format: ISO-8601 (e.g., 2024-01-01T10:00:00Z)"
+        description = "Create a new SM for an entity. SMs must be non-overlapping and contiguous within an entity. Time format: ISO-8601 UTC (e.g., 2024-01-01T10:00:00Z)"
     )
-    public SM createStateMachine(
+    public StateMachineDTO createStateMachine(
         @ToolParam(required = true, description = "The ID of the entity to create the SM for")
         Long entityId,
         @ToolParam(required = true, description = "The name of the SM")
         String name,
-        @ToolParam(required = true, description = "Start time in ISO-8601 format (e.g., 2024-01-01T10:00:00Z)")
+        @ToolParam(required = true, description = "Start time in ISO-8601 UTC format (e.g., 2024-01-01T10:00:00Z)")
         String startTime,
-        @ToolParam(required = true, description = "End time in ISO-8601 format (e.g., 2024-01-01T10:15:00Z)")
+        @ToolParam(required = true, description = "End time in ISO-8601 UTC format (e.g., 2024-01-01T10:15:00Z)")
         String endTime
     ) {
         log.info("Tool invoked: createStateMachine(entityId={}, name={}, startTime={}, endTime={})",
             entityId, name, startTime, endTime);
-        SM result = timelineService.createStateMachine(
+        SM sm = timelineService.createStateMachine(
             entityId,
             name,
             Instant.parse(startTime),
             Instant.parse(endTime)
         );
-        log.info("createStateMachine created SM with id={}, name={}", result.getId(), result.getName());
-        return result;
+        log.info("createStateMachine created SM with id={}, name={}", sm.getId(), sm.getName());
+        return StateMachineDTO.from(sm);
     }
 
     @Tool(
         name = "createConcurrentMode",
-        description = "Create a new CM within an SM. CMs must start at or after the SM start time but may extend beyond SM end time. Time format: ISO-8601 (e.g., 2024-01-01T10:00:00Z)"
+        description = "Create a new CM within an SM. CMs must start at or after the SM start time but may extend beyond SM end time. Time format: ISO-8601 UTC (e.g., 2024-01-01T10:00:00Z)"
     )
-    public CM createConcurrentMode(
+    public ConcurrentModeDTO createConcurrentMode(
         @ToolParam(required = true, description = "The ID of the SM to create the CM within")
         Long smId,
         @ToolParam(required = true, description = "The name of the CM")
         String name,
-        @ToolParam(required = true, description = "Start time in ISO-8601 format, must be >= parent SM start time")
+        @ToolParam(required = true, description = "Start time in ISO-8601 UTC format, must be >= parent SM start time")
         String startTime,
-        @ToolParam(required = true, description = "End time in ISO-8601 format, may extend beyond parent SM end time")
+        @ToolParam(required = true, description = "End time in ISO-8601 UTC format, may extend beyond parent SM end time")
         String endTime
     ) {
         log.info("Tool invoked: createConcurrentMode(smId={}, name={}, startTime={}, endTime={})",
             smId, name, startTime, endTime);
-        CM result = timelineService.createConcurrentMode(
+        CM cm = timelineService.createConcurrentMode(
             smId,
             name,
             Instant.parse(startTime),
             Instant.parse(endTime)
         );
-        log.info("createConcurrentMode created CM with id={}, name={}", result.getId(), result.getName());
-        return result;
+        log.info("createConcurrentMode created CM with id={}, name={}", cm.getId(), cm.getName());
+        return ConcurrentModeDTO.from(cm);
     }
 
     // ============ Additional Query Tools ============
 
     @Tool(
         name = "getEntityByName",
-        description = "Find an entity by its name"
+        description = "Find an entity by its name. All timestamps are in UTC."
     )
-    public E getEntityByName(
+    public EntityDTO getEntityByName(
         @ToolParam(required = true, description = "The name of the entity to find")
         String name
     ) {
         log.info("Tool invoked: getEntityByName(name={})", name);
-        E result = timelineService.getEntityByName(name)
+        E entity = timelineService.getEntityByName(name)
             .orElseThrow(() -> new IllegalArgumentException("Entity not found with name: " + name));
-        log.info("getEntityByName returning entity with id={}", result.getId());
-        return result;
+        log.info("getEntityByName returning entity with id={}", entity.getId());
+        return EntityDTO.from(entity);
     }
 
     @Tool(
         name = "getConcurrentModeById",
-        description = "Get a specific concurrent mode by its ID"
+        description = "Get a specific concurrent mode by its ID. All timestamps are in UTC."
     )
-    public CM getConcurrentModeById(
+    public ConcurrentModeDTO getConcurrentModeById(
         @ToolParam(required = true, description = "The ID of the concurrent mode to retrieve")
         Long id
     ) {
         log.info("Tool invoked: getConcurrentModeById(id={})", id);
-        CM result = timelineService.getConcurrentModeById(id)
+        CM cm = timelineService.getConcurrentModeById(id)
             .orElseThrow(() -> new IllegalArgumentException("Concurrent mode not found with ID: " + id));
-        log.info("getConcurrentModeById returning CM: {}", result.getName());
-        return result;
+        log.info("getConcurrentModeById returning CM: {}", cm.getName());
+        return ConcurrentModeDTO.from(cm);
     }
 
     @Tool(
         name = "getAllStateMachines",
-        description = "Get all state machines across all entities"
+        description = "Get all state machines across all entities. All timestamps are in UTC."
     )
-    public List<SM> getAllStateMachines() {
+    public List<StateMachineDTO> getAllStateMachines() {
         log.info("Tool invoked: getAllStateMachines");
-        List<SM> result = timelineService.getAllStateMachines();
-        log.info("getAllStateMachines returning {} SMs", result.size());
-        return result;
+        List<SM> sms = timelineService.getAllStateMachines();
+        log.info("getAllStateMachines returning {} SMs", sms.size());
+        return StateMachineDTO.fromList(sms);
     }
 
     @Tool(
         name = "getAllConcurrentModes",
-        description = "Get all concurrent modes across all state machines"
+        description = "Get all concurrent modes across all state machines. All timestamps are in UTC."
     )
-    public List<CM> getAllConcurrentModes() {
+    public List<ConcurrentModeDTO> getAllConcurrentModes() {
         log.info("Tool invoked: getAllConcurrentModes");
-        List<CM> result = timelineService.getAllConcurrentModes();
-        log.info("getAllConcurrentModes returning {} CMs", result.size());
-        return result;
+        List<CM> cms = timelineService.getAllConcurrentModes();
+        log.info("getAllConcurrentModes returning {} CMs", cms.size());
+        return ConcurrentModeDTO.fromList(cms);
     }
 
     @Tool(
         name = "getActiveStateMachinesAt",
-        description = "Get state machines that are active at a specific timestamp for an entity"
+        description = "Get state machines that are active at a specific timestamp for an entity. All timestamps are in UTC."
     )
-    public List<SM> getActiveStateMachinesAt(
+    public List<StateMachineDTO> getActiveStateMachinesAt(
         @ToolParam(required = true, description = "The ID of the entity")
         Long entityId,
-        @ToolParam(required = true, description = "The timestamp in ISO-8601 format (e.g., 2024-01-01T10:05:00Z)")
+        @ToolParam(required = true, description = "The timestamp in ISO-8601 UTC format (e.g., 2024-01-01T10:05:00Z)")
         String timestamp
     ) {
         log.info("Tool invoked: getActiveStateMachinesAt(entityId={}, timestamp={})", entityId, timestamp);
-        List<SM> result = timelineService.getActiveStateMachinesAt(entityId, Instant.parse(timestamp));
-        log.info("getActiveStateMachinesAt returning {} SMs", result.size());
-        return result;
+        List<SM> sms = timelineService.getActiveStateMachinesAt(entityId, Instant.parse(timestamp));
+        log.info("getActiveStateMachinesAt returning {} SMs", sms.size());
+        return StateMachineDTO.fromList(sms);
     }
 
     @Tool(
         name = "getActiveConcurrentModesAt",
-        description = "Get concurrent modes that are active at a specific timestamp for a state machine"
+        description = "Get concurrent modes that are active at a specific timestamp for a state machine. All timestamps are in UTC."
     )
-    public List<CM> getActiveConcurrentModesAt(
+    public List<ConcurrentModeDTO> getActiveConcurrentModesAt(
         @ToolParam(required = true, description = "The ID of the state machine")
         Long smId,
-        @ToolParam(required = true, description = "The timestamp in ISO-8601 format (e.g., 2024-01-01T10:05:00Z)")
+        @ToolParam(required = true, description = "The timestamp in ISO-8601 UTC format (e.g., 2024-01-01T10:05:00Z)")
         String timestamp
     ) {
         log.info("Tool invoked: getActiveConcurrentModesAt(smId={}, timestamp={})", smId, timestamp);
-        List<CM> result = timelineService.getActiveConcurrentModesAt(smId, Instant.parse(timestamp));
-        log.info("getActiveConcurrentModesAt returning {} CMs", result.size());
-        return result;
+        List<CM> cms = timelineService.getActiveConcurrentModesAt(smId, Instant.parse(timestamp));
+        log.info("getActiveConcurrentModesAt returning {} CMs", cms.size());
+        return ConcurrentModeDTO.fromList(cms);
     }
 
     @Tool(
@@ -313,82 +316,82 @@ public class TimelineTools {
 
     @Tool(
         name = "updateEntity",
-        description = "Update an entity's name and/or time bounds. Time bounds must contain all SMs (startTime <= first SM, endTime >= last SM)."
+        description = "Update an entity's name and/or time bounds. Time bounds must contain all SMs. All timestamps are in UTC."
     )
-    public E updateEntity(
+    public EntityDTO updateEntity(
         @ToolParam(required = true, description = "The ID of the entity to update")
         Long id,
         @ToolParam(required = false, description = "The new name for the entity (null to keep current)")
         String name,
-        @ToolParam(required = false, description = "New start time in ISO-8601 format (null to keep current)")
+        @ToolParam(required = false, description = "New start time in ISO-8601 UTC format (null to keep current)")
         String startTime,
-        @ToolParam(required = false, description = "New end time in ISO-8601 format (null to keep current)")
+        @ToolParam(required = false, description = "New end time in ISO-8601 UTC format (null to keep current)")
         String endTime
     ) {
         log.info("Tool invoked: updateEntity(id={}, name={}, startTime={}, endTime={})", id, name, startTime, endTime);
-        E result;
+        E entity;
         if (startTime != null || endTime != null) {
-            result = timelineService.updateEntity(
+            entity = timelineService.updateEntity(
                 id,
                 name,
                 startTime != null ? Instant.parse(startTime) : null,
                 endTime != null ? Instant.parse(endTime) : null
             );
         } else {
-            result = timelineService.updateEntity(id, name);
+            entity = timelineService.updateEntity(id, name);
         }
-        log.info("updateEntity updated entity: id={}, name={}", result.getId(), result.getName());
-        return result;
+        log.info("updateEntity updated entity: id={}, name={}", entity.getId(), entity.getName());
+        return EntityDTO.from(entity);
     }
 
     @Tool(
         name = "updateStateMachine",
-        description = "Update a state machine's name and/or time range. Time format: ISO-8601 (e.g., 2024-01-01T10:00:00Z)"
+        description = "Update a state machine's name and/or time range. All timestamps are in UTC."
     )
-    public SM updateStateMachine(
+    public StateMachineDTO updateStateMachine(
         @ToolParam(required = true, description = "The ID of the state machine to update")
         Long id,
         @ToolParam(required = false, description = "The new name (null to keep current)")
         String name,
-        @ToolParam(required = false, description = "New start time in ISO-8601 format (null to keep current)")
+        @ToolParam(required = false, description = "New start time in ISO-8601 UTC format (null to keep current)")
         String startTime,
-        @ToolParam(required = false, description = "New end time in ISO-8601 format (null to keep current)")
+        @ToolParam(required = false, description = "New end time in ISO-8601 UTC format (null to keep current)")
         String endTime
     ) {
         log.info("Tool invoked: updateStateMachine(id={}, name={}, startTime={}, endTime={})", id, name, startTime, endTime);
-        SM result = timelineService.updateStateMachine(
+        SM sm = timelineService.updateStateMachine(
             id,
             name,
             startTime != null ? Instant.parse(startTime) : null,
             endTime != null ? Instant.parse(endTime) : null
         );
-        log.info("updateStateMachine updated SM: id={}, name={}", result.getId(), result.getName());
-        return result;
+        log.info("updateStateMachine updated SM: id={}, name={}", sm.getId(), sm.getName());
+        return StateMachineDTO.from(sm);
     }
 
     @Tool(
         name = "updateConcurrentMode",
-        description = "Update a concurrent mode's name and/or time range. Time format: ISO-8601 (e.g., 2024-01-01T10:00:00Z)"
+        description = "Update a concurrent mode's name and/or time range. All timestamps are in UTC."
     )
-    public CM updateConcurrentMode(
+    public ConcurrentModeDTO updateConcurrentMode(
         @ToolParam(required = true, description = "The ID of the concurrent mode to update")
         Long id,
         @ToolParam(required = false, description = "The new name (null to keep current)")
         String name,
-        @ToolParam(required = false, description = "New start time in ISO-8601 format (null to keep current)")
+        @ToolParam(required = false, description = "New start time in ISO-8601 UTC format (null to keep current)")
         String startTime,
-        @ToolParam(required = false, description = "New end time in ISO-8601 format (null to keep current)")
+        @ToolParam(required = false, description = "New end time in ISO-8601 UTC format (null to keep current)")
         String endTime
     ) {
         log.info("Tool invoked: updateConcurrentMode(id={}, name={}, startTime={}, endTime={})", id, name, startTime, endTime);
-        CM result = timelineService.updateConcurrentMode(
+        CM cm = timelineService.updateConcurrentMode(
             id,
             name,
             startTime != null ? Instant.parse(startTime) : null,
             endTime != null ? Instant.parse(endTime) : null
         );
-        log.info("updateConcurrentMode updated CM: id={}, name={}", result.getId(), result.getName());
-        return result;
+        log.info("updateConcurrentMode updated CM: id={}, name={}", cm.getId(), cm.getName());
+        return ConcurrentModeDTO.from(cm);
     }
 
     // ============ Delete Tools ============
