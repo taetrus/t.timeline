@@ -29,6 +29,23 @@ An AI-powered timeline graph UI for tracking hierarchical state machines and con
 - **Chat Panel**: Interactive AI assistant interface
 - **Type-safe API**: Axios-based API client with TypeScript types
 
+## Design Docs
+
+Detailed design documentation is available in:
+
+- Backend index: `docs/backend/README.md`
+  - AI integration: `docs/backend/AI_INTEGRATION.md`
+  - Architecture: `docs/backend/ARCHITECTURE.md`
+  - Data model: `docs/backend/DATA_MODEL.md`
+  - API: `docs/backend/API.md`
+  - Configuration: `docs/backend/CONFIGURATION.md`
+- Frontend index: `docs/frontend/README.md`
+  - Architecture: `docs/frontend/ARCHITECTURE.md`
+  - Components: `docs/frontend/COMPONENTS.md`
+  - State and data flow: `docs/frontend/STATE_AND_DATA_FLOW.md`
+  - Styling: `docs/frontend/STYLING.md`
+  - API client: `docs/frontend/API_CLIENT.md`
+
 ## Data Model Rules
 
 1. **E (Entity)**: Top-level objects being tracked
