@@ -1,0 +1,29 @@
+# LMStudio Profile Configuration
+# Activate with: SPRING_PROFILES_ACTIVE=lmstudio
+# Requires LMStudio running on localhost:1234 with a function-calling model
+
+spring:
+  ai:
+    openai:
+      api-key: "dummy"
+      base-url: http://127.0.0.1:1234
+      chat:
+        options:
+          #          model: ${LMSTUDIO_MODEL:liquid/lfm2.5-1.2b}
+          #          model: ${LMSTUDIO_MODEL:openai/gpt-oss-20b}
+          #          model: ${LMSTUDIO_MODEL:qwen/qwen2.5-coder-14b}
+          #          model: ${LMSTUDIO_MODEL:unsloth/functiongemma-270m-it}
+          model: ${LMSTUDIO_MODEL:lmstudio-community/functiongemma-270m-it}
+          temperature: 0.3
+          max-tokens: 5000
+
+# Disable OpenRouter-specific headers for LMStudio
+app:
+  openrouter:
+    enabled: false
+    referer: ""
+    title: ""
+logging:
+  level:
+    org.springframework.web.client: warn
+    org.springframework.ai: warn

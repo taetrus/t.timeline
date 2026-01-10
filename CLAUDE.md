@@ -302,28 +302,60 @@ public RestClientCustomizer openRouterHeaders(OpenRouterHeadersProperties proper
 
 **Note**: The `xiaomi/mimo-v2-flash:free` model provides good function calling support for free tier usage.
 
+### Dual Provider Support (OpenRouter + LMStudio)
+
+The application supports two AI providers via **Spring profiles**:
+
+| Provider | Profile | Description |
+|----------|---------|-------------|
+| **OpenRouter** | `openrouter` (default) | Cloud API, requires API key and special headers |
+| **LMStudio** | `lmstudio` | Local server on localhost:1234, no auth required |
+
+**Configuration Files:**
+- `application.yml` - Common config (database, server)
+- `application-openrouter.yml` - OpenRouter settings + headers enabled
+- `application-lmstudio.yml` - LMStudio settings + headers disabled
+
+**How it works:**
+- `app.openrouter.enabled=true` → RestClientCustomizer adds HTTP-Referer/X-Title headers
+- `app.openrouter.enabled=false` → No extra headers (required for LMStudio)
+
 ## Development Workflows
 
 ### 1. Starting the Application
 
-**Backend** (port 8080):
+**Option A: OpenRouter (Cloud) - Default**
 
 Bash/Linux/Mac:
 ```bash
-# Set environment variables first
+export SPRING_PROFILES_ACTIVE=openrouter
 export OPENAI_API_KEY="your-openrouter-key"
-export OPENAI_BASE_URL="https://openrouter.ai/api"
-export OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
-
-# Start backend
 mvn spring-boot:run
 ```
 
 PowerShell (Windows):
 ```powershell
+$env:SPRING_PROFILES_ACTIVE="openrouter"
 $env:OPENAI_API_KEY="your-openrouter-key"
-$env:OPENAI_BASE_URL="https://openrouter.ai/api"
+$env:OPENAI_BASE_URL="https://openrouter.ai/api"; 
 $env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
+mvn spring-boot:run
+```
+
+**Option B: LMStudio (Local)**
+
+1. Start LMStudio and load a function-calling model
+2. Enable server on localhost:1234 in LMStudio
+
+Bash/Linux/Mac:
+```bash
+export SPRING_PROFILES_ACTIVE=lmstudio
+mvn spring-boot:run
+```
+
+PowerShell (Windows):
+```powershell
+$env:SPRING_PROFILES_ACTIVE="lmstudio"
 mvn spring-boot:run
 ```
 

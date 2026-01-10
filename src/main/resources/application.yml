@@ -4,6 +4,10 @@ spring:
   jackson:
     time-zone: UTC
 
+  # Default profile - use 'openrouter' or 'lmstudio'
+  profiles:
+    default: openrouter
+
   # Database Configuration
   datasource:
     url: jdbc:h2:mem:timelinedb
@@ -21,19 +25,10 @@ spring:
       enabled: true
       path: /h2-console
 
-  # OpenRouter/OpenAI API Configuration
-  ai:
-    openai:
-      api-key: ${OPENAI_API_KEY:your-api-key-here}
-      base-url: ${OPENAI_BASE_URL:https://openrouter.ai/api}
-      chat:
-        options:
-          model: ${OPENAI_MODEL:xiaomi/mimo-v2-flash:free}
-          temperature: 0.3
-          max-tokens: 5000
-
-# OpenRouter Headers Configuration
-app:
-  openrouter:
-    referer: https://github.com/timeline-viewer
-    title: Timeline Viewer
+# Logging configuration
+logging:
+  level:
+    com.kk.timeline: INFO
+    # Uncomment for debugging AI requests:
+    # org.springframework.ai: DEBUG
+    # org.springframework.web.client: DEBUG

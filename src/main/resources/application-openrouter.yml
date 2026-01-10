@@ -1,0 +1,20 @@
+# OpenRouter Profile Configuration
+# Activate with: SPRING_PROFILES_ACTIVE=openrouter
+
+spring:
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:your-api-key-here}
+      base-url: ${OPENAI_BASE_URL:https://openrouter.ai/api}
+      chat:
+        options:
+          model: ${OPENAI_MODEL:xiaomi/mimo-v2-flash:free}
+          temperature: 0.3
+          max-tokens: 5000
+
+# OpenRouter requires HTTP-Referer and X-Title headers
+app:
+  openrouter:
+    enabled: true
+    referer: https://github.com/timeline-viewer
+    title: Timeline Viewer
