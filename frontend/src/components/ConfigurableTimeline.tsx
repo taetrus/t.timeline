@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Entity, TimelineConfig, DEFAULT_TIMELINE_CONFIG } from '../types';
+import { EM, TimelineConfig, DEFAULT_TIMELINE_CONFIG } from '../types';
 import './TimelineGraph.css';
 
 interface ConfigurableTimelineProps {
-  entities: Entity[];
+  ems: EM[];
   config?: Partial<TimelineConfig>;
   onConfigChange?: (config: TimelineConfig) => void;
 }
@@ -33,13 +33,13 @@ interface TooltipState {
   time: string;
   delta?: string;
   deltaMs?: number;
-  entityName?: string;
+  emName?: string;
   smName?: string;
   cmName?: string;
 }
 
 interface HitInfo {
-  entityName?: string;
+  emName?: string;
   smName?: string;
   cmName?: string;
 }
@@ -120,7 +120,7 @@ const generateTicks = (
   return ticks;
 };
 
-const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableTimelineProps) => {
+const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimelineProps) => {
   const config = useMemo(() => mergeConfig(partialConfig), [partialConfig]);
 
   const [timelineData, setTimelineData] = useState<TimelineData | null>(null);
@@ -138,38 +138,38 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Apply filters to entities
-  const filteredEntities = useMemo(() => {
-    let result = entities;
+  // Apply filters to EMs
+  const filteredEMs = useMemo(() => {
+    let result = ems;
 
-    // Filter by entity IDs
-    if (config.filter.entityIds && config.filter.entityIds.length > 0) {
-      result = result.filter(e => config.filter.entityIds!.includes(e.id));
+    // Filter by EM IDs
+    if (config.filter.emIds && config.filter.emIds.length > 0) {
+      result = result.filter(e => config.filter.emIds!.includes(e.id));
     }
 
-    // Filter by entity names
-    if (config.filter.entityNames && config.filter.entityNames.length > 0) {
-      const namePatterns = config.filter.entityNames.map(n => n.toLowerCase());
+    // Filter by EM names
+    if (config.filter.emNames && config.filter.emNames.length > 0) {
+      const namePatterns = config.filter.emNames.map(n => n.toLowerCase());
       result = result.filter(e =>
         namePatterns.some(pattern => e.name.toLowerCase().includes(pattern))
       );
     }
 
-    // Filter SMs within entities
+    // Filter SMs within EMs
     if (config.filter.smIds && config.filter.smIds.length > 0) {
       result = result.map(e => ({
         ...e,
-        stateMachines: e.stateMachines.filter(sm => config.filter.smIds!.includes(sm.id))
-      })).filter(e => e.stateMachines.length > 0);
+        sms: e.sms.filter(sm => config.filter.smIds!.includes(sm.id))
+      })).filter(e => e.sms.length > 0);
     }
 
     // Filter CMs within SMs
     if (config.filter.cmIds && config.filter.cmIds.length > 0) {
       result = result.map(e => ({
         ...e,
-        stateMachines: e.stateMachines.map(sm => ({
+        sms: e.sms.map(sm => ({
           ...sm,
-          concurrentModes: sm.concurrentModes.filter(cm => config.filter.cmIds!.includes(cm.id))
+          cms: sm.cms.filter(cm => config.filter.cmIds!.includes(cm.id))
         }))
       }));
     }
@@ -181,27 +181,27 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
 
       result = result.map(e => ({
         ...e,
-        stateMachines: e.stateMachines.filter(sm => {
+        sms: e.sms.filter(sm => {
           const smStart = new Date(sm.startTime).getTime();
           const smEnd = new Date(sm.endTime).getTime();
           return smEnd >= rangeStart && smStart <= rangeEnd;
         })
-      })).filter(e => e.stateMachines.length > 0);
+      })).filter(e => e.sms.length > 0);
     }
 
     return result;
-  }, [entities, config.filter]);
+  }, [ems, config.filter]);
 
   // Check if an item should be highlighted
-  const isHighlighted = useCallback((type: 'entity' | 'sm' | 'cm', id: number) => {
-    const { entityIds, smIds, cmIds } = config.highlight;
-    const hasHighlights = entityIds.length > 0 || smIds.length > 0 || cmIds.length > 0;
+  const isHighlighted = useCallback((type: 'em' | 'sm' | 'cm', id: number) => {
+    const { emIds, smIds, cmIds } = config.highlight;
+    const hasHighlights = emIds.length > 0 || smIds.length > 0 || cmIds.length > 0;
 
     if (!hasHighlights) return { highlighted: false, dimmed: false };
 
     switch (type) {
-      case 'entity':
-        return { highlighted: entityIds.includes(id), dimmed: !entityIds.includes(id) && entityIds.length > 0 };
+      case 'em':
+        return { highlighted: emIds.includes(id), dimmed: !emIds.includes(id) && emIds.length > 0 };
       case 'sm':
         return { highlighted: smIds.includes(id), dimmed: !smIds.includes(id) && smIds.length > 0 };
       case 'cm':
@@ -229,13 +229,13 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
   }, [marker.active, clearMarker, config.features.markerEnabled]);
 
   useEffect(() => {
-    if (filteredEntities.length === 0) return;
+    if (filteredEMs.length === 0) return;
 
     let minTime = new Date(8640000000000000);
     let maxTime = new Date(-8640000000000000);
 
-    filteredEntities.forEach((entity) => {
-      entity.stateMachines.forEach((sm) => {
+    filteredEMs.forEach((em) => {
+      em.sms.forEach((sm) => {
         const smStart = new Date(sm.startTime);
         const smEnd = new Date(sm.endTime);
         if (smStart < minTime) minTime = smStart;
@@ -251,10 +251,10 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
 
     const totalDuration = maxTime.getTime() - minTime.getTime();
     setTimelineData({ minTime, maxTime, totalDuration });
-  }, [filteredEntities, config.zoom.timeRange]);
+  }, [filteredEMs, config.zoom.timeRange]);
 
   // Layout constants from config
-  const ROW_HEIGHT = config.display.entityHeight + config.display.smHeight + 30;
+  const ROW_HEIGHT = config.display.emHeight + config.display.smHeight + 30;
   const SM_HEIGHT = config.display.smHeight;
   const CM_HEIGHT = config.display.cmHeight;
   const LABEL_WIDTH = 100;
@@ -294,30 +294,30 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
     const result: HitInfo = {};
     const relativeX = x - TIMELINE_START;
 
-    for (let entityIndex = 0; entityIndex < filteredEntities.length; entityIndex++) {
-      const entity = filteredEntities[entityIndex];
-      const yOffset = 50 + entityIndex * ROW_HEIGHT;
+    for (let emIndex = 0; emIndex < filteredEMs.length; emIndex++) {
+      const em = filteredEMs[emIndex];
+      const yOffset = 50 + emIndex * ROW_HEIGHT;
 
-      for (const sm of entity.stateMachines) {
+      for (const sm of em.sms) {
         const smXStart = getXPosition(sm.startTime, GRAPH_WIDTH);
         const smWidth = getWidth(sm.startTime, sm.endTime, GRAPH_WIDTH);
         const smYStart = yOffset;
         const smYEnd = yOffset + SM_HEIGHT;
 
         if (relativeX >= smXStart && relativeX <= smXStart + smWidth && y >= smYStart && y <= smYEnd) {
-          result.entityName = entity.name;
+          result.emName = em.name;
           result.smName = sm.name;
         }
 
-        for (let cmIndex = 0; cmIndex < sm.concurrentModes.length; cmIndex++) {
-          const cm = sm.concurrentModes[cmIndex];
+        for (let cmIndex = 0; cmIndex < sm.cms.length; cmIndex++) {
+          const cm = sm.cms[cmIndex];
           const cmXStart = getXPosition(cm.startTime, GRAPH_WIDTH);
           const cmWidth = getWidth(cm.startTime, cm.endTime, GRAPH_WIDTH);
           const cmYStart = yOffset + SM_HEIGHT + 5 + cmIndex * (CM_HEIGHT + 2);
           const cmYEnd = cmYStart + CM_HEIGHT;
 
           if (relativeX >= cmXStart && relativeX <= cmXStart + cmWidth && y >= cmYStart && y <= cmYEnd) {
-            result.entityName = entity.name;
+            result.emName = em.name;
             result.smName = sm.name;
             result.cmName = cm.name;
           }
@@ -395,7 +395,7 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
     }
   };
 
-  if (!timelineData || filteredEntities.length === 0) {
+  if (!timelineData || filteredEMs.length === 0) {
     return <div className="timeline-empty">No timeline data available</div>;
   }
 
@@ -422,7 +422,7 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
           ref={svgRef}
           className="timeline-svg"
           width={SVG_WIDTH}
-          height={filteredEntities.length * ROW_HEIGHT + 100}
+          height={filteredEMs.length * ROW_HEIGHT + 100}
           style={{ cursor: marker.active ? 'crosshair' : 'default' }}
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
@@ -497,17 +497,17 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
               ));
           })()}
 
-          {/* Render each entity */}
-          {filteredEntities.map((entity, entityIndex) => {
-            const yOffset = 50 + entityIndex * ROW_HEIGHT;
-            const entityHighlight = isHighlighted('entity', entity.id);
+          {/* Render each EM */}
+          {filteredEMs.map((em, emIndex) => {
+            const yOffset = 50 + emIndex * ROW_HEIGHT;
+            const emHighlight = isHighlighted('em', em.id);
 
             return (
               <g
-                key={entity.id}
-                style={{ opacity: entityHighlight.dimmed ? config.highlight.dimOpacity : 1 }}
+                key={em.id}
+                style={{ opacity: emHighlight.dimmed ? config.highlight.dimOpacity : 1 }}
               >
-                {/* Entity label - console style */}
+                {/* EM label - console style */}
                 {config.display.showLabels && (
                   <text
                     x="10"
@@ -515,14 +515,14 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
                     fontSize="13"
                     fontFamily="monospace"
                     fontWeight="bold"
-                    fill={entityHighlight.highlighted ? config.highlight.highlightColor : '#F5A623'}
+                    fill={emHighlight.highlighted ? config.highlight.highlightColor : '#F5A623'}
                     dominantBaseline="middle"
                   >
-                    {entity.name}
+                    {em.name}
                   </text>
                 )}
 
-                {/* Entity baseline */}
+                {/* EM baseline */}
                 <line
                   x1={TIMELINE_START}
                   y1={yOffset + SM_HEIGHT / 2}
@@ -533,8 +533,8 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
                   strokeDasharray="4"
                 />
 
-                {/* State Machines */}
-                {entity.stateMachines.map((sm) => {
+                {/* SMs */}
+                {em.sms.map((sm) => {
                   const xStart = TIMELINE_START + getXPosition(sm.startTime, GRAPH_WIDTH);
                   const width = getWidth(sm.startTime, sm.endTime, GRAPH_WIDTH);
                   const smHighlight = isHighlighted('sm', sm.id);
@@ -591,8 +591,8 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
                         </text>
                       )}
 
-                      {/* Concurrent Modes */}
-                      {sm.concurrentModes.map((cm, cmIndex) => {
+                      {/* CMs */}
+                      {sm.cms.map((cm, cmIndex) => {
                         const cmXStart = TIMELINE_START + getXPosition(cm.startTime, GRAPH_WIDTH);
                         const cmWidth = getWidth(cm.startTime, cm.endTime, GRAPH_WIDTH);
                         const cmYOffset = yOffset + SM_HEIGHT + 5 + cmIndex * (CM_HEIGHT + 2);
@@ -645,7 +645,7 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
               x1={marker.xPosition}
               y1={30}
               x2={marker.xPosition}
-              y2={filteredEntities.length * ROW_HEIGHT + 50}
+              y2={filteredEMs.length * ROW_HEIGHT + 50}
               stroke="#FF6B6B"
               strokeWidth="2"
               strokeDasharray="6,3"
@@ -670,9 +670,9 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
               Δ {tooltip.delta}
             </div>
           )}
-          {(tooltip.entityName || tooltip.smName || tooltip.cmName) && (
+          {(tooltip.emName || tooltip.smName || tooltip.cmName) && (
             <div className="tooltip-path">
-              {[tooltip.entityName, tooltip.smName, tooltip.cmName]
+              {[tooltip.emName, tooltip.smName, tooltip.cmName]
                 .filter(Boolean)
                 .join(' → ')}
             </div>
@@ -689,17 +689,17 @@ const ConfigurableTimeline = ({ entities, config: partialConfig }: ConfigurableT
           <strong>Duration:</strong> {Math.round((timelineData.maxTime.getTime() - timelineData.minTime.getTime()) / 60000)} minutes
         </p>
         <p>
-          <strong>Showing Entities:</strong> {filteredEntities.length}
+          <strong>Showing EMs:</strong> {filteredEMs.length}
         </p>
         <p>
           <strong>Total SMs:</strong>{' '}
-          {filteredEntities.reduce((sum, e) => sum + e.stateMachines.length, 0)}
+          {filteredEMs.reduce((sum, e) => sum + e.sms.length, 0)}
         </p>
         <p>
           <strong>Total CMs:</strong>{' '}
-          {filteredEntities.reduce(
+          {filteredEMs.reduce(
             (sum, e) =>
-              sum + e.stateMachines.reduce((s, sm) => s + sm.concurrentModes.length, 0),
+              sum + e.sms.reduce((s, sm) => s + sm.cms.length, 0),
             0
           )}
         </p>

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { Entity, TimelineConfig } from './types';
+import { EM, TimelineConfig } from './types';
 
 const API_BASE_URL = '/api';
 
@@ -10,8 +10,8 @@ export interface ChatResult {
 }
 
 export const timelineApi = {
-  getAllEntities: async (): Promise<Entity[]> => {
-    const response = await axios.get(`${API_BASE_URL}/timeline/entities`);
+  getAllEMs: async (): Promise<EM[]> => {
+    const response = await axios.get(`${API_BASE_URL}/timeline/ems`);
     return response.data;
   },
 

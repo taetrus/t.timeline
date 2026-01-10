@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface CMRepository extends JpaRepository<CM, Long> {
@@ -21,4 +22,6 @@ public interface CMRepository extends JpaRepository<CM, Long> {
 
     @Query("SELECT c FROM CM c WHERE c.smId = :smId AND c.startTime <= :timestamp AND c.endTime > :timestamp")
     List<CM> findActiveCMsAt(@Param("smId") Long smId, @Param("timestamp") Instant timestamp);
+
+    Optional<CM> findByName(String name);
 }

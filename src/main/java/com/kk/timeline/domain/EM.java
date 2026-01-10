@@ -8,11 +8,11 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 
 @Entity
-@Table(name = "entities")
+@Table(name = "ems")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class E {
+public class EM {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -27,11 +27,11 @@ public class E {
     @Column
     private Instant endTime;
 
-    public E(String name) {
+    public EM(String name) {
         this.name = name;
     }
 
-    public E(String name, Instant startTime, Instant endTime) {
+    public EM(String name, Instant startTime, Instant endTime) {
         this.name = name;
         this.startTime = startTime;
         this.endTime = endTime;

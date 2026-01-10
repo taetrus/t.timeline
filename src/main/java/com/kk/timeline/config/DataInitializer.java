@@ -1,10 +1,10 @@
 package com.kk.timeline.config;
 
 import com.kk.timeline.domain.CM;
-import com.kk.timeline.domain.E;
+import com.kk.timeline.domain.EM;
 import com.kk.timeline.domain.SM;
 import com.kk.timeline.repository.CMRepository;
-import com.kk.timeline.repository.ERepository;
+import com.kk.timeline.repository.EMRepository;
 import com.kk.timeline.repository.SMRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +22,7 @@ import java.util.Random;
 @Slf4j
 public class DataInitializer implements CommandLineRunner {
 
-    private final ERepository eRepository;
+    private final EMRepository emRepository;
     private final SMRepository smRepository;
     private final CMRepository cmRepository;
     private final Random random = new Random(42); // Fixed seed for reproducibility
@@ -35,43 +35,43 @@ public class DataInitializer implements CommandLineRunner {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         Instant baseTime = today.atTime(10, 0, 0).toInstant(ZoneOffset.UTC);
 
-        // Create 8 entities with similar SM/CM patterns
+        // Create 8 EMs with similar SM/CM patterns
         for (int i = 1; i <= 8; i++) {
-            createEntityWithTimeline(i, baseTime);
+            createEMWithTimeline(i, baseTime);
         }
 
         log.info("Test data initialization complete!");
         log.info("Summary:");
-        log.info("  - Entities: 8 (E1-E8)");
-        log.info("  - SMs per entity: 3-4");
-        log.info("  - CMs per entity: 2-3");
-        log.info("  - Total duration per entity: 15-45 minutes");
+        log.info("  - EMs: 8 (E1-E8)");
+        log.info("  - SMs per EM: 3-4");
+        log.info("  - CMs per EM: 2-3");
+        log.info("  - Total duration per EM: 15-45 minutes");
         log.info("  - SM duration: 5-12 minutes");
         log.info("  - CM duration: 60-80% of parent SM, may extend beyond SM");
     }
 
-    private void createEntityWithTimeline(int entityNumber, Instant baseTime) {
-        // Offset each entity's timeline slightly for variety
-        Instant entityStart = baseTime.plus(entityNumber * 2L, ChronoUnit.MINUTES);
+    private void createEMWithTimeline(int emNumber, Instant baseTime) {
+        // Offset each EM's timeline slightly for variety
+        Instant emStart = baseTime.plus(emNumber * 2L, ChronoUnit.MINUTES);
 
-        // Create 3-4 SMs per entity
-        int smCount = 3 + (entityNumber % 2); // Alternates between 3 and 4 SMs
+        // Create 3-4 SMs per EM
+        int smCount = 3 + (emNumber % 2); // Alternates between 3 and 4 SMs
 
-        // Calculate entity end time first (need to know total duration)
-        Instant currentTime = entityStart;
+        // Calculate EM end time first (need to know total duration)
+        Instant currentTime = emStart;
         long totalDurationSeconds = 0;
         for (int i = 0; i < smCount; i++) {
-            long smDurationMinutes = 5 + ((i + entityNumber) % 8);
+            long smDurationMinutes = 5 + ((i + emNumber) % 8);
             long smDurationSeconds = smDurationMinutes * 60 + 30;
             totalDurationSeconds += smDurationSeconds;
         }
-        Instant entityEnd = entityStart.plus(totalDurationSeconds, ChronoUnit.SECONDS);
+        Instant emEnd = emStart.plus(totalDurationSeconds, ChronoUnit.SECONDS);
 
-        // Create entity with time bounds
-        E entity = eRepository.save(new E("E" + entityNumber, entityStart, entityEnd));
-        log.info("Created entity: {} [{} to {}]", entity.getName(), entityStart, entityEnd);
+        // Create EM with time bounds
+        EM em = emRepository.save(new EM("E" + emNumber, emStart, emEnd));
+        log.info("Created EM: {} [{} to {}]", em.getName(), emStart, emEnd);
 
-        currentTime = entityStart;
+        currentTime = emStart;
 
         for (int smIndex = 1; smIndex <= smCount; smIndex++) {
             // SM duration: 5-12 minutes
@@ -82,10 +82,10 @@ public class DataInitializer implements CommandLineRunner {
             Instant smEnd = smStart.plus(smDurationSeconds, ChronoUnit.SECONDS);
 
             SM sm = smRepository.save(new SM(
-                entity.getId(),
+                em.getId(),
                 smStart,
                 smEnd,
-                "SM" + ((entityNumber - 1) * 4 + smIndex)
+                "SM" + ((emNumber - 1) * 4 + smIndex)
             ));
 
             String smDurationFormatted = formatDuration(smDurationSeconds);
@@ -103,9 +103,9 @@ public class DataInitializer implements CommandLineRunner {
                 Instant cmStart = smStart.plus(cmStartOffset, ChronoUnit.SECONDS);
 
                 // CM may extend beyond SM end time
-                boolean extendsBeySM = random.nextBoolean(); // 50% chance
+                boolean extendsBeyondSM = random.nextBoolean(); // 50% chance
                 Instant cmEnd;
-                if (extendsBeySM && random.nextDouble() < 0.3) { // 30% of CMs extend beyond
+                if (extendsBeyondSM && random.nextDouble() < 0.3) { // 30% of CMs extend beyond
                     long extensionSeconds = random.nextInt(120); // 0-120 seconds beyond
                     cmEnd = cmStart.plus(cmDurationSeconds + extensionSeconds, ChronoUnit.SECONDS);
                 } else {
@@ -120,7 +120,7 @@ public class DataInitializer implements CommandLineRunner {
                     sm.getId(),
                     cmStart,
                     cmEnd,
-                    "CM" + ((entityNumber - 1) * 3 + smIndex - 1)
+                    "CM" + ((emNumber - 1) * 3 + smIndex - 1)
                 ));
 
                 String cmDurationFormatted = formatDuration(ChronoUnit.SECONDS.between(cmStart, cmEnd));
@@ -132,13 +132,13 @@ public class DataInitializer implements CommandLineRunner {
             currentTime = smEnd;
         }
 
-        // Update entity's actual end time based on last SM
-        entity.setEndTime(currentTime);
-        eRepository.save(entity);
+        // Update EM's actual end time based on last SM
+        em.setEndTime(currentTime);
+        emRepository.save(em);
 
-        long actualDurationSeconds = ChronoUnit.SECONDS.between(entityStart, currentTime);
+        long actualDurationSeconds = ChronoUnit.SECONDS.between(emStart, currentTime);
         String totalDurationFormatted = formatDuration(actualDurationSeconds);
-        log.info("  Total duration for {}: {}\n", entity.getName(), totalDurationFormatted);
+        log.info("  Total duration for {}: {}\n", em.getName(), totalDurationFormatted);
     }
 
     private String formatDuration(long seconds) {

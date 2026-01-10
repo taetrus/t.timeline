@@ -5,40 +5,40 @@ import java.util.List;
 
 public class TimelineDTO {
 
-    public record EntityResponse(
+    public record EMResponse(
         Long id,
         String name,
-        List<StateMachineResponse> stateMachines
+        List<SMResponse> sms
     ) {}
 
-    public record StateMachineResponse(
+    public record SMResponse(
         Long id,
-        Long entityId,
+        Long emId,
         String name,
         Instant startTime,
         Instant endTime,
-        List<ConcurrentModeResponse> concurrentModes
+        List<CMResponse> cms
     ) {}
 
-    public record ConcurrentModeResponse(
+    public record CMResponse(
         Long id,
-        Long stateMachineId,
+        Long smId,
         String name,
         Instant startTime,
         Instant endTime
     ) {}
 
-    public record CreateEntityRequest(String name) {}
+    public record CreateEMRequest(String name) {}
 
-    public record CreateStateMachineRequest(
-        Long entityId,
+    public record CreateSMRequest(
+        Long emId,
         String name,
         Instant startTime,
         Instant endTime
     ) {}
 
-    public record CreateConcurrentModeRequest(
-        Long stateMachineId,
+    public record CreateCMRequest(
+        Long smId,
         String name,
         Instant startTime,
         Instant endTime

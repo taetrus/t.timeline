@@ -1,12 +1,12 @@
 package com.kk.timeline.repository;
 
-import com.kk.timeline.domain.E;
+import com.kk.timeline.domain.EM;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
 @Repository
-public interface ERepository extends JpaRepository<E, Long> {
-    Optional<E> findByName(String name);
+public interface EMRepository extends JpaRepository<EM, Long> {
+    Optional<EM> findByName(String name);
 }

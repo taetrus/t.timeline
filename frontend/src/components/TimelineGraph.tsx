@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Entity } from '../types';
+import { EM } from '../types';
 import './TimelineGraph.css';
 
 interface TimelineGraphProps {
-  entities: Entity[];
+  ems: EM[];
 }
 
 interface TimelineData {
@@ -31,13 +31,13 @@ interface TooltipState {
   time: string;
   delta?: string;
   deltaMs?: number;
-  entityName?: string;
+  emName?: string;
   smName?: string;
   cmName?: string;
 }
 
 interface HitInfo {
-  entityName?: string;
+  emName?: string;
   smName?: string;
   cmName?: string;
 }
@@ -112,7 +112,7 @@ const generateTicks = (
   return ticks;
 };
 
-const TimelineGraph = ({ entities }: TimelineGraphProps) => {
+const TimelineGraph = ({ ems }: TimelineGraphProps) => {
   const [timelineData, setTimelineData] = useState<TimelineData | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState>({
     visible: false,
@@ -146,14 +146,14 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
   }, [marker.active, clearMarker]);
 
   useEffect(() => {
-    if (entities.length === 0) return;
+    if (ems.length === 0) return;
 
     // Calculate timeline bounds
     let minTime = new Date(8640000000000000); // Max date
     let maxTime = new Date(-8640000000000000); // Min date
 
-    entities.forEach((entity) => {
-      entity.stateMachines.forEach((sm) => {
+    ems.forEach((em) => {
+      em.sms.forEach((sm) => {
         const smStart = new Date(sm.startTime);
         const smEnd = new Date(sm.endTime);
         if (smStart < minTime) minTime = smStart;
@@ -163,7 +163,7 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
 
     const totalDuration = maxTime.getTime() - minTime.getTime();
     setTimelineData({ minTime, maxTime, totalDuration });
-  }, [entities]);
+  }, [ems]);
 
   const getXPosition = (time: string, graphWidth: number): number => {
     if (!timelineData) return 0;
@@ -208,11 +208,11 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
     const result: HitInfo = {};
     const relativeX = x - TIMELINE_START;
 
-    for (let entityIndex = 0; entityIndex < entities.length; entityIndex++) {
-      const entity = entities[entityIndex];
-      const yOffset = 50 + entityIndex * ROW_HEIGHT;
+    for (let emIndex = 0; emIndex < ems.length; emIndex++) {
+      const em = ems[emIndex];
+      const yOffset = 50 + emIndex * ROW_HEIGHT;
 
-      for (const sm of entity.stateMachines) {
+      for (const sm of em.sms) {
         const smXStart = getXPosition(sm.startTime, GRAPH_WIDTH);
         const smWidth = getWidth(sm.startTime, sm.endTime, GRAPH_WIDTH);
         const smYStart = yOffset;
@@ -225,13 +225,13 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
           y >= smYStart &&
           y <= smYEnd
         ) {
-          result.entityName = entity.name;
+          result.emName = em.name;
           result.smName = sm.name;
         }
 
         // Check CMs
-        for (let cmIndex = 0; cmIndex < sm.concurrentModes.length; cmIndex++) {
-          const cm = sm.concurrentModes[cmIndex];
+        for (let cmIndex = 0; cmIndex < sm.cms.length; cmIndex++) {
+          const cm = sm.cms[cmIndex];
           const cmXStart = getXPosition(cm.startTime, GRAPH_WIDTH);
           const cmWidth = getWidth(cm.startTime, cm.endTime, GRAPH_WIDTH);
           const cmYStart = yOffset + SM_HEIGHT + 5 + cmIndex * (CM_HEIGHT + 2);
@@ -243,7 +243,7 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
             y >= cmYStart &&
             y <= cmYEnd
           ) {
-            result.entityName = entity.name;
+            result.emName = em.name;
             result.smName = sm.name;
             result.cmName = cm.name;
           }
@@ -328,7 +328,7 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
     }
   };
 
-  if (!timelineData || entities.length === 0) {
+  if (!timelineData || ems.length === 0) {
     return <div className="timeline-empty">No timeline data available</div>;
   }
 
@@ -351,7 +351,7 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
         ref={svgRef}
         className="timeline-svg"
         width={SVG_WIDTH}
-        height={entities.length * ROW_HEIGHT + 100}
+        height={ems.length * ROW_HEIGHT + 100}
         style={{ cursor: marker.active ? 'crosshair' : 'default' }}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
@@ -422,13 +422,13 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
           ));
         })()}
 
-        {/* Render each entity */}
-        {entities.map((entity, entityIndex) => {
-          const yOffset = 50 + entityIndex * ROW_HEIGHT;
+        {/* Render each EM */}
+        {ems.map((em, emIndex) => {
+          const yOffset = 50 + emIndex * ROW_HEIGHT;
 
           return (
-            <g key={entity.id}>
-              {/* Entity label - console style */}
+            <g key={em.id}>
+              {/* EM label - console style */}
               <text
                 x="10"
                 y={yOffset + SM_HEIGHT / 2}
@@ -438,10 +438,10 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
                 fill="#F5A623"
                 dominantBaseline="middle"
               >
-                {entity.name}
+                {em.name}
               </text>
 
-              {/* Entity baseline */}
+              {/* EM baseline */}
               <line
                 x1={TIMELINE_START}
                 y1={yOffset + SM_HEIGHT / 2}
@@ -452,8 +452,8 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
                 strokeDasharray="4"
               />
 
-              {/* State Machines */}
-              {entity.stateMachines.map((sm) => {
+              {/* SMs */}
+              {em.sms.map((sm) => {
                 const xStart = TIMELINE_START + getXPosition(sm.startTime, GRAPH_WIDTH);
                 const width = getWidth(sm.startTime, sm.endTime, GRAPH_WIDTH);
 
@@ -504,8 +504,8 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
                       {sm.name}
                     </text>
 
-                    {/* Concurrent Modes */}
-                    {sm.concurrentModes.map((cm, cmIndex) => {
+                    {/* CMs */}
+                    {sm.cms.map((cm, cmIndex) => {
                       const cmXStart = TIMELINE_START + getXPosition(cm.startTime, GRAPH_WIDTH);
                       const cmWidth = getWidth(cm.startTime, cm.endTime, GRAPH_WIDTH);
                       const cmYOffset = yOffset + SM_HEIGHT + 5 + cmIndex * (CM_HEIGHT + 2);
@@ -553,7 +553,7 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
             x1={marker.xPosition}
             y1={30}
             x2={marker.xPosition}
-            y2={entities.length * ROW_HEIGHT + 50}
+            y2={ems.length * ROW_HEIGHT + 50}
             stroke="#FF6B6B"
             strokeWidth="2"
             strokeDasharray="6,3"
@@ -577,9 +577,9 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
               Δ {tooltip.delta}
             </div>
           )}
-          {(tooltip.entityName || tooltip.smName || tooltip.cmName) && (
+          {(tooltip.emName || tooltip.smName || tooltip.cmName) && (
             <div className="tooltip-path">
-              {[tooltip.entityName, tooltip.smName, tooltip.cmName]
+              {[tooltip.emName, tooltip.smName, tooltip.cmName]
                 .filter(Boolean)
                 .join(' → ')}
             </div>
@@ -596,17 +596,17 @@ const TimelineGraph = ({ entities }: TimelineGraphProps) => {
           <strong>Duration:</strong> {Math.round((timelineData.maxTime.getTime() - timelineData.minTime.getTime()) / 60000)} minutes
         </p>
         <p>
-          <strong>Total Entities:</strong> {entities.length}
+          <strong>Total EMs:</strong> {ems.length}
         </p>
         <p>
           <strong>Total SMs:</strong>{' '}
-          {entities.reduce((sum, e) => sum + e.stateMachines.length, 0)}
+          {ems.reduce((sum, e) => sum + e.sms.length, 0)}
         </p>
         <p>
           <strong>Total CMs:</strong>{' '}
-          {entities.reduce(
+          {ems.reduce(
             (sum, e) =>
-              sum + e.stateMachines.reduce((s, sm) => s + sm.concurrentModes.length, 0),
+              sum + e.sms.reduce((s, sm) => s + sm.cms.length, 0),
             0
           )}
         </p>

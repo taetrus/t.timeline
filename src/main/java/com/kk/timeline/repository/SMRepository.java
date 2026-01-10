@@ -8,17 +8,20 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface SMRepository extends JpaRepository<SM, Long> {
-    @Query("SELECT s FROM SM s WHERE s.eId = :eId ORDER BY s.startTime")
-    List<SM> findByEIdOrderByStartTime(@Param("eId") Long eId);
+    @Query("SELECT s FROM SM s WHERE s.emId = :emId ORDER BY s.startTime")
+    List<SM> findByEmIdOrderByStartTime(@Param("emId") Long emId);
 
-    @Query("SELECT s FROM SM s WHERE s.eId = :eId AND s.startTime < :endTime AND s.endTime > :startTime")
-    List<SM> findOverlappingSMs(@Param("eId") Long eId,
+    @Query("SELECT s FROM SM s WHERE s.emId = :emId AND s.startTime < :endTime AND s.endTime > :startTime")
+    List<SM> findOverlappingSMs(@Param("emId") Long emId,
                                 @Param("startTime") Instant startTime,
                                 @Param("endTime") Instant endTime);
 
-    @Query("SELECT s FROM SM s WHERE s.eId = :eId AND s.startTime <= :timestamp AND s.endTime > :timestamp")
-    List<SM> findActiveSMsAt(@Param("eId") Long eId, @Param("timestamp") Instant timestamp);
+    @Query("SELECT s FROM SM s WHERE s.emId = :emId AND s.startTime <= :timestamp AND s.endTime > :timestamp")
+    List<SM> findActiveSMsAt(@Param("emId") Long emId, @Param("timestamp") Instant timestamp);
+
+    Optional<SM> findByName(String name);
 }

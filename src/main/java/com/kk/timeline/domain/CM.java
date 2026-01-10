@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 
 @Entity
-@Table(name = "concurrent_modes", indexes = {
+@Table(name = "cms", indexes = {
     @Index(name = "idx_cm_sm_time", columnList = "sm_id,start_time,end_time")
 })
 @Data

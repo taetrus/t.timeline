@@ -8,8 +8,8 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 
 @Entity
-@Table(name = "state_machines", indexes = {
-    @Index(name = "idx_sm_entity_time", columnList = "e_id,start_time,end_time")
+@Table(name = "sms", indexes = {
+    @Index(name = "idx_sm_em_time", columnList = "em_id,start_time,end_time")
 })
 @Data
 @NoArgsConstructor
@@ -20,8 +20,8 @@ public class SM {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "e_id", nullable = false)
-    private Long eId;
+    @Column(name = "em_id", nullable = false)
+    private Long emId;
 
     @Column(name = "start_time", nullable = false)
     private Instant startTime;
@@ -45,8 +45,8 @@ public class SM {
         }
     }
 
-    public SM(Long eId, Instant startTime, Instant endTime, String name) {
-        this.eId = eId;
+    public SM(Long emId, Instant startTime, Instant endTime, String name) {
+        this.emId = emId;
         this.startTime = startTime;
         this.endTime = endTime;
         this.name = name;

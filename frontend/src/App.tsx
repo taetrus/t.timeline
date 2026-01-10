@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react';
 import { timelineApi } from './api';
-import { Entity, ChatMessage, TimelineConfig } from './types';
+import { EM, ChatMessage, TimelineConfig } from './types';
 import ConfigurableTimeline from './components/ConfigurableTimeline';
 import ChatPanel from './components/ChatPanel';
 import './App.css';
 
 function App() {
-  const [entities, setEntities] = useState<Entity[]>([]);
+  const [ems, setEMs] = useState<EM[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -14,14 +14,14 @@ function App() {
   const [chatSessionId, setChatSessionId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    loadEntities();
+    loadEMs();
   }, []);
 
-  const loadEntities = async () => {
+  const loadEMs = async () => {
     try {
       setLoading(true);
-      const data = await timelineApi.getAllEntities();
-      setEntities(data);
+      const data = await timelineApi.getAllEMs();
+      setEMs(data);
       setError(null);
     } catch (err) {
       setError('Failed to load timeline data');
@@ -51,8 +51,8 @@ function App() {
         setTimelineConfig(result.config);
       }
 
-      // Reload entities after AI interaction (might have created new data)
-      await loadEntities();
+      // Reload EMs after AI interaction (might have created new data)
+      await loadEMs();
     } catch (err) {
       const errorMessage: ChatMessage = {
         role: 'assistant',
@@ -91,7 +91,7 @@ function App() {
     return (
       <div className="app">
         <div className="error">{error}</div>
-        <button onClick={loadEntities}>Retry</button>
+        <button onClick={loadEMs}>Retry</button>
       </div>
     );
   }
@@ -113,7 +113,7 @@ function App() {
       <div className="app-content">
         <div className="timeline-section">
           <h2>Timeline Graph</h2>
-          <ConfigurableTimeline entities={entities} config={timelineConfig} />
+          <ConfigurableTimeline ems={ems} config={timelineConfig} />
         </div>
 
         <div className="chat-section">

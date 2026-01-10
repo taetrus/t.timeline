@@ -1,7 +1,7 @@
 package com.kk.timeline.controller;
 
 import com.kk.timeline.domain.CM;
-import com.kk.timeline.domain.E;
+import com.kk.timeline.domain.EM;
 import com.kk.timeline.domain.SM;
 import com.kk.timeline.dto.TimelineDTO.*;
 import com.kk.timeline.service.TimelineService;
@@ -20,83 +20,83 @@ public class TimelineController {
 
     private final TimelineService timelineService;
 
-    @GetMapping("/entities")
-    public ResponseEntity<List<EntityResponse>> getAllEntities() {
-        List<E> entities = timelineService.getAllEntities();
-        List<EntityResponse> response = entities.stream()
-            .map(this::toEntityResponse)
+    @GetMapping("/ems")
+    public ResponseEntity<List<EMResponse>> getAllEMs() {
+        List<EM> ems = timelineService.getAllEMs();
+        List<EMResponse> response = ems.stream()
+            .map(this::toEMResponse)
             .collect(Collectors.toList());
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/entities/{id}")
-    public ResponseEntity<EntityResponse> getEntityById(@PathVariable Long id) {
-        return timelineService.getEntityById(id)
-            .map(this::toEntityResponse)
+    @GetMapping("/ems/{id}")
+    public ResponseEntity<EMResponse> getEMById(@PathVariable Long id) {
+        return timelineService.getEMById(id)
+            .map(this::toEMResponse)
             .map(ResponseEntity::ok)
             .orElse(ResponseEntity.notFound().build());
     }
 
-    @PostMapping("/entities")
-    public ResponseEntity<EntityResponse> createEntity(@RequestBody CreateEntityRequest request) {
-        E entity = timelineService.createEntity(request.name());
-        return ResponseEntity.ok(toEntityResponse(entity));
+    @PostMapping("/ems")
+    public ResponseEntity<EMResponse> createEM(@RequestBody CreateEMRequest request) {
+        EM em = timelineService.createEM(request.name());
+        return ResponseEntity.ok(toEMResponse(em));
     }
 
-    @GetMapping("/state-machines/{id}")
-    public ResponseEntity<StateMachineResponse> getStateMachineById(@PathVariable Long id) {
-        return timelineService.getStateMachineById(id)
-            .map(this::toStateMachineResponse)
+    @GetMapping("/sms/{id}")
+    public ResponseEntity<SMResponse> getSMById(@PathVariable Long id) {
+        return timelineService.getSMById(id)
+            .map(this::toSMResponse)
             .map(ResponseEntity::ok)
             .orElse(ResponseEntity.notFound().build());
     }
 
-    @PostMapping("/state-machines")
-    public ResponseEntity<StateMachineResponse> createStateMachine(@RequestBody CreateStateMachineRequest request) {
-        SM sm = timelineService.createStateMachine(
-            request.entityId(),
+    @PostMapping("/sms")
+    public ResponseEntity<SMResponse> createSM(@RequestBody CreateSMRequest request) {
+        SM sm = timelineService.createSM(
+            request.emId(),
             request.name(),
             request.startTime(),
             request.endTime()
         );
-        return ResponseEntity.ok(toStateMachineResponse(sm));
+        return ResponseEntity.ok(toSMResponse(sm));
     }
 
-    @GetMapping("/concurrent-modes/{id}")
-    public ResponseEntity<ConcurrentModeResponse> getConcurrentModeById(@PathVariable Long id) {
-        return timelineService.getConcurrentModeById(id)
-            .map(this::toConcurrentModeResponse)
+    @GetMapping("/cms/{id}")
+    public ResponseEntity<CMResponse> getCMById(@PathVariable Long id) {
+        return timelineService.getCMById(id)
+            .map(this::toCMResponse)
             .map(ResponseEntity::ok)
             .orElse(ResponseEntity.notFound().build());
     }
 
-    @PostMapping("/concurrent-modes")
-    public ResponseEntity<ConcurrentModeResponse> createConcurrentMode(@RequestBody CreateConcurrentModeRequest request) {
-        CM cm = timelineService.createConcurrentMode(
-            request.stateMachineId(),
+    @PostMapping("/cms")
+    public ResponseEntity<CMResponse> createCM(@RequestBody CreateCMRequest request) {
+        CM cm = timelineService.createCM(
+            request.smId(),
             request.name(),
             request.startTime(),
             request.endTime()
         );
-        return ResponseEntity.ok(toConcurrentModeResponse(cm));
+        return ResponseEntity.ok(toCMResponse(cm));
     }
 
-    private EntityResponse toEntityResponse(E entity) {
-        List<SM> sms = timelineService.getStateMachinesForEntity(entity.getId());
-        List<StateMachineResponse> smResponses = sms.stream()
-            .map(this::toStateMachineResponse)
+    private EMResponse toEMResponse(EM em) {
+        List<SM> sms = timelineService.getSMsForEM(em.getId());
+        List<SMResponse> smResponses = sms.stream()
+            .map(this::toSMResponse)
             .collect(Collectors.toList());
-        return new EntityResponse(entity.getId(), entity.getName(), smResponses);
+        return new EMResponse(em.getId(), em.getName(), smResponses);
     }
 
-    private StateMachineResponse toStateMachineResponse(SM sm) {
-        List<CM> cms = timelineService.getConcurrentModesForStateMachine(sm.getId());
-        List<ConcurrentModeResponse> cmResponses = cms.stream()
-            .map(this::toConcurrentModeResponse)
+    private SMResponse toSMResponse(SM sm) {
+        List<CM> cms = timelineService.getCMsForSM(sm.getId());
+        List<CMResponse> cmResponses = cms.stream()
+            .map(this::toCMResponse)
             .collect(Collectors.toList());
-        return new StateMachineResponse(
+        return new SMResponse(
             sm.getId(),
-            sm.getEId(),
+            sm.getEmId(),
             sm.getName(),
             sm.getStartTime(),
             sm.getEndTime(),
@@ -104,8 +104,8 @@ public class TimelineController {
         );
     }
 
-    private ConcurrentModeResponse toConcurrentModeResponse(CM cm) {
-        return new ConcurrentModeResponse(
+    private CMResponse toCMResponse(CM cm) {
+        return new CMResponse(
             cm.getId(),
             cm.getSmId(),
             cm.getName(),

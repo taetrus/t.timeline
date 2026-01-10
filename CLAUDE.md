@@ -15,10 +15,14 @@
 
 ### Purpose
 
-Track hierarchical time-bound intervals for entities through:
-- **E (Entity)**: Top-level tracked objects (e.g., production runs, build pipelines, patient visits)
-- **SM (State Machine)**: Non-overlapping time intervals belonging to entities (e.g., processing stages)
-- **CM (Concurrent Mode)**: Nested intervals within SMs that may extend beyond parent boundaries
+Track hierarchical time-bound intervals through:
+- **EM**: Top-level tracked objects (e.g., production runs, build pipelines, patient visits)
+- **SM**: Non-overlapping time intervals belonging to EMs (e.g., processing stages)
+- **CM**: Nested intervals within SMs that may extend beyond parent boundaries
+
+### CRITICAL: Name-Based Lookups
+
+When users refer to "E1", "SM3", "CM7" etc., they are referring to the **NAME field**, NOT the database ID. The codebase includes name-based lookup tools that should be used for these queries. Only use ID-based lookups when the user explicitly says "id".
 
 ## Codebase Structure
 
@@ -26,15 +30,15 @@ Track hierarchical time-bound intervals for entities through:
 t.timeline/
 ├── src/main/java/com/kk/timeline/
 │   ├── TimelineApplication.java          # Spring Boot main entry point
-│   ├── domain/                            # JPA entities
-│   │   ├── E.java                        # Entity model
-│   │   ├── SM.java                       # State Machine model
-│   │   ├── CM.java                       # Concurrent Mode model
+│   ├── domain/                            # JPA domain classes
+│   │   ├── EM.java                       # EM model (top-level objects)
+│   │   ├── SM.java                       # SM model (time intervals)
+│   │   ├── CM.java                       # CM model (nested intervals)
 │   │   └── S.java                        # Sensor data (unused in UI)
 │   ├── repository/                        # Spring Data JPA repositories
-│   │   ├── ERepository.java              # Entity queries
-│   │   ├── SMRepository.java             # SM queries (overlap detection)
-│   │   ├── CMRepository.java             # CM queries (overlap detection)
+│   │   ├── EMRepository.java             # EM queries + findByName
+│   │   ├── SMRepository.java             # SM queries + findByName + overlap detection
+│   │   ├── CMRepository.java             # CM queries + findByName + overlap detection
 │   │   └── SRepository.java
 │   ├── service/                           # Business logic
 │   │   └── TimelineService.java          # CRUD + validation (CRITICAL)
@@ -46,7 +50,7 @@ t.timeline/
 │   │   ├── TimelineController.java       # Timeline CRUD endpoints
 │   │   └── AIController.java             # AI chat endpoint
 │   ├── config/                            # Configuration
-│   │   ├── DataInitializer.java          # Test data generator (8 entities)
+│   │   ├── DataInitializer.java          # Test data generator (8 EMs)
 │   │   ├── ChatClientConfiguration.java  # ChatClient bean + headers
 │   │   ├── OpenRouterHeadersProperties.java  # Config properties
 │   │   ├── OpenRouterHeaderInterceptor.java  # HTTP interceptor
@@ -61,7 +65,7 @@ t.timeline/
 │   ├── src/
 │   │   ├── main.tsx                      # React entry point
 │   │   ├── App.tsx                       # Main component
-│   │   ├── types.ts                      # TypeScript types (E, SM, CM)
+│   │   ├── types.ts                      # TypeScript types (EM, SM, CM)
 │   │   ├── api.ts                        # Axios API client
 │   │   └── components/
 │   │       ├── TimelineGraph.tsx         # SVG timeline visualization
@@ -86,14 +90,14 @@ t.timeline/
 
 **IMPORTANT**: These rules are enforced in `TimelineService.java` - understand them before modifying code:
 
-#### 1. State Machines (SM)
-- **Non-overlapping**: Multiple SMs per entity CANNOT overlap in time
+#### 1. SM (Non-overlapping Time Intervals)
+- **Non-overlapping**: Multiple SMs per EM CANNOT overlap in time
 - **Contiguous**: SMs should be contiguous (SM2 starts where SM1 ends)
 - **Format**: `[startTime, endTime)` - inclusive start, exclusive end
 - **Duration**: Typically 5-12 minutes with seconds precision
 - **Validation**: `smRepository.findOverlappingSMs()` checks for conflicts
 
-#### 2. Concurrent Modes (CM)
+#### 2. CM (Nested Intervals)
 - **Start constraint**: CM must start at or after parent SM start time
 - **Extension allowed**: CMs MAY extend beyond parent SM end time (30% do in test data)
 - **Non-overlapping**: At most one CM active at any instant per SM
@@ -103,41 +107,46 @@ t.timeline/
 #### 3. Time Scale (Updated 2024-12-28)
 - **Precision**: Seconds (ISO-8601: `2024-01-01T10:00:00Z`)
 - **Scale**: Minutes/seconds, NOT days
-- **Entity duration**: 15-45 minutes total per entity
+- **EM duration**: 15-45 minutes total per EM
 - **Display format**: `HH:MM:SS` in frontend
 
 ### Data Model Classes
 
-**E.java** (Entity):
+**EM.java** (Top-level tracked object):
 ```java
 @Entity
-public class E {
+@Table(name = "ems")
+public class EM {
     private Long id;
-    private String name;  // e.g., "E1", "E2"
+    private String name;  // e.g., "E1", "E2" - used for user lookups
+    private Instant startTime;
+    private Instant endTime;
     // One-to-many relationship with SMs
 }
 ```
 
-**SM.java** (State Machine):
+**SM.java** (Time interval):
 ```java
 @Entity
+@Table(name = "sms")
 public class SM {
     private Long id;
-    private Long eId;           // Foreign key to E
-    private String name;        // e.g., "SM1"
+    private Long emId;          // Foreign key to EM
+    private String name;        // e.g., "SM1" - used for user lookups
     private Instant startTime;
     private Instant endTime;
     // One-to-many relationship with CMs
 }
 ```
 
-**CM.java** (Concurrent Mode):
+**CM.java** (Nested interval):
 ```java
 @Entity
+@Table(name = "cms")
 public class CM {
     private Long id;
     private Long smId;          // Foreign key to SM
-    private String name;        // e.g., "CM1"
+    private String name;        // e.g., "CM1" - used for user lookups
     private Instant startTime;
     private Instant endTime;
     // May extend beyond SM.endTime
@@ -150,45 +159,57 @@ public class CM {
 
 The application uses **declarative tools** (NOT context-based prompting) to let the LLM interact with timeline data. Tools are defined with `@Tool` on `TimelineTools` methods and exposed via `MethodToolCallbackProvider`.
 
-#### Available Tools (TimelineTools.java) - 24 Total
+#### Available Tools (TimelineTools.java) - 29 Total
 
 **System Tools:**
-1. **getCurrentDateTime** → `String` - Get current server date/time (helps LLM know it's 2026)
+1. **getCurrentDateTime** → `String` - Get current server date/time
 
-**Query Tools - Entities:**
-2. **getAllEntities** → `List<E>` - Get all entities
-3. **getEntityById** → `E` - Get entity by ID
-4. **getEntityByName** → `E` - Find entity by name
-5. **countEntities** → `long` - Count total entities
+**Query Tools - EMs (by ID):**
+2. **getAllEMs** → `List<EM>` - Get all EMs
+3. **getEMById** → `EM` - Get EM by ID
+4. **countEMs** → `long` - Count total EMs
 
-**Query Tools - State Machines:**
-6. **getStateMachineById** → `SM` - Get SM by ID
-7. **getStateMachinesForEntity** → `List<SM>` - Get SMs for entity
-8. **getAllStateMachines** → `List<SM>` - Get all SMs across all entities
-9. **getActiveStateMachinesAt** → `List<SM>` - Get SMs active at specific time
-10. **countStateMachines** → `long` - Count total SMs
+**Query Tools - EMs (by Name) - PREFERRED:**
+5. **getEMByName** → `EM` - Find EM by name (e.g., "E1", "E5")
 
-**Query Tools - Concurrent Modes:**
-11. **getConcurrentModeById** → `CM` - Get CM by ID
-12. **getConcurrentModesForStateMachine** → `List<CM>` - Get CMs for SM
-13. **getAllConcurrentModes** → `List<CM>` - Get all CMs
-14. **getActiveConcurrentModesAt** → `List<CM>` - Get CMs active at specific time
-15. **countConcurrentModes** → `long` - Count total CMs
+**Query Tools - SMs (by ID):**
+6. **getSMById** → `SM` - Get SM by ID
+7. **getSMsForEM** → `List<SM>` - Get SMs for EM by EM ID
+8. **getAllSMs** → `List<SM>` - Get all SMs across all EMs
+9. **getActiveSMsAt** → `List<SM>` - Get SMs active at specific time
+10. **countSMs** → `long` - Count total SMs
+
+**Query Tools - SMs (by Name) - PREFERRED:**
+11. **getSMByName** → `SM` - Find SM by name (e.g., "SM1", "SM10")
+12. **getSMsForEMByName** → `List<SM>` - Get SMs for EM specified by name
+
+**Query Tools - CMs (by ID):**
+13. **getCMById** → `CM` - Get CM by ID
+14. **getCMsForSM** → `List<CM>` - Get CMs for SM by SM ID
+15. **getAllCMs** → `List<CM>` - Get all CMs
+16. **getActiveCMsAt** → `List<CM>` - Get CMs active at specific time
+17. **countCMs** → `long` - Count total CMs
+
+**Query Tools - CMs (by Name) - PREFERRED:**
+18. **getCMByName** → `CM` - Find CM by name (e.g., "CM1", "CM7")
+19. **getCMsForSMByName** → `List<CM>` - Get CMs for SM specified by name
 
 **Create Tools:**
-16. **createEntity** → `E` - Create entity (with optional time bounds)
-17. **createStateMachine** → `SM` - Create SM (validates non-overlap)
-18. **createConcurrentMode** → `CM` - Create CM (validates constraints)
+20. **createEM** → `EM` - Create EM (with optional time bounds)
+21. **createSM** → `SM` - Create SM (validates non-overlap)
+22. **createCM** → `CM` - Create CM (validates constraints)
 
 **Update Tools:**
-19. **updateEntity** → `E` - Update entity name/time bounds
-20. **updateStateMachine** → `SM` - Update SM name/time range
-21. **updateConcurrentMode** → `CM` - Update CM name/time range
+23. **updateEM** → `EM` - Update EM name/time bounds
+24. **updateSM** → `SM` - Update SM name/time range
+25. **updateCM** → `CM` - Update CM name/time range
 
 **Delete Tools:**
-22. **deleteEntity** → `String` - Delete entity and all its SMs/CMs
-23. **deleteStateMachine** → `String` - Delete SM and all its CMs
-24. **deleteConcurrentMode** → `String` - Delete CM
+26. **deleteEM** → `String` - Delete EM and all its SMs/CMs
+27. **deleteSM** → `String` - Delete SM and all its CMs
+28. **deleteCM** → `String` - Delete CM
+
+**IMPORTANT**: When user says "E1", "SM3", "CM7", use the *ByName tools, NOT the *ById tools!
 
 #### Chat Session History
 
@@ -210,7 +231,7 @@ Frontend → POST /api/ai/chat { message, sessionId }
 - **Max 20 messages** per session (FIFO trimming)
 - **30-minute TTL** with automatic cleanup every 5 minutes
 - **Clear button** in UI to reset conversation
-- Sessions enable follow-ups like "tell me more about that entity"
+- Sessions enable follow-ups like "tell me more about that EM"
 
 #### Tool Calling Flow
 
@@ -341,7 +362,7 @@ npm run dev
 
 ### 4. Modifying Domain Model
 
-**CAUTION**: Changing E, SM, or CM requires updates to:
+**CAUTION**: Changing EM, SM, or CM requires updates to:
 - Domain classes (`domain/*.java`)
 - Repositories (`repository/*.java`)
 - Service layer (`TimelineService.java`)
@@ -396,25 +417,25 @@ npm run dev    # Manual testing
 ### 4. Validation Pattern
 ```java
 // Check for constraint violations BEFORE saving
-List<SM> overlapping = smRepository.findOverlappingSMs(eId, startTime, endTime);
+List<SM> overlapping = smRepository.findOverlappingSMs(emId, startTime, endTime);
 if (!overlapping.isEmpty()) {
     throw new IllegalStateException("Validation error message");
 }
 // Save if valid
-return repository.save(entity);
+return repository.save(em);
 ```
 
 ### 5. Frontend API Pattern
 ```typescript
 // api.ts - centralize all API calls
-export const api = {
-  getEntities: () => axios.get('/api/timeline/entities'),
-  createEntity: (name: string) => axios.post('/api/timeline/entities', { name }),
+export const timelineApi = {
+  getAllEMs: () => axios.get('/api/timeline/ems'),
+  createEM: (name: string) => axios.post('/api/timeline/ems', { name }),
   // ...
 };
 
 // Component usage
-const { data } = await api.getEntities();
+const data = await timelineApi.getAllEMs();
 ```
 
 ### 6. Time Handling
@@ -454,33 +475,31 @@ const { data } = await api.getEntities();
 ## Common Pitfalls & How to Avoid Them
 
 ### 1. Violating SM Non-Overlap Constraint
-❌ **Wrong**: Creating SM2 that overlaps with SM1 for same entity
+❌ **Wrong**: Creating SM2 that overlaps with SM1 for same EM
 ```java
 // E1 has SM1: [10:00 - 10:10]
-createStateMachine(1L, "SM2", "10:05", "10:15");  // FAILS
+createSM(1L, "SM2", "10:05", "10:15");  // FAILS
 ```
 
 ✅ **Correct**: Ensure contiguous, non-overlapping intervals
 ```java
-createStateMachine(1L, "SM2", "10:10", "10:20");  // OK
+createSM(1L, "SM2", "10:10", "10:20");  // OK
 ```
 
 ### 2. Function Name Mismatches
 ❌ **Wrong**: Using unclear or generic bean names
 ```java
-@Bean
-@Description("Get entities")
-public Function<EmptyRequest, List<E>> getData() { ... }  // Unclear name
+@Tool(name = "getData", description = "Get data")
+public List<EM> getData() { ... }  // Unclear name
 ```
 
-✅ **Correct**: Use descriptive bean method names
+✅ **Correct**: Use descriptive tool names
 ```java
-@Bean
-@Description("Get all entities in the timeline system")
-public Function<EmptyRequest, List<E>> getAllEntities() { ... }  // Clear, specific name
+@Tool(name = "getAllEMs", description = "Get all EMs in the timeline system")
+public List<EMDTO> getAllEMs() { ... }  // Clear, specific name
 ```
 
-**Note**: The bean method name becomes the function name. LLMs may sometimes transform names (e.g., `getAllEntities` → `get_all_entities`). Use clear, consistent naming to avoid issues.
+**Note**: The @Tool name becomes the function name exposed to the LLM. Use clear, consistent naming.
 
 ### 3. Incorrect Time Format
 ❌ **Wrong**: Using LocalDateTime or formatted strings
@@ -508,17 +527,17 @@ chatModel.call(prompt);  // RestClientCustomizer automatically adds headers
 ### 5. Mutating Domain Objects Without Transactions
 ❌ **Wrong**: Direct repository operations in controller
 ```java
-@PostMapping("/entities")
-public E create(@RequestBody String name) {
-    return eRepository.save(new E(name));  // BAD
+@PostMapping("/ems")
+public EM create(@RequestBody String name) {
+    return emRepository.save(new EM(name));  // BAD
 }
 ```
 
 ✅ **Correct**: Always use service layer with @Transactional
 ```java
-@PostMapping("/entities")
-public E create(@RequestBody String name) {
-    return timelineService.createEntity(name);  // GOOD
+@PostMapping("/ems")
+public EM create(@RequestBody String name) {
+    return timelineService.createEM(name);  // GOOD
 }
 ```
 
@@ -530,18 +549,18 @@ public E create(@RequestBody String name) {
 - [ ] `mvn clean install` builds successfully
 - [ ] `mvn spring-boot:run` starts without errors
 - [ ] H2 console accessible at `http://localhost:8080/h2-console`
-- [ ] `/api/timeline/entities` returns JSON with 8 entities
+- [ ] `/api/timeline/ems` returns JSON with 8 EMs
 
 **Frontend**:
 - [ ] `npm run build` completes without type errors
 - [ ] `npm run dev` starts on port 3000
-- [ ] Timeline graph renders with entities/SMs/CMs
+- [ ] Timeline graph renders with EMs/SMs/CMs
 - [ ] Chat panel sends and receives messages
 
 **AI Integration**:
-- [ ] Query "Show me all entities" returns list of 8 entities
-- [ ] Query "What SMs does E1 have?" calls getStateMachinesForEntity
-- [ ] Command "Create entity E9" creates new entity
+- [ ] Query "Show me all EMs" returns list of 8 EMs
+- [ ] Query "What SMs does E1 have?" calls getSMsForEMByName (uses name lookup)
+- [ ] Command "Create EM E9" creates new EM
 - [ ] Logs show function calls: `Processing chat message with function calling`
 
 ### Example Test Queries
@@ -552,51 +571,51 @@ public E create(@RequestBody String name) {
 "What's today's date?"
 ```
 
-**Entity Queries:**
+**EM Queries (uses name-based lookup):**
 ```
-"Show me all entities"
-"How many entities are there?"
-"Get entity E1"
-"Find entity named E3"
-"Count all entities"
+"Show me all EMs"
+"How many EMs are there?"
+"Get E1"           // Uses getEMByName, NOT getEMById
+"Find E3"          // Uses getEMByName
+"Count all EMs"
 ```
 
-**State Machine Queries:**
+**SM Queries (uses name-based lookup):**
 ```
-"Show me all state machines"
-"What SMs does E1 have?"
-"Get state machine 5"
-"How many state machines are there?"
+"Show me all SMs"
+"What SMs does E1 have?"  // Uses getSMsForEMByName
+"Get SM5"                  // Uses getSMByName
+"How many SMs are there?"
 "What SM was active for E1 at 10:30?"
 ```
 
-**Concurrent Mode Queries:**
+**CM Queries (uses name-based lookup):**
 ```
-"Show me all concurrent modes"
-"What CMs does SM1 have?"
-"Get concurrent mode 10"
+"Show me all CMs"
+"What CMs does SM1 have?"  // Uses getCMsForSMByName
+"Get CM7"                   // Uses getCMByName
 "What CM was active for SM3 at 10:15?"
 ```
 
 **Create Operations:**
 ```
-"Create a new entity called E9"
-"Add a state machine to E1 from 2026-01-02T15:00:00Z to 2026-01-02T15:30:00Z"
+"Create a new EM called E9"
+"Add an SM to E1 from 2026-01-02T15:00:00Z to 2026-01-02T15:30:00Z"
 "Create a CM for SM5 from 11:05 to 11:25"
 ```
 
 **Update Operations:**
 ```
-"Rename entity E1 to MainProduction"
-"Update SM 3's name to Initialization"
-"Change CM 5's end time to 15:30"
+"Rename E1 to MainProduction"
+"Update SM3's name to Initialization"
+"Change CM5's end time to 15:30"
 ```
 
 **Delete Operations:**
 ```
-"Delete entity 8"
-"Remove state machine 15"
-"Delete concurrent mode 20"
+"Delete E8"     // Uses getEMByName first, then deleteEM
+"Remove SM15"   // Uses getSMByName first, then deleteSM
+"Delete CM20"   // Uses getCMByName first, then deleteCM
 ```
 
 **Follow-up Conversations (uses session history):**
@@ -605,7 +624,7 @@ User: "Show me E1"
 Assistant: "E1 (ID: 1) runs from 2026-01-02T10:00:00Z..."
 
 User: "What SMs does it have?"  // "it" refers to E1 from context
-Assistant: "E1 has 3 state machines..."
+Assistant: "E1 has 3 SMs..."
 
 User: "Tell me about the first one"  // context-aware
 Assistant: "SM1 runs from 10:00 to 10:15..."
@@ -661,13 +680,13 @@ app:
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/entities` | Get all entities with SMs and CMs |
-| GET | `/entities/{id}` | Get specific entity |
-| POST | `/entities` | Create entity (body: `{"name": "E9"}`) |
-| GET | `/state-machines/{id}` | Get SM by ID |
-| POST | `/state-machines` | Create SM |
-| GET | `/concurrent-modes/{id}` | Get CM by ID |
-| POST | `/concurrent-modes` | Create CM |
+| GET | `/ems` | Get all EMs with SMs and CMs |
+| GET | `/ems/{id}` | Get specific EM |
+| POST | `/ems` | Create EM (body: `{"name": "E9"}`) |
+| GET | `/sms/{id}` | Get SM by ID |
+| POST | `/sms` | Create SM |
+| GET | `/cms/{id}` | Get CM by ID |
+| POST | `/cms` | Create CM |
 
 ### AI Endpoints
 
@@ -680,7 +699,7 @@ app:
 ```bash
 curl -X POST http://localhost:8080/api/ai/chat \
   -H "Content-Type: application/json" \
-  -d '{"message": "Show me all entities"}'
+  -d '{"message": "Show me all EMs"}'
 # Returns: {"response": "...", "sessionId": "abc-123"}
 ```
 
@@ -762,6 +781,7 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 | Frontend connection error | Backend not running | Start backend on port 8080 |
 | Build fails | Dependency issue | `mvn clean install` |
 | Type errors | Frontend out of sync | Check types.ts matches backend DTOs |
+| "E1 not found" | Wrong lookup | Use getEMByName (by name), not getEMById |
 
 ## Git Workflow
 
@@ -800,10 +820,16 @@ cedd442 - Merge pull request #2 (claude-md updates)
 
 ---
 
-**Last Updated**: 2026-01-02
+**Last Updated**: 2026-01-10
 **AI Assistant**: Claude Code
-**Version**: 2.0
+**Version**: 3.0
 
 ### Changelog
+- **v3.0** (2026-01-10):
+  - Renamed Entity → EM, removed "entity" terminology
+  - Renamed tables: entities → ems, state_machines → sms, concurrent_modes → cms
+  - Added name-based lookup tools (getEMByName, getSMByName, getCMByName, getSMsForEMByName, getCMsForSMByName)
+  - When user says "E1", "SM3", "CM7", these refer to NAME field, not ID
+  - Updated 29 total tools (up from 24)
 - **v2.0** (2026-01-02): Added 24 tools (up from 7), session-based chat history, comprehensive CRUD operations
 - **v1.1** (2026-01-01): Initial Spring AI 1.1.2 integration with declarative tools

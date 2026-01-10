@@ -1,7 +1,7 @@
 package com.kk.timeline.ai;
 
 import com.kk.timeline.domain.CM;
-import com.kk.timeline.domain.E;
+import com.kk.timeline.domain.EM;
 import com.kk.timeline.domain.SM;
 
 import java.time.Instant;
@@ -22,57 +22,57 @@ public class AIResponseDTO {
         return instant != null ? UTC_FORMATTER.format(instant) : null;
     }
 
-    public record EntityDTO(
+    public record EMDTO(
         Long id,
         String name,
         String startTime,
         String endTime
     ) {
-        public static EntityDTO from(E entity) {
-            return new EntityDTO(
-                entity.getId(),
-                entity.getName(),
-                formatUtc(entity.getStartTime()),
-                formatUtc(entity.getEndTime())
+        public static EMDTO from(EM em) {
+            return new EMDTO(
+                em.getId(),
+                em.getName(),
+                formatUtc(em.getStartTime()),
+                formatUtc(em.getEndTime())
             );
         }
 
-        public static List<EntityDTO> fromList(List<E> entities) {
-            return entities.stream().map(EntityDTO::from).toList();
+        public static List<EMDTO> fromList(List<EM> ems) {
+            return ems.stream().map(EMDTO::from).toList();
         }
     }
 
-    public record StateMachineDTO(
+    public record SMDTO(
         Long id,
-        Long entityId,
+        Long emId,
         String name,
         String startTime,
         String endTime
     ) {
-        public static StateMachineDTO from(SM sm) {
-            return new StateMachineDTO(
+        public static SMDTO from(SM sm) {
+            return new SMDTO(
                 sm.getId(),
-                sm.getEId(),
+                sm.getEmId(),
                 sm.getName(),
                 formatUtc(sm.getStartTime()),
                 formatUtc(sm.getEndTime())
             );
         }
 
-        public static List<StateMachineDTO> fromList(List<SM> sms) {
-            return sms.stream().map(StateMachineDTO::from).toList();
+        public static List<SMDTO> fromList(List<SM> sms) {
+            return sms.stream().map(SMDTO::from).toList();
         }
     }
 
-    public record ConcurrentModeDTO(
+    public record CMDTO(
         Long id,
-        Long stateMachineId,
+        Long smId,
         String name,
         String startTime,
         String endTime
     ) {
-        public static ConcurrentModeDTO from(CM cm) {
-            return new ConcurrentModeDTO(
+        public static CMDTO from(CM cm) {
+            return new CMDTO(
                 cm.getId(),
                 cm.getSmId(),
                 cm.getName(),
@@ -81,8 +81,8 @@ public class AIResponseDTO {
             );
         }
 
-        public static List<ConcurrentModeDTO> fromList(List<CM> cms) {
-            return cms.stream().map(ConcurrentModeDTO::from).toList();
+        public static List<CMDTO> fromList(List<CM> cms) {
+            return cms.stream().map(CMDTO::from).toList();
         }
     }
 }

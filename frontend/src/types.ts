@@ -1,23 +1,23 @@
-export interface Entity {
+export interface EM {
   id: number;
   name: string;
   startTime: string | null;
   endTime: string | null;
-  stateMachines: StateMachine[];
+  sms: SM[];
 }
 
-export interface StateMachine {
+export interface SM {
   id: number;
-  entityId: number;
+  emId: number;
   name: string;
   startTime: string;
   endTime: string;
-  concurrentModes: ConcurrentMode[];
+  cms: CM[];
 }
 
-export interface ConcurrentMode {
+export interface CM {
   id: number;
-  stateMachineId: number;
+  smId: number;
   name: string;
   startTime: string;
   endTime: string;
@@ -39,10 +39,10 @@ export interface TimelineConfig {
 }
 
 export interface DisplayConfig {
-  entityHeight: number;
+  emHeight: number;
   smHeight: number;
   cmHeight: number;
-  entityColor: string;
+  emColor: string;
   smColor: string;
   cmColor: string;
   showLabels: boolean;
@@ -59,10 +59,10 @@ export interface FeatureConfig {
 }
 
 export interface FilterConfig {
-  entityIds: number[] | null;  // null = show all
+  emIds: number[] | null;  // null = show all
   smIds: number[] | null;
   cmIds: number[] | null;
-  entityNames: string[] | null;  // Filter by name pattern
+  emNames: string[] | null;  // Filter by name pattern
   timeRange: TimeRange | null;
 }
 
@@ -78,7 +78,7 @@ export interface TimeRange {
 }
 
 export interface HighlightConfig {
-  entityIds: number[];
+  emIds: number[];
   smIds: number[];
   cmIds: number[];
   highlightColor: string;
@@ -88,12 +88,12 @@ export interface HighlightConfig {
 // Default configuration - Dark theme with amber accents
 export const DEFAULT_TIMELINE_CONFIG: TimelineConfig = {
   display: {
-    entityHeight: 30,
+    emHeight: 30,
     smHeight: 20,
     cmHeight: 14,
-    entityColor: '#F5A623',   // Bright amber
-    smColor: '#F5A623',       // Bright amber (matches accent)
-    cmColor: '#C4851C',       // Darker amber (visual distinction)
+    emColor: '#F5A623',   // Bright amber
+    smColor: '#F5A623',   // Bright amber (matches accent)
+    cmColor: '#C4851C',   // Darker amber (visual distinction)
     showLabels: true,
     showTicks: true,
     tickMode: 'auto',
@@ -106,10 +106,10 @@ export const DEFAULT_TIMELINE_CONFIG: TimelineConfig = {
     panEnabled: false,
   },
   filter: {
-    entityIds: null,
+    emIds: null,
     smIds: null,
     cmIds: null,
-    entityNames: null,
+    emNames: null,
     timeRange: null,
   },
   zoom: {
@@ -118,7 +118,7 @@ export const DEFAULT_TIMELINE_CONFIG: TimelineConfig = {
     timeRange: null,
   },
   highlight: {
-    entityIds: [],
+    emIds: [],
     smIds: [],
     cmIds: [],
     highlightColor: '#FFB83D', // Hover amber

@@ -37,10 +37,10 @@ const ChatPanel = ({ messages, onSendMessage, onClearChat }: ChatPanelProps) => 
   };
 
   const exampleQueries = [
-    'Show me all entities',
-    'What state machines are there for E1?',
-    'Create a new entity called E3',
-    'List all concurrent modes',
+    'Show me all EMs',
+    'What SMs are there for E1?',
+    'Create a new EM called E9',
+    'List all CMs',
   ];
 
   return (
