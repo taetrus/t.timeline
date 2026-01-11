@@ -11,3 +11,4 @@ This folder contains detailed backend design documentation, with AI integration 
 - `REPOSITORIES.md`: Query methods and how they support the service rules.
 - `API.md`: REST endpoints, request/response shapes, and examples.
 - `CONFIGURATION.md`: application.yml, environment variables, timezone handling, and OpenRouter headers.
+- `MCP.md`: In-process MCP server, JSON-RPC methods, tool registry, and client examples.

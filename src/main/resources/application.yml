@@ -29,6 +29,7 @@ spring:
 logging:
   level:
     com.kk.timeline: INFO
+    com.kk.timeline.mcp: TRACE
     # Uncomment for debugging AI requests:
     # org.springframework.ai: DEBUG
     # org.springframework.web.client: DEBUG

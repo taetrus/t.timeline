@@ -10,6 +10,7 @@ An AI-powered timeline graph UI for tracking hierarchical state machines and con
 - **Conversation History**: Session-based chat maintains context for follow-up questions
 - **24 AI Tools**: Query, create, update, and delete operations via Spring AI function calling
 - **OpenRouter Support**: Compatible with OpenRouter API for accessing various LLM models
+- **MCP Server**: In-process MCP endpoint at `POST /mcp` exposing the same tools for external agents
 
 ## Architecture
 
@@ -28,6 +29,22 @@ An AI-powered timeline graph UI for tracking hierarchical state machines and con
 - **Timeline Graph**: SVG-based visualization component
 - **Chat Panel**: Interactive AI assistant interface
 - **Type-safe API**: Axios-based API client with TypeScript types
+
+## MCP Server
+
+The backend exposes an in-process MCP JSON-RPC endpoint for external agents:
+
+- Endpoint: `POST /mcp`
+- Methods: `initialize`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`
+- Tools: auto-discovered from Spring AI `@Tool` methods (same as the in-app AI assistant)
+
+Example (count EMs):
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"countEMs","arguments":{}}}
+```
+
+Details: `docs/backend/MCP.md`
 
 ## Design Docs
 
