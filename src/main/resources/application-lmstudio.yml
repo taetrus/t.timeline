@@ -14,6 +14,7 @@ spring:
           #          model: ${LMSTUDIO_MODEL:qwen/qwen2.5-coder-14b}
           #          model: ${LMSTUDIO_MODEL:unsloth/functiongemma-270m-it}
           model: ${LMSTUDIO_MODEL:lmstudio-community/functiongemma-270m-it}
+          #          model: ${LMSTUDIO_MODEL:functionary-small-v2.5}
           temperature: 0.3
           max-tokens: 5000
 
@@ -23,6 +24,8 @@ app:
     enabled: false
     referer: ""
     title: ""
+  ai:
+    system-prompt-path: classpath:prompts/system-prompt-lmstudio.txt
 logging:
   level:
     org.springframework.web.client: warn

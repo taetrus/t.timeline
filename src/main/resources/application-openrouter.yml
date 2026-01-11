@@ -18,3 +18,5 @@ app:
     enabled: true
     referer: https://github.com/timeline-viewer
     title: Timeline Viewer
+  ai:
+    system-prompt-path: classpath:prompts/system-prompt-openrouter.txt
