@@ -28,6 +28,33 @@ export interface ChatMessage {
   content: string;
 }
 
+// Live Feed Types
+
+export type LiveEventType =
+  | 'EM_CREATED'
+  | 'EM_UPDATED'
+  | 'SM_CREATED'
+  | 'SM_UPDATED'
+  | 'CM_CREATED'
+  | 'CM_UPDATED'
+  | 'GENERATION_STARTED'
+  | 'GENERATION_STOPPED'
+  | 'GENERATION_RESET';
+
+export interface LiveEvent {
+  type: LiveEventType;
+  data: EM | SM | CM | { speedMultiplier?: number } | null;
+}
+
+export interface LiveStatus {
+  running: boolean;
+  speedMultiplier: number;
+  generatedEMCount: number;
+  currentEMId: number | null;
+  currentSMId: number | null;
+  currentCMId: number | null;
+}
+
 // Timeline Configuration Types for AI-driven visualization control
 
 export interface TimelineConfig {

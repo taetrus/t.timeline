@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
-import { timelineApi } from './api';
-import { EM, ChatMessage, TimelineConfig } from './types';
+import { useState, useEffect, useCallback } from 'react';
+import { timelineApi, liveApi } from './api';
+import { EM, SM, CM, ChatMessage, TimelineConfig, LiveStatus, LiveEvent } from './types';
+import { useLiveFeed } from './hooks/useLiveFeed';
 import ConfigurableTimeline from './components/ConfigurableTimeline';
 import ChatPanel from './components/ChatPanel';
+import LiveControlPanel from './components/LiveControlPanel';
 import './App.css';
 
 function App() {
@@ -12,9 +14,12 @@ function App() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [timelineConfig, setTimelineConfig] = useState<Partial<TimelineConfig>>({});
   const [chatSessionId, setChatSessionId] = useState<string | undefined>(undefined);
+  const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
 
+  // Load initial data and live status
   useEffect(() => {
     loadEMs();
+    loadLiveStatus();
   }, []);
 
   const loadEMs = async () => {
@@ -31,6 +36,193 @@ function App() {
     }
   };
 
+  const loadLiveStatus = async () => {
+    try {
+      const status = await liveApi.getStatus();
+      setLiveStatus(status);
+    } catch (err) {
+      console.error('Failed to load live status:', err);
+    }
+  };
+
+  // Handle live events from SSE stream
+  const handleLiveEvent = useCallback((event: LiveEvent) => {
+    console.log('Live event received:', event.type, event.data);
+
+    switch (event.type) {
+      case 'EM_CREATED': {
+        const newEM = event.data as EM;
+        // Add new EM with empty sms array
+        setEMs((prev) => [...prev, { ...newEM, sms: newEM.sms || [] }]);
+        break;
+      }
+
+      case 'EM_UPDATED': {
+        const updatedEM = event.data as EM;
+        setEMs((prev) =>
+          prev.map((em) =>
+            em.id === updatedEM.id
+              ? { ...em, ...updatedEM, sms: em.sms } // Preserve sms array
+              : em
+          )
+        );
+        break;
+      }
+
+      case 'SM_CREATED': {
+        const newSM = event.data as SM;
+        setEMs((prev) =>
+          prev.map((em) =>
+            em.id === newSM.emId
+              ? { ...em, sms: [...em.sms, { ...newSM, cms: newSM.cms || [] }] }
+              : em
+          )
+        );
+        break;
+      }
+
+      case 'SM_UPDATED': {
+        const updatedSM = event.data as SM;
+        setEMs((prev) =>
+          prev.map((em) =>
+            em.id === updatedSM.emId
+              ? {
+                  ...em,
+                  sms: em.sms.map((sm) =>
+                    sm.id === updatedSM.id
+                      ? { ...sm, ...updatedSM, cms: sm.cms } // Preserve cms array
+                      : sm
+                  ),
+                }
+              : em
+          )
+        );
+        break;
+      }
+
+      case 'CM_CREATED': {
+        const newCM = event.data as CM;
+        setEMs((prev) =>
+          prev.map((em) => ({
+            ...em,
+            sms: em.sms.map((sm) =>
+              sm.id === newCM.smId ? { ...sm, cms: [...sm.cms, newCM] } : sm
+            ),
+          }))
+        );
+        break;
+      }
+
+      case 'CM_UPDATED': {
+        const updatedCM = event.data as CM;
+        setEMs((prev) =>
+          prev.map((em) => ({
+            ...em,
+            sms: em.sms.map((sm) =>
+              sm.id === updatedCM.smId
+                ? {
+                    ...sm,
+                    cms: sm.cms.map((cm) =>
+                      cm.id === updatedCM.id ? { ...cm, ...updatedCM } : cm
+                    ),
+                  }
+                : sm
+            ),
+          }))
+        );
+        break;
+      }
+
+      case 'GENERATION_STARTED': {
+        const data = event.data as { speedMultiplier?: number };
+        setLiveStatus((prev) => ({
+          ...(prev || {
+            running: false,
+            speedMultiplier: 10,
+            generatedEMCount: 0,
+            currentEMId: null,
+            currentSMId: null,
+            currentCMId: null,
+          }),
+          running: true,
+          speedMultiplier: data?.speedMultiplier || prev?.speedMultiplier || 10,
+        }));
+        break;
+      }
+
+      case 'GENERATION_STOPPED': {
+        setLiveStatus((prev) =>
+          prev ? { ...prev, running: false } : null
+        );
+        break;
+      }
+
+      case 'GENERATION_RESET': {
+        // Reload all EMs to get fresh data after reset
+        loadEMs();
+        setLiveStatus((prev) =>
+          prev
+            ? { ...prev, running: false, generatedEMCount: 0, currentEMId: null, currentSMId: null, currentCMId: null }
+            : null
+        );
+        break;
+      }
+    }
+
+    // Update status counts (the status object from events doesn't have full info)
+    loadLiveStatus();
+  }, []);
+
+  // Connect to live feed SSE stream
+  useLiveFeed(handleLiveEvent, {
+    enabled: true,
+    onReconnect: () => {
+      // Reload data on reconnect to ensure sync
+      loadEMs();
+      loadLiveStatus();
+    },
+  });
+
+  // Live control handlers
+  const handleLiveStart = async () => {
+    try {
+      const status = await liveApi.start();
+      setLiveStatus(status);
+    } catch (err) {
+      console.error('Failed to start live generation:', err);
+    }
+  };
+
+  const handleLiveStop = async () => {
+    try {
+      const status = await liveApi.stop();
+      setLiveStatus(status);
+    } catch (err) {
+      console.error('Failed to stop live generation:', err);
+    }
+  };
+
+  const handleLiveReset = async () => {
+    try {
+      const status = await liveApi.reset();
+      setLiveStatus(status);
+      // Reload EMs to reflect deleted live data
+      await loadEMs();
+    } catch (err) {
+      console.error('Failed to reset live generation:', err);
+    }
+  };
+
+  const handleSpeedChange = async (speed: number) => {
+    try {
+      const status = await liveApi.setSpeed(speed);
+      setLiveStatus(status);
+    } catch (err) {
+      console.error('Failed to set speed:', err);
+    }
+  };
+
+  // Chat handlers
   const handleSendMessage = async (message: string) => {
     const userMessage: ChatMessage = { role: 'user', content: message };
     setChatMessages((prev) => [...prev, userMessage]);
@@ -112,6 +304,13 @@ function App() {
 
       <div className="app-content">
         <div className="timeline-section">
+          <LiveControlPanel
+            status={liveStatus}
+            onStart={handleLiveStart}
+            onStop={handleLiveStop}
+            onReset={handleLiveReset}
+            onSpeedChange={handleSpeedChange}
+          />
           <h2>Timeline Graph</h2>
           <ConfigurableTimeline ems={ems} config={timelineConfig} />
         </div>

@@ -90,6 +90,17 @@ const calculateTickIntervals = (durationMs: number): TickIntervals => {
   }
 };
 
+// Get effective end time - use current time if endTime is null (in-progress item)
+const getEffectiveEndTime = (endTime: string | null | undefined): string => {
+  if (endTime) return endTime;
+  return new Date().toISOString();
+};
+
+// Check if an item is in-progress (no endTime yet)
+const isInProgress = (endTime: string | null | undefined): boolean => {
+  return !endTime;
+};
+
 const generateTicks = (
   minTime: Date,
   maxTime: Date,
@@ -183,7 +194,7 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
         ...e,
         sms: e.sms.filter(sm => {
           const smStart = new Date(sm.startTime).getTime();
-          const smEnd = new Date(sm.endTime).getTime();
+          const smEnd = new Date(getEffectiveEndTime(sm.endTime)).getTime();
           return smEnd >= rangeStart && smStart <= rangeEnd;
         })
       })).filter(e => e.sms.length > 0);
@@ -237,9 +248,15 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
     filteredEMs.forEach((em) => {
       em.sms.forEach((sm) => {
         const smStart = new Date(sm.startTime);
-        const smEnd = new Date(sm.endTime);
+        const smEnd = new Date(getEffectiveEndTime(sm.endTime));
         if (smStart < minTime) minTime = smStart;
         if (smEnd > maxTime) maxTime = smEnd;
+
+        // Also check CMs which may extend beyond SM
+        sm.cms.forEach((cm) => {
+          const cmEnd = new Date(getEffectiveEndTime(cm.endTime));
+          if (cmEnd > maxTime) maxTime = cmEnd;
+        });
       });
     });
 
@@ -300,7 +317,7 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
 
       for (const sm of em.sms) {
         const smXStart = getXPosition(sm.startTime, GRAPH_WIDTH);
-        const smWidth = getWidth(sm.startTime, sm.endTime, GRAPH_WIDTH);
+        const smWidth = getWidth(sm.startTime, getEffectiveEndTime(sm.endTime), GRAPH_WIDTH);
         const smYStart = yOffset;
         const smYEnd = yOffset + SM_HEIGHT;
 
@@ -312,7 +329,7 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
         for (let cmIndex = 0; cmIndex < sm.cms.length; cmIndex++) {
           const cm = sm.cms[cmIndex];
           const cmXStart = getXPosition(cm.startTime, GRAPH_WIDTH);
-          const cmWidth = getWidth(cm.startTime, cm.endTime, GRAPH_WIDTH);
+          const cmWidth = getWidth(cm.startTime, getEffectiveEndTime(cm.endTime), GRAPH_WIDTH);
           const cmYStart = yOffset + SM_HEIGHT + 5 + cmIndex * (CM_HEIGHT + 2);
           const cmYEnd = cmYStart + CM_HEIGHT;
 
@@ -536,13 +553,16 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
                 {/* SMs */}
                 {em.sms.map((sm) => {
                   const xStart = TIMELINE_START + getXPosition(sm.startTime, GRAPH_WIDTH);
-                  const width = getWidth(sm.startTime, sm.endTime, GRAPH_WIDTH);
+                  const effectiveEndTime = getEffectiveEndTime(sm.endTime);
+                  const width = getWidth(sm.startTime, effectiveEndTime, GRAPH_WIDTH);
                   const smHighlight = isHighlighted('sm', sm.id);
+                  const smInProgress = isInProgress(sm.endTime);
 
                   return (
                     <g
                       key={sm.id}
                       style={{ opacity: smHighlight.dimmed ? config.highlight.dimOpacity : 1 }}
+                      className={smInProgress ? 'in-progress' : ''}
                     >
                       {/* SM rectangle - console progress bar style */}
                       <rect
@@ -551,9 +571,9 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
                         width={width}
                         height={SM_HEIGHT}
                         fill={smHighlight.highlighted ? config.highlight.highlightColor : 'url(#smPatternConfig)'}
-                        stroke={smHighlight.highlighted ? '#000' : '#FFB83D'}
+                        stroke={smInProgress ? '#4ade80' : (smHighlight.highlighted ? '#000' : '#FFB83D')}
                         strokeWidth={smHighlight.highlighted ? 3 : 2}
-                        className="sm-rect"
+                        className={`sm-rect ${smInProgress ? 'sm-in-progress' : ''}`}
                       />
                       {/* SM bracket caps for console look */}
                       <text
@@ -594,14 +614,17 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
                       {/* CMs */}
                       {sm.cms.map((cm, cmIndex) => {
                         const cmXStart = TIMELINE_START + getXPosition(cm.startTime, GRAPH_WIDTH);
-                        const cmWidth = getWidth(cm.startTime, cm.endTime, GRAPH_WIDTH);
+                        const cmEffectiveEndTime = getEffectiveEndTime(cm.endTime);
+                        const cmWidth = getWidth(cm.startTime, cmEffectiveEndTime, GRAPH_WIDTH);
                         const cmYOffset = yOffset + SM_HEIGHT + 5 + cmIndex * (CM_HEIGHT + 2);
                         const cmHighlight = isHighlighted('cm', cm.id);
+                        const cmInProgress = isInProgress(cm.endTime);
 
                         return (
                           <g
                             key={cm.id}
                             style={{ opacity: cmHighlight.dimmed ? config.highlight.dimOpacity : 1 }}
+                            className={cmInProgress ? 'in-progress' : ''}
                           >
                             {/* CM rectangle - console progress bar style */}
                             <rect
@@ -610,9 +633,9 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
                               width={cmWidth}
                               height={CM_HEIGHT}
                               fill={cmHighlight.highlighted ? config.highlight.highlightColor : 'url(#cmPatternConfig)'}
-                              stroke={cmHighlight.highlighted ? '#000' : '#D4962A'}
+                              stroke={cmInProgress ? '#4ade80' : (cmHighlight.highlighted ? '#000' : '#D4962A')}
                               strokeWidth={cmHighlight.highlighted ? 2 : 1.5}
-                              className="cm-rect"
+                              className={`cm-rect ${cmInProgress ? 'cm-in-progress' : ''}`}
                             />
 
                             {config.display.showLabels && (

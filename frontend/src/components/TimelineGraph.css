@@ -161,3 +161,33 @@
   stroke: var(--marker-color);
   pointer-events: none;
 }
+
+/* In-progress items */
+.in-progress {
+  animation: pulse-glow 1.5s ease-in-out infinite;
+}
+
+.sm-in-progress,
+.cm-in-progress {
+  animation: bar-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes bar-pulse {
+  0%, 100% {
+    stroke-width: 2;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  50% {
+    stroke-width: 3;
+    filter: drop-shadow(0 0 4px rgba(74, 222, 128, 0.5));
+  }
+}
