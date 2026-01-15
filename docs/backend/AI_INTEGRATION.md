@@ -19,7 +19,7 @@ The AI integration lets the UI chat with a Spring AI-backed model to query and m
   - Aggregates tools from `TimelineTools` and `TimelineConfigTools`.
 
 - `src/main/java/com/kk/timeline/ai/TimelineTools.java`
-  - Implements data tools (CRUD and queries for entities, state machines, and concurrent modes).
+  - Implements data tools (CRUD and queries for EMs, SMs, and CMs).
   - Formats timestamps in UTC using `AIResponseDTO` to avoid JVM timezone drift.
 
 - `src/main/java/com/kk/timeline/ai/TimelineConfigTools.java`
@@ -61,10 +61,12 @@ Tools are annotated with `@Tool` and parameters with `@ToolParam`. Spring AI exp
 
 ### Data Tools (`TimelineTools`)
 
-- Query tools: `getAllEntities`, `getEntityById`, `getEntityByName`, `getAllStateMachines`, `getAllConcurrentModes`, `getStateMachinesForEntity`, `getConcurrentModesForStateMachine`, `getActiveStateMachinesAt`, `getActiveConcurrentModesAt`, counts.
-- Create tools: `createEntity`, `createStateMachine`, `createConcurrentMode`.
-- Update tools: `updateEntity`, `updateStateMachine`, `updateConcurrentMode`.
-- Delete tools: `deleteEntity`, `deleteStateMachine`, `deleteConcurrentMode`.
+- Query tools: `getAllEMs`, `getEMById`, `getEMByName`, `getAllSMs`, `getAllCMs`,
+  `getSMsForEM`, `getSMsForEMByName`, `getCMsForSM`, `getCMsForSMByName`,
+  `getActiveSMsAt`, `getActiveCMsAt`, counts.
+- Create tools: `createEM`, `createSM`, `createCM`.
+- Update tools: `updateEM`, `updateSM`, `updateCM`.
+- Delete tools: `deleteEM`, `deleteSM`, `deleteCM`.
 - System tool: `getCurrentDateTime` (reinforces the 2026 timestamp rule).
 
 Each tool delegates to `TimelineService` and returns UTC-formatted DTOs from `AIResponseDTO`.
@@ -118,11 +120,11 @@ AI tooling is strict about timestamps:
 
 ## Configuration Dependencies
 
-- AI model settings are sourced from `spring.ai.openai.chat.options.*` in `application.yml`.
-- OpenRouter headers are added via `ChatClientConfiguration` (RestClient) and `OpenRouterHeaderInterceptor` (RestTemplate).
+- AI model settings are sourced from `application-openrouter.yml` or `application-lmstudio.yml`.
+- OpenRouter headers are added via `ChatClientConfiguration` (RestClient) when `app.openrouter.enabled=true`.
 
 ## Design Considerations and Constraints
 
-- No tool responses mutate or read UI config state directly; they only return `TimelineConfigDTO`.
+- Tool responses never mutate or read UI config state directly; they only return `TimelineConfigDTO`.
 - Timeline data and display config are separate concerns with separate tool sets.
 - The system prompt carries core domain rules; service-layer validation remains the source of truth.

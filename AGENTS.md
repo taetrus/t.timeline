@@ -3,7 +3,7 @@
 ## Project Structure & Module Organization
 
 - Backend lives in `src/main/java/com/kk/timeline/` with layered packages: `controller/`, `service/`, `repository/`, `domain/`, `ai/`, `dto/`, and `config/`.
-- Backend configuration is in `src/main/resources/application.properties`.
+- Backend configuration is in `src/main/resources/application.yml` with profile overrides in `application-openrouter.yml` and `application-lmstudio.yml`.
 - Frontend lives in `frontend/`; React source is in `frontend/src/` and UI components are in `frontend/src/components/`.
 - Generated artifacts go to `target/` (backend) and `frontend/dist/` (frontend).
 

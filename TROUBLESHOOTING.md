@@ -2,218 +2,123 @@
 
 ## AI Chat Issues
 
-### HTTP 405 Error with OpenRouter
+### 401/403 from OpenRouter or Company LLM
 
-**Symptom**: Getting `HTTP 405 - No response body available` when using the AI chat.
+**Symptom**: AI chat returns authorization errors.
 
 **Solution**:
 
-1. **Use the correct model name**. The configuration has been updated to use `mistralai/mistral-7b-instruct:free` which is a free model that works well with OpenRouter.
-
-2. **Set your API key**:
+1. Confirm environment variables are set:
    ```bash
-   set OPENAI_API_KEY=your-openrouter-api-key
+   set OPENAI_API_KEY=your-api-key
+   set OPENAI_BASE_URL=https://openrouter.ai/api
+   set OPENAI_MODEL=xiaomi/mimo-v2-flash:free
    ```
 
-3. **Restart the backend** after setting the API key:
-   ```bash
-   mvn spring-boot:run
-   ```
+2. Restart the backend after setting variables.
 
-4. **Test with curl** to verify your API key works:
-   ```bash
-   curl https://openrouter.ai/api/v1/chat/completions ^
-     -H "Authorization: Bearer YOUR_API_KEY" ^
-     -H "Content-Type: application/json" ^
-     -H "HTTP-Referer: https://github.com/your-repo" ^
-     -d "{\"model\":\"mistralai/mistral-7b-instruct:free\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]}"
-   ```
+### 405 Errors with OpenRouter
 
-### Alternative: Use Without AI
+**Symptom**: OpenRouter returns `HTTP 405` when chat is invoked.
 
-If you don't want to use the AI chat feature, you can still use the application:
+**Solution**:
 
-1. The timeline visualization works independently
-2. Use the REST API directly:
-   - `GET /api/timeline/entities` - View all timeline data
-   - `POST /api/timeline/entities` - Create new entities
-   - etc.
+- Make sure the `openrouter` profile is active (default).
+- Verify `app.openrouter.enabled=true` in `application-openrouter.yml`.
+- Ensure you are using the `/api/ai/chat` endpoint and not the OpenRouter endpoint directly.
 
-3. Simply don't use the chat panel in the UI
+### Using LMStudio Instead
 
-### Using Company LLM Instead of OpenRouter
-
-If you have access to your company's LLM endpoint:
+If you have a local LMStudio server running:
 
 ```bash
-set OPENAI_API_KEY=your-company-api-key
-set OPENAI_BASE_URL=https://your-company-llm.com/v1
-set OPENAI_MODEL=your-model-name
+set SPRING_PROFILES_ACTIVE=lmstudio
+set LMSTUDIO_MODEL=liquid/lfm2.5-1.2b
 ```
 
-Then restart the backend.
+Restart the backend.
+
+## Timeline Data Issues
+
+### Timeline shows no data
+
+**Cause**: Sample data is disabled and no live feed is running.
+
+**Fix**:
+
+- Enable sample data:
+  ```bash
+  set APP_DATA_INIT_SAMPLE_DATA=true
+  ```
+- Or start the live feed from the UI.
+
+### Live feed does not update
+
+**Checks**:
+
+1. Backend is running on port 8080.
+2. `/api/timeline/live/stream` is reachable.
+3. Vite proxy is configured in `frontend/vite.config.ts`.
 
 ## Common Errors
 
 ### Port 8080 Already in Use
 
-**Error**: `Port 8080 was already in use`
-
-**Solution**:
 ```bash
-# Find and kill the process using port 8080
 netstat -ano | findstr :8080
 taskkill /PID <process-id> /F
 ```
 
-Or change the port in `application.properties`:
-```properties
-server.port=8081
+Or change the port in `application.yml`:
+
+```yaml
+server:
+  port: 8081
 ```
 
 ### Frontend Can't Connect to Backend
 
-**Symptom**: Frontend shows connection errors
+1. Verify backend is running: http://localhost:8080/api/timeline/ems
+2. Check CORS is enabled (controllers already allow `*` in dev).
+3. Verify Vite proxy is correct in `frontend/vite.config.ts`.
 
-**Solution**:
-1. Verify backend is running: http://localhost:8080/api/timeline/entities
-2. Check CORS is enabled (already configured in controllers)
-3. Verify Vite proxy is correct in `frontend/vite.config.ts`
+### Maven Build Fails (Java version mismatch)
 
-### Database Errors
-
-**Symptom**: H2 database errors on startup
-
-**Solution**:
-1. Delete any existing `.db` files
-2. Restart the application (H2 is in-memory, resets on restart)
-3. Check logs for specific errors
-
-### Maven Build Fails
-
-**Error**: Java version mismatch
-
-**Solution**:
-1. Verify Java 17 is installed: `java -version`
-2. Set JAVA_HOME to Java 17
+1. Verify Java 21 is installed: `java -version`
+2. Set `JAVA_HOME` to Java 21
 3. Clear Maven cache: `mvn clean`
 
-### Frontend Build Errors
+### npm Install Fails
 
-**Error**: npm install fails
-
-**Solution**:
 ```bash
 cd frontend
 rm -rf node_modules package-lock.json
 npm install
 ```
 
-## OpenRouter-Specific Notes
-
-### Recommended Free Models
-
-These models work well and are free on OpenRouter:
-
-1. `mistralai/mistral-7b-instruct:free` (default)
-2. `google/gemma-7b-it:free`
-3. `meta-llama/llama-3-8b-instruct:free`
-
-### Required Headers for OpenRouter
-
-OpenRouter requires these additional headers (automatically added by `OpenRouterConfig`):
-
-- `HTTP-Referer`: Your application URL
-- `X-Title`: Your application name
-
-### Rate Limits
-
-Free tier has rate limits:
-- 10 requests per minute
-- 200 requests per day
-
-If you hit rate limits, wait a minute and try again.
-
 ## Testing the AI Integration
 
-### Test 1: Direct API Call
-
-Test if OpenRouter is working:
-
-```bash
-curl https://openrouter.ai/api/v1/chat/completions ^
-  -H "Authorization: Bearer YOUR_API_KEY" ^
-  -H "Content-Type: application/json" ^
-  -H "HTTP-Referer: https://github.com/your-repo" ^
-  -d "{\"model\":\"mistralai/mistral-7b-instruct:free\",\"messages\":[{\"role\":\"user\",\"content\":\"Say hello\"}]}"
-```
-
-Expected response: JSON with a message from the model
-
-### Test 2: Backend API Call
-
-Test the backend AI endpoint:
+### Test 1: Backend AI endpoint
 
 ```bash
 curl -X POST http://localhost:8080/api/ai/chat ^
   -H "Content-Type: application/json" ^
-  -d "{\"message\":\"Show me all entities\"}"
+  -d "{\"message\":\"Show me all EMs\"}"
 ```
 
-Expected response: JSON with AI response about entities
+Expected response: JSON with AI response text and a sessionId.
 
-### Test 3: Frontend Chat
+### Test 2: Timeline endpoint
 
-1. Open http://localhost:3000
-2. Click on an example query or type a message
-3. Should see AI response in the chat panel
-
-## Getting Help
-
-### Check Logs
-
-Backend logs show detailed error messages. Look for:
-- API key validation errors
-- Network connection issues
-- Model availability errors
-
-### Verify Configuration
-
-Check your environment variables:
 ```bash
-echo %OPENAI_API_KEY%
-echo %OPENAI_BASE_URL%
-echo %OPENAI_MODEL%
+curl http://localhost:8080/api/timeline/ems
 ```
 
-### Test Without AI
-
-To verify the rest of the application works:
-1. Comment out the AI-related code in `AIController`
-2. Or simply don't use the chat feature
-3. The timeline visualization works independently
+If sample data is enabled or live feed is running, you should see EMs with nested SMs and CMs.
 
 ## Still Having Issues?
 
-1. Check the backend logs for specific error messages
-2. Verify your OpenRouter API key is valid
-3. Try a different model from the free tier
-4. Test with curl to isolate the issue
-5. Check OpenRouter status: https://openrouter.ai/status
-
-## Working Configuration Example
-
-Here's a known working configuration:
-
-**Environment**:
-```bash
-set OPENAI_API_KEY=sk-or-v1-xxxxx (your actual key)
-set OPENAI_BASE_URL=https://openrouter.ai/api/v1
-set OPENAI_MODEL=mistralai/mistral-7b-instruct:free
-```
-
-**Backend**: Running on port 8080
-**Frontend**: Running on port 3000
-**Model**: Mistral 7B Instruct (free)
-
-With this setup, the AI chat should work correctly.
+1. Check backend logs for specific error messages
+2. Verify API key and base URL
+3. Try a different OpenRouter model
+4. Check OpenRouter status: https://openrouter.ai/status

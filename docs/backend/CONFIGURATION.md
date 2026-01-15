@@ -1,20 +1,32 @@
 # Backend Configuration Design
 
-## application.yml
+## Configuration Files
 
-File: `src/main/resources/application.yml`
+- `src/main/resources/application.yml`: base settings (H2, logging, profiles).
+- `src/main/resources/application-openrouter.yml`: OpenRouter profile settings.
+- `src/main/resources/application-lmstudio.yml`: LMStudio profile settings.
+
+The default profile is `openrouter`. Override with:
+
+```bash
+SPRING_PROFILES_ACTIVE=lmstudio
+```
+
+## application.yml
 
 Key settings:
 
 - `spring.datasource.*`: H2 in-memory configuration.
 - `spring.jpa.hibernate.ddl-auto: create-drop`: schema recreated on each run.
 - `spring.h2.console.enabled: true`: H2 console at `/h2-console`.
-- `spring.ai.openai.*`: model configuration for Spring AI OpenAI starter.
-- `app.openrouter.*`: default headers for OpenRouter requests.
+- `spring.profiles.default: openrouter`: default AI profile.
+- `spring.jackson.time-zone: UTC`: consistent serialization.
 
-Example:
+## OpenRouter Profile
 
-```
+File: `application-openrouter.yml`
+
+```yaml
 spring:
   ai:
     openai:
@@ -28,24 +40,70 @@ spring:
 
 app:
   openrouter:
+    enabled: true
     referer: https://github.com/timeline-viewer
     title: Timeline Viewer
+  ai:
+    system-prompt-path: classpath:prompts/system-prompt-openrouter.txt
+```
+
+## LMStudio Profile
+
+File: `application-lmstudio.yml`
+
+```yaml
+spring:
+  ai:
+    openai:
+      api-key: "dummy"
+      base-url: http://127.0.0.1:1234
+      chat:
+        options:
+          model: ${LMSTUDIO_MODEL:liquid/lfm2.5-1.2b}
+          temperature: 0.3
+          max-tokens: 5000
+
+app:
+  openrouter:
+    enabled: false
+    referer: ""
+    title: ""
+  ai:
+    system-prompt-path: classpath:prompts/system-prompt-lmstudio.txt
 ```
 
 ## Environment Variables
 
-- `OPENAI_API_KEY`: API key for the OpenAI-compatible endpoint.
+- `OPENAI_API_KEY`: API key for OpenRouter or other OpenAI-compatible endpoint.
 - `OPENAI_BASE_URL`: Base URL for the model API (OpenRouter or internal gateway).
 - `OPENAI_MODEL`: Model name (defaults to `xiaomi/mimo-v2-flash:free`).
+- `LMSTUDIO_MODEL`: Model name when using the LMStudio profile.
+- `SPRING_PROFILES_ACTIVE`: `openrouter` or `lmstudio`.
 
 ## OpenRouter Headers
 
-There are two integrations to supply headers:
+OpenRouter requires HTTP-Referer and X-Title headers:
 
-- `ChatClientConfiguration` uses `RestClientCustomizer` to add `HTTP-Referer` and `X-Title` from `app.openrouter.*`.
-- `RestClientConfig` installs `OpenRouterHeaderInterceptor` for `RestTemplate` clients with fixed header values.
+- `ChatClientConfiguration` installs a `RestClientCustomizer` when `app.openrouter.enabled=true`.
+- Headers are set only when non-empty values are provided.
 
-Spring AI uses `RestClient` internally, so `ChatClientConfiguration` is the primary path.
+## Seed Data
+
+`DataInitializer` is a `CommandLineRunner` that seeds data at startup with repeatable values (seed 42).
+
+Enable it with:
+
+```
+APP_DATA_INIT_SAMPLE_DATA=true
+```
+
+or by adding:
+
+```yaml
+app:
+  data:
+    init-sample-data: true
+```
 
 ## Timezone Handling
 
@@ -56,7 +114,3 @@ Spring AI uses `RestClient` internally, so `ChatClientConfiguration` is the prim
 ## Scheduling
 
 `@EnableScheduling` in `TimelineApplication` allows the `TimelineAIService` session cleanup to run every 5 minutes.
-
-## Seed Data
-
-`DataInitializer` is a `CommandLineRunner` that seeds data at startup with repeatable random values (seed 42).

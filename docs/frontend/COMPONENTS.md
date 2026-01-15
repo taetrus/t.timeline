@@ -6,16 +6,17 @@ File: `frontend/src/App.tsx`
 
 Responsibilities:
 
-- Owns global UI state: entities, loading/error flags, chat messages, session ID, and timeline config.
-- Fetches timeline data on mount and after AI interactions.
+- Owns global UI state: EMs, loading/error flags, chat messages, session ID, live status, and timeline config.
+- Fetches timeline data on mount and after AI or live events.
+- Connects to SSE via `useLiveFeed`.
 - Routes chat events to the API client and updates UI state.
 - Applies AI-provided configuration to the timeline via `ConfigurableTimeline`.
 
 Key behaviors:
 
 - `handleSendMessage` appends a user message, sends it to the backend, then appends the assistant response.
-- If a `config` object is present in the response, it overrides the timeline view.
-- A ?Reset View? button appears when any config overrides are active.
+- Live events update EM/SM/CM state incrementally without a full reload.
+- A "Reset View" button appears when any config overrides are active.
 
 ## ConfigurableTimeline
 
@@ -30,7 +31,7 @@ Responsibilities:
 Notable features:
 
 - Filter layers:
-  - `entityIds`, `entityNames`, `smIds`, `cmIds`, and `timeRange`.
+  - `emIds`, `emNames`, `smIds`, `cmIds`, and `timeRange`.
 - Zoom:
   - `zoom.level` scales the SVG width.
   - `zoom.timeRange` overrides min/max time bounds.
@@ -39,6 +40,26 @@ Notable features:
 - Tooltip and marker:
   - Tooltip follows the mouse and shows element context + time delta.
   - Double-click places a marker; single click or Escape clears it.
+
+## LiveControlPanel
+
+File: `frontend/src/components/LiveControlPanel.tsx`
+
+Responsibilities:
+
+- Exposes start/stop/reset controls for the live feed.
+- Displays generator status (running, speed multiplier, generated EM count).
+- Allows speed adjustment via slider.
+
+## useLiveFeed
+
+File: `frontend/src/hooks/useLiveFeed.ts`
+
+Responsibilities:
+
+- Manages the SSE connection to `/api/timeline/live/stream`.
+- Parses `LiveEvent` payloads and forwards them to `App`.
+- Handles reconnection with exponential backoff.
 
 ## TimelineGraph (legacy)
 
@@ -54,7 +75,7 @@ Responsibilities:
 
 - Displays chat history and example prompts.
 - Handles user input and submits messages to `App`.
-- Provides ?Clear? to reset chat history and session.
+- Provides "Clear" to reset chat history and session.
 - Shows a typing animation while waiting for responses.
 
 Interaction design:

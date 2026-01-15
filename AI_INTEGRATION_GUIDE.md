@@ -1,5 +1,9 @@
 # AI Integration Guide for Timeline Viewer
 
+> Status: This document predates the EM/SM/CM naming and live feed updates.
+> Current naming uses EM/SM/CM with tool names like `getAllEMs`, `createEM`, and endpoints like `/api/timeline/ems`.
+> For current details, see `docs/backend/AI_INTEGRATION.md`.
+
 ## Overview
 
 This document explains how the Timeline Viewer application integrates AI capabilities using Spring AI and OpenRouter to provide natural language query functionality over hierarchical timeline data.
@@ -96,9 +100,9 @@ The application now uses Spring AI 1.1.2's stable function calling capabilities 
 You are an AI assistant for a timeline visualization system...
 
 Data Model:
-- E (Entities): Top-level tracked objects
-- SM: Time-bound intervals belonging to entities
-  * SMs for an entity are non-overlapping and contiguous
+- E (EMs): Top-level tracked objects
+- SM: Time-bound intervals belonging to EMs
+  * SMs for an EM are non-overlapping and contiguous
   * Format: [startTime, endTime) - inclusive start, exclusive end
 - CM: Time-bound intervals nested within SMs
   * CMs must be fully contained within their parent SM
@@ -106,7 +110,7 @@ Data Model:
 
 ===== CURRENT SYSTEM DATA =====
 
-Entity: E1 (ID: 1)
+EM: E1 (ID: 1)
   SM: SM1 (ID: 1) [2024-01-01T10:00:00Z to 2024-01-01T10:05:00Z]
     CM: CM1 (ID: 1) [2024-01-01T10:01:00Z to 2024-01-01T10:04:00Z]
   SM: SM2 (ID: 2) [2024-01-01T10:05:00Z to 2024-01-01T10:12:00Z]
@@ -152,7 +156,7 @@ app:
 ### What the AI Can Do
 
 1. **Query Timeline Data**
-   - "How many entities are in the system?"
+   - "How many EMs are in the system?"
    - "What SMs does E1 have?"
    - "Show me the timeline for E2"
    - "Which CMs are in SM3?"
@@ -169,7 +173,7 @@ app:
 
 ### What the AI Can Also Do
 
-1. **Create Data** - Function calling enables creating new entities, SMs, and CMs
+1. **Create Data** - Function calling enables creating new EMs, SMs, and CMs
 2. **Validate Constraints** - Business rules are enforced through service layer
 3. **Multi-step Operations** - LLM can chain multiple function calls together
 
@@ -232,8 +236,8 @@ private String callChatAPI(String message) throws Exception {
 **Problem**: Loading all timeline data into prompts could exceed token limits.
 
 **Current Approach**:
-- Acceptable for 8-10 entities with 3-4 SMs each
-- Each entity ~5-10 lines of text
+- Acceptable for 8-10 EMs with 3-4 SMs each
+- Each EM ~5-10 lines of text
 - Total context: ~500-1000 tokens
 
 **Future Considerations**:
@@ -246,7 +250,7 @@ private String callChatAPI(String message) throws Exception {
 ### Request Flow
 1. User sends message via `/api/ai/chat` endpoint
 2. `TimelineAIService.chat()` is called
-3. `buildSystemPrompt()` queries database for all entities/SMs/CMs
+3. `buildSystemPrompt()` queries database for all EMs/SMs/CMs
 4. Full context + user message sent to ChatClient
 5. ChatClient makes HTTP request to OpenRouter with proper headers
 6. OpenRouter routes to selected LLM (e.g., Mistral)
@@ -324,10 +328,10 @@ Features:
 
 ### 2. Comprehensive CRUD Functions (IMPLEMENTED)
 24 tools now available:
-- Query: getAllEntities, getEntityById, getEntityByName, countEntities, etc.
-- Create: createEntity, createStateMachine, createConcurrentMode
-- Update: updateEntity, updateStateMachine, updateConcurrentMode
-- Delete: deleteEntity, deleteStateMachine, deleteConcurrentMode
+- Query: getAllEMs, getEMById, getEMByName, countEMs, etc.
+- Create: createEM, createStateMachine, createConcurrentMode
+- Update: updateEM, updateStateMachine, updateConcurrentMode
+- Delete: deleteEM, deleteStateMachine, deleteConcurrentMode
 - System: getCurrentDateTime (helps LLM know current year is 2026)
 
 ## Future Enhancements
@@ -349,7 +353,7 @@ Allow users to choose different models:
 
 ### 5. Embeddings and Vector Search
 For large datasets:
-- Generate embeddings for all entities
+- Generate embeddings for all EMs
 - Store in vector database
 - Use semantic search to find relevant context
 - Only include relevant data in prompt
@@ -358,8 +362,8 @@ For large datasets:
 
 ### Basic Queries
 ```
-Q: How many entities are there?
-A: There are 8 entities in the system (E1 through E8).
+Q: How many EMs are there?
+A: There are 8 EMs in the system (E1 through E8).
 
 Q: What SMs does E1 have?
 A: E1 has 3 state machines:
@@ -377,8 +381,8 @@ A: E3's timeline spans from 10:06:00 to 10:35:00 (29 minutes total):
 
 ### Advanced Queries
 ```
-Q: Which entity has the longest total duration?
-A: [AI analyzes all entities and calculates durations]
+Q: Which EM has the longest total duration?
+A: [AI analyzes all EMs and calculates durations]
 
 Q: Are there any CMs that overlap?
 A: No, the system constraints ensure that at most one CM can be
@@ -434,3 +438,4 @@ The key innovations are:
 - Using `RestClientCustomizer` to solve OpenRouter's header requirements
 - Leveraging Spring AI 1.1.2's stable function calling for data operations
 - Enforcing business rules through service layer validation
+

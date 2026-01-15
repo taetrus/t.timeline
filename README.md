@@ -1,34 +1,37 @@
 # Timeline Viewer with AI Integration
 
-An AI-powered timeline graph UI for tracking hierarchical state machines and concurrent modes with in-company LLM integration.
+An AI-powered timeline graph UI for tracking hierarchical state machines and concurrent modes, with optional live data generation.
 
 ## Features
 
-- **Hierarchical State Machine Tracking**: Track entities (E), state machines (SM), and concurrent modes (CM)
-- **Timeline Visualization**: Interactive SVG-based timeline graph showing temporal relationships
-- **AI Assistant**: Chat with an LLM to query and manipulate timeline data using natural language
-- **Conversation History**: Session-based chat maintains context for follow-up questions
-- **24 AI Tools**: Query, create, update, and delete operations via Spring AI function calling
-- **OpenRouter Support**: Compatible with OpenRouter API for accessing various LLM models
-- **MCP Server**: In-process MCP endpoint at `POST /mcp` exposing the same tools for external agents
+- **Hierarchical EM/SM/CM tracking**: Model entities (EM), state machines (SM), and concurrent modes (CM)
+- **Timeline visualization**: Interactive SVG graph with configurable rendering
+- **Live timeline feed**: Server-Sent Events (SSE) stream with start/stop/reset + speed control
+- **AI assistant**: Natural language queries and mutations via Spring AI tool calling
+- **Session history**: Multi-turn chat with server-side history
+- **MCP server**: In-process MCP endpoint at `POST /mcp` exposing the same tools
 
 ## Architecture
 
 ### Backend (Spring Boot)
 
-- **Domain Models**: E, SM, CM, S entities with JPA persistence
-- **Repositories**: Spring Data JPA repositories for data access
-- **Services**: `TimelineService` for business logic
-- **AI Integration**:
-  - `TimelineTools`: Declarative `@Tool` methods that invoke `TimelineService`
-  - `TimelineAIService`: Implements tool calling loop with Spring AI
-- **REST API**: Controllers for timeline data and AI chat
+- **Domain models**: EM, SM, CM, S entities with JPA persistence
+- **Repositories**: Spring Data JPA repositories for time-bound queries
+- **Services**:
+  - `TimelineService` for CRUD + validation
+  - `LiveTimelineGenerator` for live EM/SM/CM generation and SSE broadcasting
+- **AI integration**:
+  - `TimelineTools` and `TimelineConfigTools` for tool callbacks
+  - `TimelineAIService` for tool calling and session history
+- **REST APIs**: Timeline CRUD, AI chat, live feed, and MCP
 
 ### Frontend (React + TypeScript)
 
-- **Timeline Graph**: SVG-based visualization component
-- **Chat Panel**: Interactive AI assistant interface
-- **Type-safe API**: Axios-based API client with TypeScript types
+- **ConfigurableTimeline**: SVG renderer with AI-configurable overlays
+- **LiveControlPanel**: Start/stop/reset/speed controls for the live feed
+- **useLiveFeed**: SSE subscription hook with reconnection
+- **ChatPanel**: Interactive AI assistant interface
+- **Type-safe API**: Axios client with EM/SM/CM + live endpoints
 
 ## MCP Server
 
@@ -65,14 +68,10 @@ Detailed design documentation is available in:
 
 ## Data Model Rules
 
-1. **E (Entity)**: Top-level objects being tracked
-2. **SM (State Machine)**: Non-overlapping, contiguous time intervals for each entity
-   - Multiple SMs per E, but not at the same time
-   - Intervals are non-overlapping and contiguous
-3. **CM (Concurrent Mode)**: Optional intervals fully contained within SMs
-   - Must satisfy: `CM.startTime >= SM.startTime && CM.endTime <= SM.endTime`
-   - At most one CM active at any instant per SM
-4. **Timestamps**: All use `java.time.Instant` (ISO-8601 format)
+1. **EM (Entity)**: Top-level tracked object (names like E1, E2)
+2. **SM (State Machine)**: Non-overlapping intervals per EM; contiguous segments are allowed
+3. **CM (Concurrent Mode)**: Non-overlapping within an SM; must start at or after the SM start time; may extend beyond the SM end time
+4. **Timestamps**: All use `java.time.Instant` (ISO-8601 format, UTC)
 5. **Intervals**: `[startTime, endTime)` - inclusive start, exclusive end
 
 ## Setup
@@ -86,49 +85,35 @@ Detailed design documentation is available in:
 
 ### Backend Setup
 
-1. Clone the repository
-2. Set up environment variables for LLM API:
+1. Configure AI access (optional for chat; UI works without it).
 
-```bash
-# For OpenRouter
-export OPENAI_API_KEY=your-openrouter-api-key
-export OPENAI_BASE_URL=https://openrouter.ai/api/v1
-export OPENAI_MODEL=qwen/qvq-72b-preview
+OpenRouter (default profile):
 
-$env:OPENAI_API_KEY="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"; $env:OPENAI_BASE_URL="https://openrouter.ai/api/v1"; $env:OPENAI_MODEL="mistralai/devstral-2512:free"; mvn spring-boot:run
-
-
-# For company LLM (OpenAI-compatible endpoint)
-export OPENAI_API_KEY=your-company-api-key
-export OPENAI_BASE_URL=https://your-company-llm-endpoint.com/v1
-export OPENAI_MODEL=your-model-name
-
-$env:OPENAI_API_KEY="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"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="mistralai/devstral-2512:free"; mvn spring-boot:run
-
-```
-
-```bash
-# For OpenRouter
-$env:OPENAI_API_KEY="XXX"
-$env:OPENAI_BASE_URL="https://openrouter.ai/api/v1"
-$env:OPENAI_MODEL="mistralai/devstral-2512:free"
-mvn spring-boot:run
-
-# For Timeline
-$env:OPENAI_API_KEY="XXX"
+```powershell
+$env:OPENAI_API_KEY="your-api-key"
 $env:OPENAI_BASE_URL="https://openrouter.ai/api"
-$env:OPENAI_MODEL="mistralai/devstral-2512:free"
+$env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
 mvn spring-boot:run
 ```
 
+LMStudio (local profile):
 
-Or create a `.env` file in the root directory (add to `.gitignore`):
-
-```properties
-OPENAI_API_KEY=your-api-key
-OPENAI_BASE_URL=https://openrouter.ai/api/v1
-OPENAI_MODEL=qwen/qvq-72b-preview
+```powershell
+$env:SPRING_PROFILES_ACTIVE="lmstudio"
+$env:LMSTUDIO_MODEL="liquid/lfm2.5-1.2b"
+mvn spring-boot:run
 ```
+
+2. (Optional) Enable sample data.
+
+PowerShell:
+
+```powershell
+$env:APP_DATA_INIT_SAMPLE_DATA="true"
+mvn spring-boot:run
+```
+
+Or add `app.data.init-sample-data: true` to `src/main/resources/application.yml`.
 
 3. Build and run the Spring Boot application:
 
@@ -166,21 +151,22 @@ The frontend will start on `http://localhost:3000`
 ### Viewing the Timeline
 
 1. Open your browser to `http://localhost:3000`
-2. The timeline graph will display all entities with their state machines and concurrent modes
-3. Different colors represent different types:
-   - Red: State Machines (SM)
-   - Purple: Concurrent Modes (CM)
+2. If sample data is enabled or the live feed is running, the timeline graph will render EM/SM/CM bars.
+3. Use the Live Feed panel to start/stop/reset and adjust speed.
+
+### Live Feed
+
+- **Start**: begins generating EMs/SMs/CMs with compressed time
+- **Stop**: halts generation and finalizes the current EM bounds
+- **Reset**: deletes live-generated EMs and clears counters
 
 ### Using the AI Assistant
 
-The AI assistant uses **24 tools** for comprehensive timeline operations:
-
 **Query Examples:**
-- "Show me all entities"
+- "Show me all EMs"
 - "What state machines does E1 have?"
 - "How many concurrent modes are there?"
 - "What was active for E1 at 10:30?"
-- "Get entity E3"
 
 **Create Examples:**
 - "Create a new entity called E9"
@@ -195,110 +181,78 @@ The AI assistant uses **24 tools** for comprehensive timeline operations:
 - "Delete entity 8"
 - "Remove state machine 15"
 
-**Follow-up Questions (session history):**
-```
-User: "Show me E1"
-AI: "E1 (ID: 1) runs from 2026-01-02T10:00:00Z..."
-
-User: "What SMs does it have?"  // "it" refers to E1 from context
-AI: "E1 has 3 state machines..."
-```
-
 Click **Clear** in the chat panel to reset conversation history.
 
 ## API Endpoints
 
 ### Timeline Endpoints
 
-- `GET /api/timeline/entities` - Get all entities with their SMs and CMs
-- `GET /api/timeline/entities/{id}` - Get entity by ID
-- `POST /api/timeline/entities` - Create new entity
-- `GET /api/timeline/state-machines/{id}` - Get SM by ID
-- `POST /api/timeline/state-machines` - Create new SM
-- `GET /api/timeline/concurrent-modes/{id}` - Get CM by ID
-- `POST /api/timeline/concurrent-modes` - Create new CM
+- `GET /api/timeline/ems` - Get all EMs with their SMs and CMs
+- `GET /api/timeline/ems/{id}` - Get EM by ID
+- `POST /api/timeline/ems` - Create a new EM
+- `GET /api/timeline/sms/{id}` - Get SM by ID
+- `POST /api/timeline/sms` - Create a new SM
+- `GET /api/timeline/cms/{id}` - Get CM by ID
+- `POST /api/timeline/cms` - Create a new CM
+
+### Live Feed Endpoints
+
+- `GET /api/timeline/live/stream` - SSE stream of live events
+- `POST /api/timeline/live/start` - Start live generation
+- `POST /api/timeline/live/stop` - Stop live generation
+- `POST /api/timeline/live/reset` - Reset and delete live-generated data
+- `GET /api/timeline/live/status` - Current generator status
+- `PUT /api/timeline/live/speed?multiplier=10` - Set speed multiplier (1-100)
+
+Live events are streamed as JSON payloads:
+
+```json
+{"type":"SM_CREATED","data":{"id":12,"emId":3,"name":"SM12","startTime":"2026-01-02T10:00:00Z","endTime":"2026-01-02T10:07:00Z","cms":[]}}
+```
 
 ### AI Endpoints
 
 - `POST /api/ai/chat` - Send message to AI assistant (with session support)
 - `DELETE /api/ai/chat/session/{sessionId}` - Clear chat session history
 
-**New Conversation:**
-```json
-// Request
-{
-  "message": "Show me all entities"
-}
-
-// Response
-{
-  "response": "Here are all the entities...",
-  "sessionId": "abc-123-def"
-}
-```
-
-**Continue Conversation:**
-```json
-// Request (include sessionId for context)
-{
-  "message": "What SMs does it have?",
-  "sessionId": "abc-123-def"
-}
-
-// Response
-{
-  "response": "E1 has 3 state machines...",
-  "sessionId": "abc-123-def"
-}
-```
-
-**Session Features:**
-- Max 20 messages per session
-- 30-minute TTL with automatic cleanup
-- Sessions enable context-aware follow-up questions
-
 ## Test Data
 
-The application initializes with 8 entities, each with multiple state machines and concurrent modes:
+Sample data is disabled by default. Enable it via `app.data.init-sample-data` or start the live feed to generate data on the fly.
 
-- **Time Scale**: Minutes and seconds (not days)
-- **Duration**: 15-45 minutes per entity
-- **Format**: ISO-8601 timestamps (e.g., `2026-01-02T10:00:00Z`)
+Seeded dataset details:
+
+- 8 EMs (E1-E8)
+- 3-4 SMs per EM
+- 2-3 CMs per EM
+- Duration per EM: 15-45 minutes
+- SM duration: 5-12 minutes
+- CM duration: 60-80% of parent SM (may extend beyond SM)
 
 Example structure:
+
 ```
 E1 [10:00 - 10:45]
-├── SM1 [10:00 - 10:15]
-│   └── CM1 [10:02 - 10:12]
-├── SM2 [10:15 - 10:30]
-│   └── CM2 [10:18 - 10:28]
-└── SM3 [10:30 - 10:45]
-    └── CM3 [10:32 - 10:42]
+  SM1 [10:00 - 10:12]
+    CM1 [10:02 - 10:08]
+  SM2 [10:12 - 10:27]
+    CM2 [10:15 - 10:25]
 ```
 
-Note: CMs may extend beyond SM boundaries (30% probability in test data).
+Live generation uses compressed time with a configurable speed multiplier (default 10x).
 
 ## Configuration
 
-### application.properties
-
-```properties
-# Database (H2 in-memory)
-spring.datasource.url=jdbc:h2:mem:timelinedb
-spring.h2.console.enabled=true
-
-# OpenRouter/OpenAI API Configuration
-spring.ai.openai.api-key=${OPENAI_API_KEY}
-spring.ai.openai.base-url=${OPENAI_BASE_URL:https://openrouter.ai/api/v1}
-spring.ai.openai.chat.options.model=${OPENAI_MODEL:qwen/qvq-72b-preview}
-spring.ai.openai.chat.options.temperature=0.7
-```
+- `src/main/resources/application.yml` contains shared defaults.
+- `src/main/resources/application-openrouter.yml` configures OpenRouter usage.
+- `src/main/resources/application-lmstudio.yml` configures local LMStudio usage.
+- Set `SPRING_PROFILES_ACTIVE` to switch profiles.
+- Set `APP_DATA_INIT_SAMPLE_DATA=true` to enable seeded data.
 
 ## Technology Stack
 
 ### Backend
 - Spring Boot 3.5.9
-- Spring AI 1.1.2 (stable)
+- Spring AI 1.1.2
 - Spring Data JPA
 - H2 Database
 - Lombok
@@ -316,12 +270,14 @@ spring.ai.openai.chat.options.temperature=0.7
 ### Building for Production
 
 Backend:
+
 ```bash
 mvn clean package
 java -jar target/timeline-0.0.1-SNAPSHOT.jar
 ```
 
 Frontend:
+
 ```bash
 cd frontend
 npm run build

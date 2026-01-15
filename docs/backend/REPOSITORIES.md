@@ -2,9 +2,9 @@
 
 Repositories are thin JPA interfaces with focused JPQL queries to support time-based validation and lookup.
 
-## ERepository
+## EMRepository
 
-File: `src/main/java/com/kk/timeline/repository/ERepository.java`
+File: `src/main/java/com/kk/timeline/repository/EMRepository.java`
 
 - `findByName(String name)` for lookup used by AI tools and validation.
 
@@ -13,7 +13,7 @@ File: `src/main/java/com/kk/timeline/repository/ERepository.java`
 File: `src/main/java/com/kk/timeline/repository/SMRepository.java`
 
 Queries:
-- `findByEIdOrderByStartTime` for ordered SM retrieval per entity.
+- `findByEmIdOrderByStartTime` for ordered SM retrieval per EM.
 - `findOverlappingSMs` for overlap detection: `startTime < endTime` AND `endTime > startTime`.
 - `findActiveSMsAt` for active-at-time queries.
 

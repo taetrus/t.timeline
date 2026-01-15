@@ -10,43 +10,36 @@ Before starting, ensure you have:
 - [ ] Maven 3.8+ installed (`mvn -version`)
 - [ ] Node.js 18+ installed (`node -version`)
 - [ ] npm installed (`npm -version`)
-- [ ] An OpenRouter API key OR access to your company's LLM endpoint
+- [ ] An OpenRouter API key or access to your company's LLM endpoint (optional for AI chat)
 
 ## Step-by-Step Setup
 
 ### 1. Environment Configuration
 
-**Option A: Using the setup script (Windows)**
+**OpenRouter (default profile)**
 
-Run the setup script and follow the prompts:
-```bash
-setup-env.bat
-```
+PowerShell:
 
-**Option B: Manual setup**
-
-Set environment variables in your terminal:
-
-**Windows (Command Prompt):**
-```cmd
-set OPENAI_API_KEY=your-api-key-here
-set OPENAI_BASE_URL=https://openrouter.ai/api/v1
-set OPENAI_MODEL=qwen/qvq-72b-preview
-```
-
-**Windows (PowerShell):**
 ```powershell
 $env:OPENAI_API_KEY="your-api-key-here"
-$env:OPENAI_BASE_URL="https://openrouter.ai/api/v1"
-$env:OPENAI_MODEL="qwen/qvq-72b-preview"
+$env:OPENAI_BASE_URL="https://openrouter.ai/api"
+$env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
 ```
 
-**For company LLM endpoints:**
-```cmd
-set OPENAI_API_KEY=your-company-api-key
-set OPENAI_BASE_URL=https://your-company-llm.com/v1
-set OPENAI_MODEL=your-model-name
+**LMStudio (local profile)**
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE="lmstudio"
+$env:LMSTUDIO_MODEL="liquid/lfm2.5-1.2b"
 ```
+
+**Optional: enable sample data**
+
+```powershell
+$env:APP_DATA_INIT_SAMPLE_DATA="true"
+```
+
+If you skip AI configuration, the timeline UI still works, but chat requests will fail until you add credentials.
 
 ### 2. Start the Backend
 
@@ -87,51 +80,58 @@ The frontend will be available at: `http://localhost:3000`
 Open your browser to: **http://localhost:3000**
 
 You should see:
-- Timeline graph with 2 entities (E1, E2)
-- Multiple state machines (SM1-SM5)
-- Concurrent modes (CM1-CM4)
+- Timeline graph area on the left
+- Live Feed controls above the graph
 - AI chat panel on the right
+
+If you did not enable sample data, start the Live Feed to generate data on the fly.
 
 ## Testing the AI Integration
 
 Try these example queries in the chat panel:
 
-1. **"Show me all entities"**
-   - The AI will call `getAllEntities()` and show you E1 and E2
+1. **"Show me all EMs"**
+   - The AI will call `getAllEMs()` and list entities like E1 and E2
 
 2. **"What state machines are there for E1?"**
-   - The AI will call `getStateMachinesForEntity(1)` and list SM1, SM2, SM3
+   - The AI will call `getSMsForEM(1)` and list SMs
 
-3. **"Get all concurrent modes for state machine with ID 2"**
-   - The AI will call `getConcurrentModesForStateMachine(2)` and show CM1
+3. **"Get all concurrent modes for SM with ID 2"**
+   - The AI will call `getCMsForSM(2)` and list CMs
 
 4. **"Create a new entity called E3"**
-   - The AI will call `createEntity("E3")` and create a new entity
+   - The AI will call `createEM("E3")` and create a new EM
    - The timeline will refresh automatically
 
 ## Verifying the Setup
 
 ### Backend Health Check
 
-Visit: http://localhost:8080/api/timeline/entities
+Visit: http://localhost:8080/api/timeline/ems
 
-You should see JSON with 2 entities and their state machines.
+If sample data is enabled, you should see JSON with EMs and their SMs/CMs.
 
 ### Frontend Health Check
 
 Visit: http://localhost:3000
 
 You should see:
-- A purple/blue gradient header
-- A timeline graph with colored bars
+- The Live Feed panel
+- A timeline graph (with data if sample data or live feed is running)
 - A chat panel on the right side
+
+### Live Feed Check
+
+1. Click **Start** in the Live Feed panel
+2. Watch new EMs/SMs/CMs appear over time
+3. Adjust the speed slider to see faster or slower generation
 
 ### AI Integration Check
 
 1. Open the chat panel
-2. Type: "Show me all entities"
+2. Type: "Show me all EMs"
 3. Click "Send"
-4. You should get a response from the AI listing the entities
+4. You should get a response from the AI listing the EMs
 
 ## Troubleshooting
 
@@ -142,7 +142,7 @@ You should see:
 - Restart the backend after setting the variable
 
 **Error: Port 8080 already in use**
-- Solution: Kill the process using port 8080 or change the port in `application.properties`
+- Solution: Kill the process using port 8080 or change the port in `application.yml`
 
 **Error: Cannot connect to database**
 - Solution: H2 is in-memory, this shouldn't happen. Check if Java is installed correctly.
@@ -176,9 +176,9 @@ You should see:
 
 Once everything is working:
 
-1. **Explore the Timeline**: Click on different state machines and concurrent modes
-2. **Chat with the AI**: Try creating new entities, state machines, and concurrent modes
-3. **Check the Code**: Review the backend services and frontend components
+1. **Explore the Timeline**: Click on different SMs and CMs
+2. **Use the Live Feed**: Generate data and observe timing behavior
+3. **Chat with the AI**: Try creating new EMs, SMs, and CMs
 4. **Customize**: Modify the data model or add new tools for the AI
 
 ## API Endpoints Reference
@@ -186,11 +186,17 @@ Once everything is working:
 Base URL: `http://localhost:8080`
 
 ### Timeline Endpoints
-- `GET /api/timeline/entities` - Get all entities
-- `GET /api/timeline/entities/{id}` - Get entity by ID
-- `POST /api/timeline/entities` - Create new entity
-- `POST /api/timeline/state-machines` - Create new state machine
-- `POST /api/timeline/concurrent-modes` - Create new concurrent mode
+- `GET /api/timeline/ems` - Get all EMs
+- `GET /api/timeline/ems/{id}` - Get EM by ID
+- `POST /api/timeline/ems` - Create new EM
+- `POST /api/timeline/sms` - Create new SM
+- `POST /api/timeline/cms` - Create new CM
+
+### Live Feed Endpoints
+- `GET /api/timeline/live/stream` - SSE live stream
+- `POST /api/timeline/live/start` - Start generation
+- `POST /api/timeline/live/stop` - Stop generation
+- `POST /api/timeline/live/reset` - Reset live data
 
 ### AI Endpoints
 - `POST /api/ai/chat` - Chat with AI assistant
@@ -215,12 +221,12 @@ Connection settings:
 
 **Backend logs**: Check the terminal where you ran `mvn spring-boot:run`
 
-**Frontend logs**: Check browser console (F12 → Console tab)
+**Frontend logs**: Check browser console (F12)
 
 ## Support
 
 For issues or questions:
-1. Check the main README.md for detailed documentation
+1. Check the main `README.md` for detailed documentation
 2. Review the code in `src/main/java/com/kk/timeline/`
 3. Check Spring AI documentation: https://docs.spring.io/spring-ai/reference/
 

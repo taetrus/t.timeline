@@ -4,16 +4,46 @@
 
 The backend models a hierarchical timeline:
 
-- **E (Entity)**: top-level tracked object.
-- **SM (State Machine)**: time interval within an entity.
+- **EM (Entity)**: top-level tracked object.
+- **SM (State Machine)**: time interval within an EM.
 - **CM (Concurrent Mode)**: nested interval within a state machine.
 - **S (Sensor)**: time-stamped sensor readings tied to a state machine.
 
 All timestamps use `java.time.Instant` and are treated as UTC.
 
-## Entity: E
+```plantuml
+@startuml
+class EM {
+  id: Long
+  name: String
+  startTime: Instant
+  endTime: Instant
+}
 
-File: `src/main/java/com/kk/timeline/domain/E.java`
+class SM {
+  id: Long
+  emId: Long
+  name: String
+  startTime: Instant
+  endTime: Instant
+}
+
+class CM {
+  id: Long
+  smId: Long
+  name: String
+  startTime: Instant
+  endTime: Instant
+}
+
+EM "1" --> "0..*" SM : emId
+SM "1" --> "0..*" CM : smId
+@enduml
+```
+
+## Entity: EM
+
+File: `src/main/java/com/kk/timeline/domain/EM.java`
 
 Fields:
 - `id` (Long, PK, auto-generated)
@@ -31,17 +61,17 @@ File: `src/main/java/com/kk/timeline/domain/SM.java`
 
 Fields:
 - `id` (Long, PK)
-- `eId` (Long, FK by convention)
+- `emId` (Long, FK by convention)
 - `startTime` (Instant, non-null)
 - `endTime` (Instant, non-null)
 - `name` (String, non-null)
 
 Constraints and validation:
 - `@PrePersist` and `@PreUpdate` enforce `startTime < endTime`.
-- Service layer prevents overlap within the same entity.
+- Service layer prevents overlap within the same EM.
 
 Indexes:
-- `idx_sm_entity_time` on `(e_id, start_time, end_time)` for overlap and range queries.
+- `idx_sm_em_time` on `(em_id, start_time, end_time)` for overlap and range queries.
 
 Time semantics:
 - The system treats intervals as `[startTime, endTime)`.

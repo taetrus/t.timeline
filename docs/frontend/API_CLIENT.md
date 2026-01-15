@@ -6,16 +6,19 @@ File: `frontend/src/api.ts`
 
 - Encapsulates HTTP calls to the backend.
 - Normalizes AI chat responses to a consistent `ChatResult` shape.
+- Exposes live feed controls and SSE stream URL.
 
 ## Base URL
 
 `API_BASE_URL` is `/api`, which relies on Vite proxying in development and relative URLs in production.
 
-## Methods
+## Timeline Methods
 
-- `getAllEntities()`
-  - `GET /api/timeline/entities`.
-  - Returns `Entity[]` including nested state machines and concurrent modes.
+- `getAllEMs()`
+  - `GET /api/timeline/ems`.
+  - Returns `EM[]` including nested SMs and CMs.
+
+## AI Methods
 
 - `chat(message, sessionId?)`
   - `POST /api/ai/chat` with `{ message, sessionId }`.
@@ -25,6 +28,31 @@ File: `frontend/src/api.ts`
 - `clearChatSession(sessionId)`
   - `DELETE /api/ai/chat/session/{sessionId}`.
   - Used when the user clears chat history.
+
+## Live Feed Methods
+
+- `start()`
+  - `POST /api/timeline/live/start`.
+  - Returns `LiveStatus`.
+
+- `stop()`
+  - `POST /api/timeline/live/stop`.
+  - Returns `LiveStatus`.
+
+- `reset()`
+  - `POST /api/timeline/live/reset`.
+  - Returns `LiveStatus`.
+
+- `getStatus()`
+  - `GET /api/timeline/live/status`.
+  - Returns `LiveStatus`.
+
+- `setSpeed(multiplier)`
+  - `PUT /api/timeline/live/speed?multiplier=10`.
+  - Returns `LiveStatus`.
+
+- `streamUrl`
+  - `EventSource` URL: `/api/timeline/live/stream`.
 
 ## Error Handling
 

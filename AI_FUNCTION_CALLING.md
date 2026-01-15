@@ -1,5 +1,9 @@
 # Spring AI Function Calling Implementation
 
+> Status: This document predates the EM/SM/CM naming and live feed updates.
+> Current naming uses EM/SM/CM with tool names like `getAllEMs`, `createEM`, and endpoints like `/api/timeline/ems`.
+> For current details, see `docs/backend/AI_INTEGRATION.md`.
+
 ## Overview
 
 This document explains how the Timeline Viewer uses Spring AI 1.1.2's function calling capabilities to enable the LLM to directly interact with timeline data through Java functions.
@@ -8,7 +12,7 @@ This document explains how the Timeline Viewer uses Spring AI 1.1.2's function c
 
 Function calling allows the LLM to invoke Java methods when it needs to:
 - Query current system data
-- Create new entities, SMs, or CMs
+- Create new EMs, SMs, or CMs
 - Update existing records
 - Delete data
 - Get real-time information (like current date/time)
@@ -66,22 +70,22 @@ public class TimelineTools {
 
     private final TimelineService timelineService;
 
-    @Tool(name = "getAllEntities", description = "Get all entities in the timeline system")
-    public List<E> getAllEntities() {
-        log.info("Tool invoked: getAllEntities");
-        List<E> result = timelineService.getAllEntities();
-        log.info("getAllEntities returning {} entities", result.size());
+    @Tool(name = "getAllEMs", description = "Get all EMs in the timeline system")
+    public List<E> getAllEMs() {
+        log.info("Tool invoked: getAllEMs");
+        List<E> result = timelineService.getAllEMs();
+        log.info("getAllEMs returning {} EMs", result.size());
         return result;
     }
 
-    @Tool(name = "getEntityById", description = "Get a specific entity by its ID")
-    public E getEntityById(
-        @ToolParam(required = true, description = "The ID of the entity to retrieve")
+    @Tool(name = "getEMById", description = "Get a specific EM by its ID")
+    public E getEMById(
+        @ToolParam(required = true, description = "The ID of the EM to retrieve")
         Long id
     ) {
-        log.info("Tool invoked: getEntityById(id={})", id);
-        return timelineService.getEntityById(id)
-            .orElseThrow(() -> new IllegalArgumentException("Entity not found with ID: " + id));
+        log.info("Tool invoked: getEMById(id={})", id);
+        return timelineService.getEMById(id)
+            .orElseThrow(() -> new IllegalArgumentException("EM not found with ID: " + id));
     }
 
     // ... 22 more tools
@@ -152,60 +156,60 @@ public class TimelineAIService {
 
 ---
 
-### Query Tools - Entities
+### Query Tools - EMs
 
-#### 2. getAllEntities
-**Description**: Get all entities in the timeline system
+#### 2. getAllEMs
+**Description**: Get all EMs in the timeline system
 **Parameters**: None
 **Returns**: `List<E>`
 
 **Example Chat Inputs**:
 ```
-"Show me all entities"
-"List all entities in the system"
-"How many entities are there?"
-"What entities exist?"
+"Show me all EMs"
+"List all EMs in the system"
+"How many EMs are there?"
+"What EMs exist?"
 ```
 
-#### 3. getEntityById
-**Description**: Get a specific entity by its ID
+#### 3. getEMById
+**Description**: Get a specific EM by its ID
 **Parameters**:
-- `id` (Long, required) - The entity ID
+- `id` (Long, required) - The EM ID
 **Returns**: `E`
 
 **Example Chat Inputs**:
 ```
-"Show me entity with ID 1"
-"Get entity 5"
-"What is entity number 3?"
-"Fetch the entity with id 2"
+"Show me EM with ID 1"
+"Get EM 5"
+"What is EM number 3?"
+"Fetch the EM with id 2"
 ```
 
-#### 4. getEntityByName
-**Description**: Find an entity by its name
+#### 4. getEMByName
+**Description**: Find an EM by its name
 **Parameters**:
-- `name` (String, required) - The entity name
+- `name` (String, required) - The EM name
 **Returns**: `E`
 
 **Example Chat Inputs**:
 ```
-"Find entity named E1"
-"Get entity E3"
-"Show me the entity called E5"
-"Look up entity E2"
+"Find EM named E1"
+"Get EM E3"
+"Show me the EM called E5"
+"Look up EM E2"
 ```
 
-#### 5. countEntities
-**Description**: Get the total count of entities in the system
+#### 5. countEMs
+**Description**: Get the total count of EMs in the system
 **Parameters**: None
 **Returns**: `long`
 
 **Example Chat Inputs**:
 ```
-"How many entities are there?"
-"Count all entities"
-"What's the total number of entities?"
-"Give me the entity count"
+"How many EMs are there?"
+"Count all EMs"
+"What's the total number of EMs?"
+"Give me the EM count"
 ```
 
 ---
@@ -226,22 +230,22 @@ public class TimelineAIService {
 "Fetch SM 10"
 ```
 
-#### 7. getStateMachinesForEntity
-**Description**: Get all state machines for a specific entity
+#### 7. getStateMachinesForEM
+**Description**: Get all state machines for a specific EM
 **Parameters**:
-- `entityId` (Long, required) - The entity ID
+- `emId` (Long, required) - The EM ID
 **Returns**: `List<SM>`
 
 **Example Chat Inputs**:
 ```
 "What state machines does E1 have?"
-"Show SMs for entity 1"
+"Show SMs for EM 1"
 "List all state machines belonging to E3"
-"Get the SMs of entity 5"
+"Get the SMs of EM 5"
 ```
 
 #### 8. getAllStateMachines
-**Description**: Get all state machines across all entities
+**Description**: Get all state machines across all EMs
 **Parameters**: None
 **Returns**: `List<SM>`
 
@@ -254,16 +258,16 @@ public class TimelineAIService {
 ```
 
 #### 9. getActiveStateMachinesAt
-**Description**: Get state machines active at a specific timestamp for an entity
+**Description**: Get state machines active at a specific timestamp for an EM
 **Parameters**:
-- `entityId` (Long, required) - The entity ID
+- `emId` (Long, required) - The EM ID
 - `timestamp` (String, required) - ISO-8601 timestamp
 **Returns**: `List<SM>`
 
 **Example Chat Inputs**:
 ```
 "What SM was active for E1 at 2026-01-02T10:30:00Z?"
-"Which state machine was running for entity 2 at 19:15?"
+"Which state machine was running for EM 2 at 19:15?"
 "Show active SMs for E3 at the current time"
 "Find the SM that was active for E1 five minutes ago"
 ```
@@ -358,27 +362,27 @@ public class TimelineAIService {
 
 ### Create Tools
 
-#### 16. createEntity
-**Description**: Create a new entity. Optionally specify time bounds.
+#### 16. createEM
+**Description**: Create a new EM. Optionally specify time bounds.
 **Parameters**:
-- `name` (String, required) - The entity name
+- `name` (String, required) - The EM name
 - `startTime` (String, optional) - ISO-8601 start time
 - `endTime` (String, optional) - ISO-8601 end time
 **Returns**: `E`
-**Notes**: If SMs are added later, entity bounds auto-expand to cover them.
+**Notes**: If SMs are added later, EM bounds auto-expand to cover them.
 
 **Example Chat Inputs**:
 ```
-"Create a new entity called E9"
-"Add entity named TestEntity"
-"Make a new entity E10 starting at 2026-01-02T10:00:00Z"
-"Create entity Production with start time 09:00 and end time 17:00"
+"Create a new EM called E9"
+"Add EM named TestEM"
+"Make a new EM E10 starting at 2026-01-02T10:00:00Z"
+"Create EM Production with start time 09:00 and end time 17:00"
 ```
 
 #### 17. createStateMachine
-**Description**: Create a new SM for an entity. SMs must be non-overlapping and contiguous.
+**Description**: Create a new SM for an EM. SMs must be non-overlapping and contiguous.
 **Parameters**:
-- `entityId` (Long, required) - The entity ID
+- `emId` (Long, required) - The EM ID
 - `name` (String, required) - The SM name
 - `startTime` (String, required) - ISO-8601 start time
 - `endTime` (String, required) - ISO-8601 end time
@@ -387,9 +391,9 @@ public class TimelineAIService {
 **Example Chat Inputs**:
 ```
 "Create SM for E1 from 2026-01-02T10:00:00Z to 2026-01-02T10:15:00Z"
-"Add a state machine to entity 5 called SM_Test from 11:00 to 11:30"
+"Add a state machine to EM 5 called SM_Test from 11:00 to 11:30"
 "Make a new SM named Processing for E3 starting at 14:00 ending at 14:20"
-"Create state machine for entity 2 from now until 30 minutes from now"
+"Create state machine for EM 2 from now until 30 minutes from now"
 ```
 
 #### 18. createConcurrentMode
@@ -413,10 +417,10 @@ public class TimelineAIService {
 
 ### Update Tools
 
-#### 19. updateEntity
-**Description**: Update an entity's name and/or time bounds. Time bounds must contain all SMs.
+#### 19. updateEM
+**Description**: Update an EM's name and/or time bounds. Time bounds must contain all SMs.
 **Parameters**:
-- `id` (Long, required) - The entity ID
+- `id` (Long, required) - The EM ID
 - `name` (String, optional) - New name (null to keep current)
 - `startTime` (String, optional) - New start time (null to keep current)
 - `endTime` (String, optional) - New end time (null to keep current)
@@ -424,10 +428,10 @@ public class TimelineAIService {
 
 **Example Chat Inputs**:
 ```
-"Rename entity 1 to ProductionLine"
-"Update E3's name to TestEntity"
-"Change entity 5's end time to 2026-01-02T18:00:00Z"
-"Update entity 2 with name 'MainProcess' and extend end time by 1 hour"
+"Rename EM 1 to ProductionLine"
+"Update E3's name to TestEM"
+"Change EM 5's end time to 2026-01-02T18:00:00Z"
+"Update EM 2 with name 'MainProcess' and extend end time by 1 hour"
 ```
 
 #### 20. updateStateMachine
@@ -468,18 +472,18 @@ public class TimelineAIService {
 
 ### Delete Tools
 
-#### 22. deleteEntity
-**Description**: Delete an entity and all its state machines and concurrent modes
+#### 22. deleteEM
+**Description**: Delete an EM and all its state machines and concurrent modes
 **Parameters**:
-- `id` (Long, required) - The entity ID
+- `id` (Long, required) - The EM ID
 **Returns**: Success message
 
 **Example Chat Inputs**:
 ```
-"Delete entity 5"
-"Remove entity E3"
-"Delete the entity with ID 8"
-"Destroy entity 2 and all its data"
+"Delete EM 5"
+"Remove EM E3"
+"Delete the EM with ID 8"
+"Destroy EM 2 and all its data"
 ```
 
 #### 23. deleteStateMachine
@@ -516,12 +520,12 @@ public class TimelineAIService {
 
 ### Simple Query Flow
 
-**User**: "How many entities are there?"
+**User**: "How many EMs are there?"
 
 **LLM Actions**:
-1. Calls `countEntities()` → Returns `8`
+1. Calls `countEMs()` → Returns `8`
 
-**Response**: "There are 8 entities in the system."
+**Response**: "There are 8 EMs in the system."
 
 ---
 
@@ -530,14 +534,14 @@ public class TimelineAIService {
 **User**: "Show me E1"
 
 **LLM Actions**:
-1. Calls `getEntityByName("E1")` → Returns entity details
+1. Calls `getEMByName("E1")` → Returns EM details
 
 **Response**: "E1 (ID: 1) runs from 2026-01-02T10:00:00Z to 2026-01-02T10:45:00Z"
 
 **User**: "What SMs does it have?"
 
 **LLM Actions** (knows "it" = E1 from history):
-1. Calls `getStateMachinesForEntity(1)` → Returns 3 SMs
+1. Calls `getStateMachinesForEM(1)` → Returns 3 SMs
 
 **Response**: "E1 has 3 state machines: SM1, SM2, and SM3..."
 
@@ -553,24 +557,24 @@ public class TimelineAIService {
 
 ### Multi-Step Creation
 
-**User**: "Create a new entity E9 and add a state machine to it"
+**User**: "Create a new EM E9 and add a state machine to it"
 
 **LLM Actions**:
 1. Calls `getCurrentDateTime()` → Gets current time as reference
-2. Calls `createEntity("E9")` → Returns E with id=9
+2. Calls `createEM("E9")` → Returns E with id=9
 3. Calls `createStateMachine(9, "SM1", startTime, endTime)` → Returns SM
 
-**Response**: "I've created entity E9 with ID 9 and added SM1 to it running from..."
+**Response**: "I've created EM E9 with ID 9 and added SM1 to it running from..."
 
 ---
 
 ### Complex Query
 
-**User**: "Which entity has the most state machines?"
+**User**: "Which EM has the most state machines?"
 
 **LLM Actions**:
-1. Calls `getAllEntities()` → Returns all entities
-2. For each entity, calls `getStateMachinesForEntity(entityId)` → Counts SMs
+1. Calls `getAllEMs()` → Returns all EMs
+2. For each EM, calls `getStateMachinesForEM(emId)` → Counts SMs
 
 **Response**: "E3 has the most state machines with 5 SMs, followed by E1 with 3 SMs..."
 
@@ -593,15 +597,15 @@ public class TimelineAIService {
 **User**: "Rename E1 to MainProduction"
 
 **LLM Actions**:
-1. Calls `getEntityByName("E1")` → Gets entity ID
-2. Calls `updateEntity(1, "MainProduction", null, null)` → Updates name
+1. Calls `getEMByName("E1")` → Gets EM ID
+2. Calls `updateEM(1, "MainProduction", null, null)` → Updates name
 
-**Response**: "Entity E1 has been renamed to MainProduction."
+**Response**: "EM E1 has been renamed to MainProduction."
 
 **User**: "Show me its current state"
 
 **LLM Actions**:
-1. Calls `getEntityById(1)` → Returns updated entity
+1. Calls `getEMById(1)` → Returns updated EM
 
 **Response**: "MainProduction (ID: 1) runs from..."
 
@@ -655,10 +659,10 @@ public class TimelineAIService {
 All tools log their invocation and results:
 
 ```
-INFO  c.k.t.ai.TimelineTools - Tool invoked: getAllEntities
-INFO  c.k.t.ai.TimelineTools - getAllEntities returning 8 entities
-INFO  c.k.t.ai.TimelineTools - Tool invoked: getStateMachinesForEntity(entityId=1)
-INFO  c.k.t.ai.TimelineTools - getStateMachinesForEntity returning 3 SMs
+INFO  c.k.t.ai.TimelineTools - Tool invoked: getAllEMs
+INFO  c.k.t.ai.TimelineTools - getAllEMs returning 8 EMs
+INFO  c.k.t.ai.TimelineTools - Tool invoked: getStateMachinesForEM(emId=1)
+INFO  c.k.t.ai.TimelineTools - getStateMachinesForEM returning 3 SMs
 ```
 
 Enable DEBUG logging for more detail:
@@ -669,3 +673,4 @@ logging:
     org.springframework.ai: DEBUG
     com.kk.timeline.ai: DEBUG
 ```
+
