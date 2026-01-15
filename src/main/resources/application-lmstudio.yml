@@ -9,12 +9,15 @@ spring:
       base-url: http://127.0.0.1:1234
       chat:
         options:
-          #          model: ${LMSTUDIO_MODEL:liquid/lfm2.5-1.2b}
           #          model: ${LMSTUDIO_MODEL:openai/gpt-oss-20b}
           #          model: ${LMSTUDIO_MODEL:qwen/qwen2.5-coder-14b}
           #          model: ${LMSTUDIO_MODEL:unsloth/functiongemma-270m-it}
-          model: ${LMSTUDIO_MODEL:lmstudio-community/functiongemma-270m-it}
+          #          model: ${LMSTUDIO_MODEL:lmstudio-community/functiongemma-270m-it}
+          #          model: ${LMSTUDIO_MODEL:nemotron-3-nano-30b-a3b}
+          model: ${LMSTUDIO_MODEL:liquid/lfm2.5-1.2b}
           #          model: ${LMSTUDIO_MODEL:functionary-small-v2.5}
+          # Use low temperature for more deterministic tool calling
+          # Small models need low temperature to reliably select correct tools
           temperature: 0.3
           max-tokens: 5000
 
