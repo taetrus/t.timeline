@@ -14,13 +14,14 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Generates live timeline data (EMs, SMs, CMs) and streams events via SSE.
- * Uses compressed time with configurable speed multiplier.
+ * Supports concurrent EM generation with compressed time and configurable speed multiplier.
  */
 @Service
 @Slf4j
@@ -29,7 +30,7 @@ public class LiveTimelineGenerator {
     private final TimelineService timelineService;
     private final ObjectMapper objectMapper;
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(10);
     private final Random random = new Random();
 
     // Generation state
@@ -38,22 +39,47 @@ public class LiveTimelineGenerator {
     private final AtomicInteger generatedEMCount = new AtomicInteger(0);
     private final List<Long> liveGeneratedEMIds = new CopyOnWriteArrayList<>();
 
-    // Current generation context
-    private volatile EM currentEM;
-    private volatile SM currentSM;
-    private volatile CM currentCM;
-    private volatile Instant simulatedTime;
-    private volatile int smCountForCurrentEM;
-    private volatile int currentSMIndex;
-    private volatile ScheduledFuture<?> currentTask;
+    // Concurrent generation contexts - one per active EM
+    private final Map<Long, GenerationContext> activeContexts = new ConcurrentHashMap<>();
 
-    // Configuration
-    private static final int MIN_SM_DURATION_MINUTES = 5;
-    private static final int MAX_SM_DURATION_MINUTES = 12;
-    private static final int MIN_SMS_PER_EM = 3;
+    // EM spawning control
+    private volatile ScheduledFuture<?> emSpawnerTask;
+
+    // Configuration - FAST for testing (seconds, not minutes)
+    private static final int MIN_SM_DURATION_SECONDS = 5;
+    private static final int MAX_SM_DURATION_SECONDS = 15;
+    private static final int MIN_SMS_PER_EM = 2;
     private static final int MAX_SMS_PER_EM = 4;
     private static final double CM_PROBABILITY = 0.7; // 70% chance to create CM
     private static final double CM_EXTEND_PROBABILITY = 0.3; // 30% chance CM extends beyond SM
+    private static final int NEW_EM_INTERVAL_SECONDS = 8; // Start new EM every 8 seconds
+
+    /**
+     * Context for tracking generation state of a single EM.
+     */
+    private static class GenerationContext {
+        EM em;
+        SM currentSM;
+        CM currentCM;
+        Instant simulatedTime;
+        int totalSMCount;
+        int currentSMIndex;
+        List<ScheduledFuture<?>> pendingTasks = new CopyOnWriteArrayList<>();
+
+        GenerationContext(EM em, Instant startTime, int smCount) {
+            this.em = em;
+            this.simulatedTime = startTime;
+            this.totalSMCount = smCount;
+            this.currentSMIndex = 0;
+        }
+
+        void cancelAllTasks() {
+            for (ScheduledFuture<?> task : pendingTasks) {
+                task.cancel(false);
+            }
+            pendingTasks.clear();
+        }
+    }
 
     public LiveTimelineGenerator(TimelineService timelineService, ObjectMapper objectMapper) {
         this.timelineService = timelineService;
@@ -83,13 +109,15 @@ public class LiveTimelineGenerator {
         log.info("New SSE subscriber connected. Total subscribers: {}", emitters.size());
 
         // Send current status to new subscriber
-        sendEvent(emitter, LiveEvent.generationStarted(speedMultiplier));
+        if (running) {
+            sendEvent(emitter, LiveEvent.generationStarted(speedMultiplier));
+        }
 
         return emitter;
     }
 
     /**
-     * Start live data generation.
+     * Start live data generation with concurrent EMs.
      */
     public synchronized LiveStatus start() {
         if (running) {
@@ -98,16 +126,21 @@ public class LiveTimelineGenerator {
         }
 
         running = true;
-        log.info("Starting live timeline generation at {}x speed", speedMultiplier);
-
-        // Initialize simulated time to now
-        simulatedTime = Instant.now();
+        log.info("Starting live timeline generation at {}x speed (concurrent mode)", speedMultiplier);
 
         // Broadcast start event
         broadcastEvent(LiveEvent.generationStarted(speedMultiplier));
 
-        // Start the generation cycle
-        scheduleNextAction(this::startNewEM, 0);
+        // Start first EM immediately
+        startNewEM();
+
+        // Schedule periodic EM spawning for concurrent generation
+        long intervalMs = calculateRealDelay(NEW_EM_INTERVAL_SECONDS);
+        emSpawnerTask = scheduler.scheduleAtFixedRate(() -> {
+            if (running) {
+                startNewEM();
+            }
+        }, intervalMs, intervalMs, TimeUnit.MILLISECONDS);
 
         return getStatus();
     }
@@ -124,14 +157,18 @@ public class LiveTimelineGenerator {
         running = false;
         log.info("Stopping live timeline generation");
 
-        // Cancel any scheduled task
-        if (currentTask != null) {
-            currentTask.cancel(false);
-            currentTask = null;
+        // Cancel EM spawner
+        if (emSpawnerTask != null) {
+            emSpawnerTask.cancel(false);
+            emSpawnerTask = null;
         }
 
-        // Finalize any in-progress entities
-        finalizeCurrentEntities();
+        // Cancel all active context tasks and finalize
+        for (GenerationContext ctx : activeContexts.values()) {
+            ctx.cancelAllTasks();
+            finalizeContext(ctx);
+        }
+        activeContexts.clear();
 
         // Broadcast stop event
         broadcastEvent(LiveEvent.generationStopped());
@@ -163,9 +200,7 @@ public class LiveTimelineGenerator {
         // Clear state
         liveGeneratedEMIds.clear();
         generatedEMCount.set(0);
-        currentEM = null;
-        currentSM = null;
-        currentCM = null;
+        activeContexts.clear();
 
         // Broadcast reset event
         broadcastEvent(LiveEvent.generationReset());
@@ -188,13 +223,25 @@ public class LiveTimelineGenerator {
      * Get current generation status.
      */
     public LiveStatus getStatus() {
+        // Get any active EM/SM/CM for status display
+        Long currentEMId = null;
+        Long currentSMId = null;
+        Long currentCMId = null;
+
+        for (GenerationContext ctx : activeContexts.values()) {
+            if (ctx.em != null) currentEMId = ctx.em.getId();
+            if (ctx.currentSM != null) currentSMId = ctx.currentSM.getId();
+            if (ctx.currentCM != null) currentCMId = ctx.currentCM.getId();
+            break; // Just show first active one in status
+        }
+
         return new LiveStatus(
             running,
             speedMultiplier,
             generatedEMCount.get(),
-            currentEM != null ? currentEM.getId() : null,
-            currentSM != null ? currentSM.getId() : null,
-            currentCM != null ? currentCM.getId() : null
+            currentEMId,
+            currentSMId,
+            currentCMId
         );
     }
 
@@ -207,211 +254,201 @@ public class LiveTimelineGenerator {
         int nextEMNumber = findNextEMNumber();
         String emName = "E" + nextEMNumber;
 
-        log.info("Starting new EM: {}", emName);
+        // Initialize simulated time to now
+        Instant emStartTime = Instant.now();
+
+        log.info("Starting new EM: {} at {}", emName, emStartTime);
 
         // Create EM with only start time (no end time yet)
-        currentEM = timelineService.createEM(emName, simulatedTime, null);
-        liveGeneratedEMIds.add(currentEM.getId());
+        EM em = timelineService.createEM(emName, emStartTime, null);
+        liveGeneratedEMIds.add(em.getId());
         generatedEMCount.incrementAndGet();
 
         // Broadcast EM created
-        broadcastEvent(LiveEvent.emCreated(currentEM));
+        broadcastEvent(LiveEvent.emCreated(em));
 
         // Plan SMs for this EM
-        smCountForCurrentEM = MIN_SMS_PER_EM + random.nextInt(MAX_SMS_PER_EM - MIN_SMS_PER_EM + 1);
-        currentSMIndex = 0;
+        int smCount = MIN_SMS_PER_EM + random.nextInt(MAX_SMS_PER_EM - MIN_SMS_PER_EM + 1);
 
-        // Start first SM immediately
-        scheduleNextAction(this::startNewSM, 0);
+        // Create generation context
+        GenerationContext ctx = new GenerationContext(em, emStartTime, smCount);
+        activeContexts.put(em.getId(), ctx);
+
+        // Start first SM immediately (same time as EM)
+        startNewSM(ctx);
     }
 
-    private void startNewSM() {
-        if (!running || currentEM == null) return;
+    private void startNewSM(GenerationContext ctx) {
+        if (!running || ctx.em == null) return;
 
-        currentSMIndex++;
+        ctx.currentSMIndex++;
         int smNumber = findNextSMNumber();
         String smName = "SM" + smNumber;
 
-        // Calculate SM duration (5-12 minutes simulated)
-        int durationMinutes = MIN_SM_DURATION_MINUTES +
-            random.nextInt(MAX_SM_DURATION_MINUTES - MIN_SM_DURATION_MINUTES + 1);
-        long durationSeconds = durationMinutes * 60L + random.nextInt(60);
+        // Calculate SM duration (5-15 seconds for fast testing)
+        int durationSeconds = MIN_SM_DURATION_SECONDS +
+            random.nextInt(MAX_SM_DURATION_SECONDS - MIN_SM_DURATION_SECONDS + 1);
 
-        Instant smStartTime = simulatedTime;
+        Instant smStartTime = ctx.simulatedTime;
         Instant smEndTime = smStartTime.plus(durationSeconds, ChronoUnit.SECONDS);
 
-        log.info("Starting SM: {} [{} - {}] ({}m {}s)",
-            smName, smStartTime, smEndTime, durationMinutes, durationSeconds % 60);
+        log.info("Starting SM: {} for {} [{} - {}] ({}s)",
+            smName, ctx.em.getName(), smStartTime, smEndTime, durationSeconds);
 
         // Create SM
-        currentSM = timelineService.createSM(currentEM.getId(), smName, smStartTime, smEndTime);
+        ctx.currentSM = timelineService.createSM(ctx.em.getId(), smName, smStartTime, smEndTime);
 
         // Broadcast SM created
-        broadcastEvent(LiveEvent.smCreated(currentSM));
+        broadcastEvent(LiveEvent.smCreated(ctx.currentSM));
 
-        // Decide if we should create a CM
-        boolean shouldCreateCM = currentSMIndex > 1 && random.nextDouble() < CM_PROBABILITY;
+        // Decide if we should create a CM (not on first SM)
+        boolean shouldCreateCM = ctx.currentSMIndex > 1 && random.nextDouble() < CM_PROBABILITY;
 
         if (shouldCreateCM) {
-            // Schedule CM creation after a short delay
-            long delayMs = calculateRealDelay(30 + random.nextInt(31)); // 30-60 simulated seconds
-            scheduleNextAction(this::startNewCM, delayMs);
+            // Schedule CM creation after a short delay (1-3 seconds)
+            int cmDelaySeconds = 1 + random.nextInt(3);
+            long delayMs = calculateRealDelay(cmDelaySeconds);
+            ScheduledFuture<?> task = scheduler.schedule(() -> startNewCM(ctx), delayMs, TimeUnit.MILLISECONDS);
+            ctx.pendingTasks.add(task);
         } else {
-            // No CM, just wait for SM to complete
+            // No CM, schedule SM end
             long delayMs = calculateRealDelay(durationSeconds);
-            scheduleNextAction(this::endCurrentSM, delayMs);
+            ScheduledFuture<?> task = scheduler.schedule(() -> endCurrentSM(ctx), delayMs, TimeUnit.MILLISECONDS);
+            ctx.pendingTasks.add(task);
         }
     }
 
-    private void startNewCM() {
-        if (!running || currentSM == null) return;
+    private void startNewCM(GenerationContext ctx) {
+        if (!running || ctx.currentSM == null) return;
 
         int cmNumber = findNextCMNumber();
         String cmName = "CM" + cmNumber;
 
-        // CM starts at current simulated time
-        Instant cmStartTime = simulatedTime;
+        // CM starts at current simulated time (a bit after SM started)
+        Instant cmStartTime = ctx.currentSM.getStartTime().plus(1 + random.nextInt(3), ChronoUnit.SECONDS);
 
         // CM duration: 60-80% of remaining SM time
-        long remainingSmSeconds = ChronoUnit.SECONDS.between(cmStartTime, currentSM.getEndTime());
+        long remainingSmSeconds = ChronoUnit.SECONDS.between(cmStartTime, ctx.currentSM.getEndTime());
+        if (remainingSmSeconds <= 1) {
+            // Not enough time for CM, just wait for SM end
+            long delayMs = calculateRealDelay(ChronoUnit.SECONDS.between(Instant.now(), ctx.currentSM.getEndTime()));
+            ScheduledFuture<?> task = scheduler.schedule(() -> endCurrentSM(ctx), Math.max(0, delayMs), TimeUnit.MILLISECONDS);
+            ctx.pendingTasks.add(task);
+            return;
+        }
+
         double cmPercentage = 0.6 + random.nextDouble() * 0.2;
-        long cmDurationSeconds = (long) (remainingSmSeconds * cmPercentage);
+        long cmDurationSeconds = Math.max(2, (long) (remainingSmSeconds * cmPercentage));
 
         // May extend beyond SM
         Instant cmEndTime;
         if (random.nextDouble() < CM_EXTEND_PROBABILITY) {
-            long extensionSeconds = random.nextInt(120);
+            int extensionSeconds = 2 + random.nextInt(5);
             cmEndTime = cmStartTime.plus(cmDurationSeconds + extensionSeconds, ChronoUnit.SECONDS);
             log.info("CM {} will extend {} seconds beyond SM", cmName, extensionSeconds);
         } else {
             cmEndTime = cmStartTime.plus(cmDurationSeconds, ChronoUnit.SECONDS);
             // Ensure CM doesn't exceed SM end
-            if (cmEndTime.isAfter(currentSM.getEndTime())) {
-                cmEndTime = currentSM.getEndTime().minus(5, ChronoUnit.SECONDS);
+            if (cmEndTime.isAfter(ctx.currentSM.getEndTime())) {
+                cmEndTime = ctx.currentSM.getEndTime().minus(1, ChronoUnit.SECONDS);
             }
         }
 
-        log.info("Starting CM: {} [{} - {}]", cmName, cmStartTime, cmEndTime);
+        log.info("Starting CM: {} for {} [{} - {}]", cmName, ctx.currentSM.getName(), cmStartTime, cmEndTime);
 
         // Create CM
-        currentCM = timelineService.createCM(currentSM.getId(), cmName, cmStartTime, cmEndTime);
+        ctx.currentCM = timelineService.createCM(ctx.currentSM.getId(), cmName, cmStartTime, cmEndTime);
 
         // Broadcast CM created
-        broadcastEvent(LiveEvent.cmCreated(currentCM));
+        broadcastEvent(LiveEvent.cmCreated(ctx.currentCM));
 
-        // Schedule CM end (or SM end if CM ends after SM)
-        long cmDurationMs = calculateRealDelay(ChronoUnit.SECONDS.between(cmStartTime, cmEndTime));
-        long smRemainingMs = calculateRealDelay(ChronoUnit.SECONDS.between(cmStartTime, currentSM.getEndTime()));
-
-        if (cmDurationMs < smRemainingMs) {
-            // CM ends before SM
-            scheduleNextAction(() -> {
-                endCurrentCM();
-                // Wait for remaining SM time
-                long remainingMs = smRemainingMs - cmDurationMs;
-                scheduleNextAction(this::endCurrentSM, remainingMs);
-            }, cmDurationMs);
-        } else {
-            // SM ends before or with CM
-            scheduleNextAction(() -> {
-                endCurrentSM();
-                // If CM extends beyond, schedule its end
-                if (cmDurationMs > smRemainingMs) {
-                    long remainingMs = cmDurationMs - smRemainingMs;
-                    scheduleNextAction(this::endCurrentCM, remainingMs);
-                } else {
-                    endCurrentCM();
-                }
-            }, smRemainingMs);
-        }
+        // Schedule SM end (which will also handle CM completion)
+        long smRemainingMs = calculateRealDelay(ChronoUnit.SECONDS.between(Instant.now(), ctx.currentSM.getEndTime()));
+        ScheduledFuture<?> task = scheduler.schedule(() -> {
+            endCurrentCM(ctx);
+            endCurrentSM(ctx);
+        }, Math.max(0, smRemainingMs), TimeUnit.MILLISECONDS);
+        ctx.pendingTasks.add(task);
     }
 
-    private void endCurrentCM() {
-        if (currentCM == null) return;
+    private void endCurrentCM(GenerationContext ctx) {
+        if (ctx.currentCM == null) return;
 
-        log.info("Ending CM: {}", currentCM.getName());
-
-        // Update simulated time
-        simulatedTime = currentCM.getEndTime();
+        log.info("Ending CM: {}", ctx.currentCM.getName());
 
         // CM is already complete (endTime was set at creation)
-        // Just broadcast update for any UI animations
-        broadcastEvent(LiveEvent.cmUpdated(currentCM));
+        // Broadcast update for UI
+        broadcastEvent(LiveEvent.cmUpdated(ctx.currentCM));
 
-        currentCM = null;
+        ctx.currentCM = null;
     }
 
-    private void endCurrentSM() {
-        if (!running || currentSM == null) return;
+    private void endCurrentSM(GenerationContext ctx) {
+        if (!running || ctx.currentSM == null) return;
 
-        log.info("Ending SM: {}", currentSM.getName());
+        log.info("Ending SM: {}", ctx.currentSM.getName());
 
         // Update simulated time
-        simulatedTime = currentSM.getEndTime();
+        ctx.simulatedTime = ctx.currentSM.getEndTime();
 
         // Broadcast SM updated (completed)
-        broadcastEvent(LiveEvent.smUpdated(currentSM));
+        broadcastEvent(LiveEvent.smUpdated(ctx.currentSM));
 
-        currentSM = null;
+        ctx.currentSM = null;
 
         // Check if we need more SMs for this EM
-        if (currentSMIndex < smCountForCurrentEM) {
+        if (ctx.currentSMIndex < ctx.totalSMCount) {
             // Start next SM immediately
-            scheduleNextAction(this::startNewSM, 0);
+            startNewSM(ctx);
         } else {
             // All SMs done, end the EM
-            scheduleNextAction(this::endCurrentEM, 0);
+            endEM(ctx);
         }
     }
 
-    private void endCurrentEM() {
-        if (!running || currentEM == null) return;
+    private void endEM(GenerationContext ctx) {
+        if (ctx.em == null) return;
 
-        log.info("Ending EM: {} (had {} SMs)", currentEM.getName(), smCountForCurrentEM);
+        log.info("Ending EM: {} (had {} SMs)", ctx.em.getName(), ctx.totalSMCount);
 
-        // Update EM's end time (TimelineService recalculates from SMs)
-        currentEM = timelineService.updateEM(currentEM.getId(), null, null, simulatedTime);
+        // Update EM's end time
+        ctx.em = timelineService.updateEM(ctx.em.getId(), null, null, ctx.simulatedTime);
 
         // Broadcast EM updated
-        broadcastEvent(LiveEvent.emUpdated(currentEM));
+        broadcastEvent(LiveEvent.emUpdated(ctx.em));
 
-        currentEM = null;
-        currentSM = null;
-        currentCM = null;
-
-        // Start next EM after a short pause
-        long pauseMs = calculateRealDelay(60); // 60 simulated seconds between EMs
-        scheduleNextAction(this::startNewEM, pauseMs);
+        // Remove context from active map
+        activeContexts.remove(ctx.em.getId());
     }
 
-    private void finalizeCurrentEntities() {
+    private void finalizeContext(GenerationContext ctx) {
         // Finalize any in-progress entities when stopping
-        if (currentCM != null) {
-            log.info("Finalizing CM: {}", currentCM.getName());
-            currentCM = null;
+        if (ctx.currentCM != null) {
+            log.info("Finalizing CM: {}", ctx.currentCM.getName());
+            ctx.currentCM = null;
         }
 
-        if (currentSM != null) {
-            log.info("Finalizing SM: {}", currentSM.getName());
-            currentSM = null;
+        if (ctx.currentSM != null) {
+            log.info("Finalizing SM: {}", ctx.currentSM.getName());
+            ctx.currentSM = null;
         }
 
-        if (currentEM != null) {
-            log.info("Finalizing EM: {}", currentEM.getName());
+        if (ctx.em != null) {
+            log.info("Finalizing EM: {}", ctx.em.getName());
             // Update EM end time to current simulated time
             try {
-                currentEM = timelineService.updateEM(currentEM.getId(), null, null, simulatedTime);
-                broadcastEvent(LiveEvent.emUpdated(currentEM));
+                ctx.em = timelineService.updateEM(ctx.em.getId(), null, null, ctx.simulatedTime);
+                broadcastEvent(LiveEvent.emUpdated(ctx.em));
             } catch (Exception e) {
                 log.warn("Failed to finalize EM: {}", e.getMessage());
             }
-            currentEM = null;
+            ctx.em = null;
         }
     }
 
     // ============ Utility Methods ============
 
-    private int findNextEMNumber() {
+    private synchronized int findNextEMNumber() {
         // Find highest existing EM number and increment
         List<EM> ems = timelineService.getAllEMs();
         int maxNumber = 0;
@@ -427,7 +464,7 @@ public class LiveTimelineGenerator {
         return maxNumber + 1;
     }
 
-    private int findNextSMNumber() {
+    private synchronized int findNextSMNumber() {
         List<SM> sms = timelineService.getAllSMs();
         int maxNumber = 0;
         for (SM sm : sms) {
@@ -442,7 +479,7 @@ public class LiveTimelineGenerator {
         return maxNumber + 1;
     }
 
-    private int findNextCMNumber() {
+    private synchronized int findNextCMNumber() {
         List<CM> cms = timelineService.getAllCMs();
         int maxNumber = 0;
         for (CM cm : cms) {
@@ -460,18 +497,6 @@ public class LiveTimelineGenerator {
     private long calculateRealDelay(long simulatedSeconds) {
         // Convert simulated seconds to real milliseconds based on speed multiplier
         return (long) ((simulatedSeconds * 1000) / speedMultiplier);
-    }
-
-    private void scheduleNextAction(Runnable action, long delayMs) {
-        if (!running) return;
-
-        currentTask = scheduler.schedule(() -> {
-            try {
-                action.run();
-            } catch (Exception e) {
-                log.error("Error in generation task: {}", e.getMessage(), e);
-            }
-        }, delayMs, TimeUnit.MILLISECONDS);
     }
 
     // ============ Event Broadcasting ============

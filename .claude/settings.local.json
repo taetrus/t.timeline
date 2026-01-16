@@ -21,5 +21,8 @@
       "mcp__plugin_serena_serena__search_for_pattern",
       "mcp__plugin_serena_serena__get_symbols_overview"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "github"
+  ]
 }
