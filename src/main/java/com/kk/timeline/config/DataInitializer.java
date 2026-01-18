@@ -74,7 +74,7 @@ public class DataInitializer implements CommandLineRunner {
         Instant emEnd = emStart.plus(totalDurationSeconds, ChronoUnit.SECONDS);
 
         // Create EM with time bounds
-        EM em = emRepository.save(new EM("E" + emNumber, emStart, emEnd));
+        EM em = emRepository.save(new EM("EM" + emNumber, emStart, emEnd));
         log.info("Created EM: {} [{} to {}]", em.getName(), emStart, emEnd);
 
         currentTime = emStart;
