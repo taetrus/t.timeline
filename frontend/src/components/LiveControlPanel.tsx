@@ -32,77 +32,74 @@ export function LiveControlPanel({
         </div>
       </div>
 
-      <div className="live-controls">
-        <button
-          className="control-btn start-btn"
-          onClick={onStart}
-          disabled={disabled || isRunning}
-          title="Start generating live timeline data"
-        >
-          <span className="btn-icon">&#9658;</span>
-          Start
-        </button>
+      <div className="live-control-row">
+        <div className="live-controls">
+          <button
+            className="control-btn start-btn"
+            onClick={onStart}
+            disabled={disabled || isRunning}
+            title="Start generating live timeline data"
+          >
+            <span className="btn-icon">&#9658;</span>
+            Start
+          </button>
 
-        <button
-          className="control-btn stop-btn"
-          onClick={onStop}
-          disabled={disabled || !isRunning}
-          title="Stop generating live data"
-        >
-          <span className="btn-icon">&#9632;</span>
-          Stop
-        </button>
+          <button
+            className="control-btn stop-btn"
+            onClick={onStop}
+            disabled={disabled || !isRunning}
+            title="Stop generating live data"
+          >
+            <span className="btn-icon">&#9632;</span>
+            Stop
+          </button>
 
-        <button
-          className="control-btn reset-btn"
-          onClick={onReset}
-          disabled={disabled}
-          title="Reset and delete all live-generated data"
-        >
-          <span className="btn-icon">&#8634;</span>
-          Reset
-        </button>
-      </div>
-
-      <div className="speed-control">
-        <label htmlFor="speed-slider">
-          Speed: <span className="speed-value">{speedMultiplier}x</span>
-        </label>
-        <input
-          id="speed-slider"
-          type="range"
-          min="1"
-          max="50"
-          step="1"
-          value={speedMultiplier}
-          onChange={(e) => onSpeedChange(Number(e.target.value))}
-          disabled={disabled}
-          className="speed-slider"
-        />
-        <div className="speed-labels">
-          <span>1x</span>
-          <span>25x</span>
-          <span>50x</span>
+          <button
+            className="control-btn reset-btn"
+            onClick={onReset}
+            disabled={disabled}
+            title="Reset and delete all live-generated data"
+          >
+            <span className="btn-icon">&#8634;</span>
+            Reset
+          </button>
         </div>
-      </div>
 
-      <div className="live-stats">
-        <div className="stat">
-          <span className="stat-label">Generated EMs:</span>
-          <span className="stat-value">{generatedCount}</span>
+        <div className="speed-control">
+          <label htmlFor="speed-slider">
+            Speed: <span className="speed-value">{speedMultiplier}x</span>
+          </label>
+          <input
+            id="speed-slider"
+            type="range"
+            min="1"
+            max="50"
+            step="1"
+            value={speedMultiplier}
+            onChange={(e) => onSpeedChange(Number(e.target.value))}
+            disabled={disabled}
+            className="speed-slider"
+          />
         </div>
-        {status?.currentEMId && (
+
+        <div className="live-stats">
           <div className="stat">
-            <span className="stat-label">Current EM:</span>
-            <span className="stat-value">#{status.currentEMId}</span>
+            <span className="stat-label">EMs:</span>
+            <span className="stat-value">{generatedCount}</span>
           </div>
-        )}
-        {status?.currentSMId && (
-          <div className="stat">
-            <span className="stat-label">Current SM:</span>
-            <span className="stat-value">#{status.currentSMId}</span>
-          </div>
-        )}
+          {status?.currentEMId && (
+            <div className="stat">
+              <span className="stat-label">EM:</span>
+              <span className="stat-value">#{status.currentEMId}</span>
+            </div>
+          )}
+          {status?.currentSMId && (
+            <div className="stat">
+              <span className="stat-label">SM:</span>
+              <span className="stat-value">#{status.currentSMId}</span>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

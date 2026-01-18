@@ -25,6 +25,10 @@ const ChatPanel = ({ messages, onSendMessage, onClearChat, onModelChange }: Chat
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    submitMessage();
+  };
+
+  const submitMessage = async () => {
     if (!input.trim() || isLoading) return;
 
     const message = input.trim();
@@ -35,6 +39,14 @@ const ChatPanel = ({ messages, onSendMessage, onClearChat, onModelChange }: Chat
       await onSendMessage(message);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Ctrl+Enter or Cmd+Enter to send
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      submitMessage();
     }
   };
 
@@ -103,21 +115,24 @@ const ChatPanel = ({ messages, onSendMessage, onClearChat, onModelChange }: Chat
       </div>
 
       <form className="chat-input-form" onSubmit={handleSubmit}>
-        <input
-          type="text"
-          className="chat-input"
-          placeholder="Ask me anything about your timeline..."
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          disabled={isLoading}
-        />
-        <button
-          type="submit"
-          className="chat-send-button"
-          disabled={!input.trim() || isLoading}
-        >
-          Send
-        </button>
+        <div className="chat-input-container">
+          <textarea
+            className="chat-input"
+            placeholder="Ask me anything about your timeline... (Ctrl+Enter to send)"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={handleKeyDown}
+            disabled={isLoading}
+            rows={3}
+          />
+          <button
+            type="submit"
+            className="chat-send-button"
+            disabled={!input.trim() || isLoading}
+          >
+            Send
+          </button>
+        </div>
       </form>
     </div>
   );

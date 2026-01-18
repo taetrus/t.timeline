@@ -29,16 +29,19 @@ public class TimelineTools {
 
     @Tool(
         name = "getCurrentDateTime",
-        description = "Get the current server date and time. Use this to know what the current date is. The year 2026 is correct - this is the actual current year."
+        description = "Get the current server date and time in local timezone. Use this to know what the current date is. The year 2026 is correct - this is the actual current year."
     )
     public String getCurrentDateTime() {
         log.info("Tool invoked: getCurrentDateTime");
         Instant now = Instant.now();
-        String isoFormat = now.toString();
-        String humanReadable = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy 'at' HH:mm:ss z")
-            .withZone(ZoneOffset.UTC)
+        java.time.ZoneId localZone = java.time.ZoneId.systemDefault();
+        String humanReadable = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy 'at' HH:mm:ss")
+            .withZone(localZone)
             .format(now);
-        String result = "Current date and time (UTC): " + isoFormat + " (" + humanReadable + ")";
+        String timeOnly = DateTimeFormatter.ofPattern("HH:mm:ss")
+            .withZone(localZone)
+            .format(now);
+        String result = "Current local time: " + timeOnly + " (" + humanReadable + ")";
         log.info("getCurrentDateTime returning: {}", result);
         return result;
     }

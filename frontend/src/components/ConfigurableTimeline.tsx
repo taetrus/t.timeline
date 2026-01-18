@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { EM, TimelineConfig, DEFAULT_TIMELINE_CONFIG } from '../types';
 import './TimelineGraph.css';
 
@@ -120,9 +120,11 @@ const generateTicks = (
 
     let label: string | undefined;
     if (isMajor) {
-      const hours = time.getUTCHours().toString().padStart(2, '0');
-      const minutes = time.getUTCMinutes().toString().padStart(2, '0');
-      label = `${hours}:${minutes}`;
+      label = time.toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
     }
 
     ticks.push({ time, position, isMajor, label });
@@ -146,8 +148,38 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
     time: null,
     xPosition: 0,
   });
+  const [containerWidth, setContainerWidth] = useState<number>(800);
   const svgRef = useRef<SVGSVGElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Measure container width synchronously before paint
+  useLayoutEffect(() => {
+    const updateWidth = () => {
+      if (containerRef.current) {
+        const width = containerRef.current.clientWidth;
+        if (width > 0) {
+          setContainerWidth(width);
+        }
+      }
+    };
+
+    updateWidth();
+
+    // Also observe container size changes
+    const resizeObserver = new ResizeObserver(() => {
+      requestAnimationFrame(updateWidth);
+    });
+    if (containerRef.current) {
+      resizeObserver.observe(containerRef.current);
+    }
+
+    window.addEventListener('resize', updateWidth);
+
+    return () => {
+      window.removeEventListener('resize', updateWidth);
+      resizeObserver.disconnect();
+    };
+  }, []);
 
   // Apply filters to EMs
   const filteredEMs = useMemo(() => {
@@ -276,9 +308,12 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
   const CM_HEIGHT = config.display.cmHeight;
   const LABEL_WIDTH = 100;
   const TIMELINE_START = LABEL_WIDTH + 20;
-  const BASE_SVG_WIDTH = 1200;
+  // Use container width, with minimum of 600px for readability
+  // If containerWidth is 0 (not yet measured), use 100% via CSS
+  const effectiveContainerWidth = containerWidth > 0 ? containerWidth : 800;
+  const BASE_SVG_WIDTH = Math.max(effectiveContainerWidth - 10, 600);
   const SVG_WIDTH = BASE_SVG_WIDTH * config.zoom.level;
-  const GRAPH_WIDTH = SVG_WIDTH - TIMELINE_START - 50;
+  const GRAPH_WIDTH = SVG_WIDTH - TIMELINE_START - 30;
 
   const getXPosition = (time: string, graphWidth: number): number => {
     if (!timelineData) return 0;
@@ -295,7 +330,12 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
 
   const formatTime = (dateStr: string): string => {
     const date = new Date(dateStr);
-    return date.toISOString().split('T')[1].split('.')[0];
+    return date.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
   };
 
   const getTimeFromX = (x: number): Date | null => {
@@ -364,7 +404,12 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
     }
 
     const hitInfo = getHitInfo(x, y);
-    const timeStr = time.toISOString().split('T')[1].split('.')[0];
+    const timeStr = time.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
 
     let delta: string | undefined;
     let deltaMs: number | undefined;
@@ -421,26 +466,18 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
 
   return (
     <div className="timeline-graph" ref={containerRef}>
-      <div className="timeline-header">
-        <div className="timeline-legend">
-          <div className="legend-item">
-            <div className="legend-color" style={{ backgroundColor: config.display.smColor }}></div>
-            <span>SM</span>
-          </div>
-          <div className="legend-item">
-            <div className="legend-color" style={{ backgroundColor: config.display.cmColor }}></div>
-            <span>CM</span>
-          </div>
-        </div>
-      </div>
-
-      <div style={{ overflowX: config.zoom.level > 1 ? 'auto' : 'visible' }}>
+      <div style={{ overflowX: config.zoom.level > 1 ? 'auto' : 'visible', width: '100%' }}>
         <svg
           ref={svgRef}
           className="timeline-svg"
-          width={SVG_WIDTH}
+          width="100%"
           height={filteredEMs.length * ROW_HEIGHT + 100}
-          style={{ cursor: marker.active ? 'crosshair' : 'default' }}
+          style={{
+            cursor: marker.active ? 'crosshair' : 'default',
+            display: 'block'
+          }}
+          viewBox={`0 0 ${SVG_WIDTH} ${filteredEMs.length * ROW_HEIGHT + 100}`}
+          preserveAspectRatio="xMinYMin slice"
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           onDoubleClick={handleDoubleClick}

@@ -5,6 +5,7 @@ import { useLiveFeed } from './hooks/useLiveFeed';
 import ConfigurableTimeline from './components/ConfigurableTimeline';
 import ChatPanel from './components/ChatPanel';
 import LiveControlPanel from './components/LiveControlPanel';
+import Clock from './components/Clock';
 import './App.css';
 
 function App() {
@@ -306,25 +307,41 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Timeline Viewer</h1>
-        <p>Hierarchical tracking with AI Assistant</p>
-        {hasConfigChanges && (
-          <button className="reset-config-btn" onClick={handleResetConfig}>
-            Reset View
-          </button>
-        )}
+        <div className="header-left">
+          <h1>Timeline Viewer</h1>
+          <p>Hierarchical tracking with AI Assistant</p>
+        </div>
+        <div className="header-right">
+          <Clock />
+          {hasConfigChanges && (
+            <button className="reset-config-btn" onClick={handleResetConfig}>
+              Reset View
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="app-content">
         <div className="timeline-section">
-          <LiveControlPanel
-            status={liveStatus}
-            onStart={handleLiveStart}
-            onStop={handleLiveStop}
-            onReset={handleLiveReset}
-            onSpeedChange={handleSpeedChange}
-          />
-          <h2>Timeline Graph</h2>
+          <div className="timeline-toolbar">
+            <LiveControlPanel
+              status={liveStatus}
+              onStart={handleLiveStart}
+              onStop={handleLiveStop}
+              onReset={handleLiveReset}
+              onSpeedChange={handleSpeedChange}
+            />
+            <div className="timeline-legend">
+              <div className="legend-item">
+                <div className="legend-color sm-color"></div>
+                <span>SM</span>
+              </div>
+              <div className="legend-item">
+                <div className="legend-color cm-color"></div>
+                <span>CM</span>
+              </div>
+            </div>
+          </div>
           <ConfigurableTimeline ems={ems} config={timelineConfig} />
         </div>
 

@@ -101,9 +101,11 @@ const generateTicks = (
     // Format label for major ticks
     let label: string | undefined;
     if (isMajor) {
-      const hours = time.getUTCHours().toString().padStart(2, '0');
-      const minutes = time.getUTCMinutes().toString().padStart(2, '0');
-      label = `${hours}:${minutes}`;
+      label = time.toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
     }
 
     ticks.push({ time, position, isMajor, label });
@@ -180,8 +182,12 @@ const TimelineGraph = ({ ems }: TimelineGraphProps) => {
 
   const formatTime = (dateStr: string): string => {
     const date = new Date(dateStr);
-    // Format as HH:MM:SS for minute/hour scale data
-    return date.toISOString().split('T')[1].split('.')[0];
+    return date.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
   };
 
   // Layout constants
@@ -275,7 +281,12 @@ const TimelineGraph = ({ ems }: TimelineGraphProps) => {
     }
 
     const hitInfo = getHitInfo(x, y);
-    const timeStr = time.toISOString().split('T')[1].split('.')[0]; // HH:MM:SS
+    const timeStr = time.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
 
     // Calculate delta if marker is active
     let delta: string | undefined;
