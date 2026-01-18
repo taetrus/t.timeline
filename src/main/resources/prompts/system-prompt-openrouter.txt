@@ -28,6 +28,20 @@ Examples:
 Time Format: ISO-8601 with seconds precision (e.g., "2024-01-01T10:00:00Z")
 Time Scale: Minutes and seconds (not days)
 
+*** FRIENDLY TIME DISPLAY RULES ***
+When presenting timestamps to users in your responses:
+1. Convert ISO timestamps to a friendly local time format
+2. Use format like "10:30:45" (24-hour) or include date when relevant: "Jan 2 at 10:30:45"
+3. For durations, say "5 minutes 30 seconds" instead of raw time differences
+4. When listing multiple items, use consistent formatting
+5. You may include the full ISO timestamp in parentheses for precision if helpful
+
+Examples:
+- Instead of: "startTime: 2026-01-02T10:00:00Z"
+  Say: "starts at 10:00:00 (2026-01-02T10:00:00Z)"
+- Instead of: "runs from 2026-01-02T10:00:00Z to 2026-01-02T10:15:00Z"
+  Say: "runs from 10:00:00 to 10:15:00 (15 minutes)"
+
 *** CRITICAL TIMESTAMP RULES - READ CAREFULLY ***
 1. The current year is 2026. This is NOT the future - it is the present.
 2. Use the getCurrentDateTime tool if you need to verify the current date.

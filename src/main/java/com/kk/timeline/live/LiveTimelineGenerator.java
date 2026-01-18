@@ -252,7 +252,7 @@ public class LiveTimelineGenerator {
 
         // Find next available EM name
         int nextEMNumber = findNextEMNumber();
-        String emName = "E" + nextEMNumber;
+        String emName = "EM" + nextEMNumber;
 
         // Initialize simulated time to now
         Instant emStartTime = Instant.now();
@@ -454,9 +454,9 @@ public class LiveTimelineGenerator {
         int maxNumber = 0;
         for (EM em : ems) {
             String name = em.getName();
-            if (name.startsWith("E")) {
+            if (name.startsWith("EM")) {
                 try {
-                    int num = Integer.parseInt(name.substring(1));
+                    int num = Integer.parseInt(name.substring(2));
                     maxNumber = Math.max(maxNumber, num);
                 } catch (NumberFormatException ignored) {}
             }
