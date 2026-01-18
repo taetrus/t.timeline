@@ -208,24 +208,52 @@ public class TimelineAIService {
 
     /**
      * Parse CONFIG_START/CONFIG_END markers from response and extract config.
+     * Handles markdown formatting (bold, code blocks) that AI models may add.
      */
     private ParsedResponse parseConfigFromResponse(String response) {
-        int startIndex = response.indexOf(CONFIG_START);
-        int endIndex = response.indexOf(CONFIG_END);
+        // Find markers with optional markdown bold formatting (**CONFIG_START** or CONFIG_START)
+        java.util.regex.Pattern startPattern = java.util.regex.Pattern.compile("\\*{0,2}CONFIG_START\\*{0,2}");
+        java.util.regex.Pattern endPattern = java.util.regex.Pattern.compile("\\*{0,2}CONFIG_END\\*{0,2}");
 
-        if (startIndex != -1 && endIndex != -1 && endIndex > startIndex) {
-            String configJson = response.substring(startIndex + CONFIG_START.length(), endIndex).trim();
-            String textBefore = response.substring(0, startIndex).trim();
-            String textAfter = response.substring(endIndex + CONFIG_END.length()).trim();
-            String cleanText = String.join("\n", textBefore, textAfter).trim();
+        java.util.regex.Matcher startMatcher = startPattern.matcher(response);
+        java.util.regex.Matcher endMatcher = endPattern.matcher(response);
 
-            try {
-                TimelineConfigDTO config = objectMapper.readValue(configJson, TimelineConfigDTO.class);
-                log.info("Successfully parsed timeline config from AI response");
-                return new ParsedResponse(cleanText, config);
-            } catch (Exception e) {
-                log.warn("Failed to parse config JSON from response: {}", e.getMessage());
-                return new ParsedResponse(response, null);
+        if (startMatcher.find() && endMatcher.find()) {
+            int startIndex = startMatcher.start();
+            int startEnd = startMatcher.end();
+            int endIndex = endMatcher.start();
+            int endEnd = endMatcher.end();
+
+            if (endIndex > startEnd) {
+                String configJson = response.substring(startEnd, endIndex).trim();
+
+                // Strip markdown code block formatting (```json ... ```)
+                if (configJson.startsWith("```")) {
+                    int firstNewline = configJson.indexOf('\n');
+                    if (firstNewline != -1) {
+                        configJson = configJson.substring(firstNewline + 1);
+                    }
+                }
+                if (configJson.endsWith("```")) {
+                    configJson = configJson.substring(0, configJson.length() - 3);
+                }
+                configJson = configJson.trim();
+
+                String textBefore = response.substring(0, startIndex).trim();
+                String textAfter = response.substring(endEnd).trim();
+                // Remove markdown bold markers from the clean text
+                String cleanText = String.join("\n", textBefore, textAfter).trim()
+                    .replaceAll("\\*{2,}", "");
+
+                try {
+                    TimelineConfigDTO config = objectMapper.readValue(configJson, TimelineConfigDTO.class);
+                    log.info("Successfully parsed timeline config from AI response");
+                    return new ParsedResponse(cleanText, config);
+                } catch (Exception e) {
+                    log.warn("Failed to parse config JSON from response: {}", e.getMessage());
+                    log.debug("Config JSON that failed to parse: {}", configJson);
+                    return new ParsedResponse(response, null);
+                }
             }
         }
 

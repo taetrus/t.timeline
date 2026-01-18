@@ -14,10 +14,10 @@ public record TimelineConfigDTO(
     HighlightConfig highlight
 ) {
     public record DisplayConfig(
-        int entityHeight,
+        int emHeight,
         int smHeight,
         int cmHeight,
-        String entityColor,
+        String emColor,
         String smColor,
         String cmColor,
         boolean showLabels,
@@ -42,10 +42,10 @@ public record TimelineConfigDTO(
     }
 
     public record FilterConfig(
-        List<Long> entityIds,    // null = show all
+        List<Long> emIds,    // null = show all
         List<Long> smIds,
         List<Long> cmIds,
-        List<String> entityNames,
+        List<String> emNames,
         TimeRange timeRange
     ) {
         public static FilterConfig showAll() {
@@ -69,7 +69,7 @@ public record TimelineConfigDTO(
     ) {}
 
     public record HighlightConfig(
-        List<Long> entityIds,
+        List<Long> emIds,
         List<Long> smIds,
         List<Long> cmIds,
         String highlightColor,

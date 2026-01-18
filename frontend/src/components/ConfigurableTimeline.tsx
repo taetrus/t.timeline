@@ -190,11 +190,11 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
       result = result.filter(e => config.filter.emIds!.includes(e.id));
     }
 
-    // Filter by EM names
+    // Filter by EM names (exact match, case-insensitive)
     if (config.filter.emNames && config.filter.emNames.length > 0) {
       const namePatterns = config.filter.emNames.map(n => n.toLowerCase());
       result = result.filter(e =>
-        namePatterns.some(pattern => e.name.toLowerCase().includes(pattern))
+        namePatterns.some(pattern => e.name.toLowerCase() === pattern)
       );
     }
 

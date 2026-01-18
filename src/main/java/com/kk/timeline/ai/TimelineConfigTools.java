@@ -53,20 +53,20 @@ public class TimelineConfigTools {
     }
 
     @Tool(name = "filterTimelineByEntities", description = """
-        Filter the timeline to show only specific entities.
+        Filter the timeline to show only specific EMs (top-level entities).
         Returns a TimelineConfig object that will filter the display.
-        Use this when the user wants to focus on specific entities by ID or name.
+        Use this when the user wants to focus on specific EMs by ID or name.
         """)
     public TimelineConfigDTO filterTimelineByEntities(
-            @ToolParam(description = "List of entity IDs to show (empty list shows all)", required = false) List<Long> entityIds,
-            @ToolParam(description = "List of entity names to filter by (partial match supported)", required = false) List<String> entityNames
+            @ToolParam(description = "List of EM IDs to show (empty list shows all)", required = false) List<Long> emIds,
+            @ToolParam(description = "List of EM names to filter by (e.g., 'EM1', 'EM3')", required = false) List<String> emNames
     ) {
-        log.info("Filtering timeline by entities: ids={}, names={}", entityIds, entityNames);
+        log.info("Filtering timeline by EMs: ids={}, names={}", emIds, emNames);
 
         FilterConfig filter = new FilterConfig(
-                entityIds != null && !entityIds.isEmpty() ? entityIds : null,
+                emIds != null && !emIds.isEmpty() ? emIds : null,
                 null, null,
-                entityNames != null && !entityNames.isEmpty() ? entityNames : null,
+                emNames != null && !emNames.isEmpty() ? emNames : null,
                 null
         );
 
@@ -104,19 +104,19 @@ public class TimelineConfigTools {
 
     @Tool(name = "highlightTimelineElements", description = """
         Highlight specific elements on the timeline.
-        Returns a TimelineConfig object that will highlight specified entities, SMs, or CMs.
+        Returns a TimelineConfig object that will highlight specified EMs, SMs, or CMs.
         Use this when the user wants to draw attention to specific elements.
         """)
     public TimelineConfigDTO highlightTimelineElements(
-            @ToolParam(description = "List of entity IDs to highlight", required = false) List<Long> entityIds,
+            @ToolParam(description = "List of EM IDs to highlight", required = false) List<Long> emIds,
             @ToolParam(description = "List of SM IDs to highlight", required = false) List<Long> smIds,
             @ToolParam(description = "List of CM IDs to highlight", required = false) List<Long> cmIds,
             @ToolParam(description = "Highlight color (hex format)", required = false) String highlightColor
     ) {
-        log.info("Highlighting timeline elements: entities={}, sms={}, cms={}", entityIds, smIds, cmIds);
+        log.info("Highlighting timeline elements: ems={}, sms={}, cms={}", emIds, smIds, cmIds);
 
         HighlightConfig highlight = new HighlightConfig(
-                entityIds != null ? entityIds : List.of(),
+                emIds != null ? emIds : List.of(),
                 smIds != null ? smIds : List.of(),
                 cmIds != null ? cmIds : List.of(),
                 highlightColor != null ? highlightColor : "#ffcc00",
@@ -185,8 +185,8 @@ public class TimelineConfigTools {
             @ToolParam(description = "CM block color") String cmColor,
             @ToolParam(description = "Show labels") boolean showLabels,
             @ToolParam(description = "Zoom level (1.0 = 100%)") double zoomLevel,
-            @ToolParam(description = "Entity IDs to show (null for all)", required = false) List<Long> filterEntityIds,
-            @ToolParam(description = "Entity IDs to highlight", required = false) List<Long> highlightEntityIds
+            @ToolParam(description = "EM IDs to show (null for all)", required = false) List<Long> filterEmIds,
+            @ToolParam(description = "EM IDs to highlight", required = false) List<Long> highlightEmIds
     ) {
         log.info("Creating custom timeline config");
 
@@ -198,7 +198,7 @@ public class TimelineConfigTools {
         );
 
         FilterConfig filter = new FilterConfig(
-                filterEntityIds,
+                filterEmIds,
                 null, null, null, null
         );
 
@@ -208,7 +208,7 @@ public class TimelineConfigTools {
         );
 
         HighlightConfig highlight = new HighlightConfig(
-                highlightEntityIds != null ? highlightEntityIds : List.of(),
+                highlightEmIds != null ? highlightEmIds : List.of(),
                 List.of(), List.of(),
                 "#ffcc00", 0.3
         );
