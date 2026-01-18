@@ -10,8 +10,11 @@ public class RestClientConfig {
 
     @Bean
     public RestTemplateCustomizer restTemplateCustomizer() {
-        return restTemplate -> {
-            restTemplate.getInterceptors().add(new OpenRouterHeaderInterceptor());
-        };
+        return restTemplate -> restTemplate.getInterceptors().add(new OpenRouterHeaderInterceptor());
+    }
+
+    @Bean
+    public RestTemplate restTemplate() {
+        return new RestTemplate();
     }
 }

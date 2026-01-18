@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { EM, TimelineConfig, LiveStatus } from './types';
+import { EM, TimelineConfig, LiveStatus, ModelStatus } from './types';
 
 const API_BASE_URL = '/api';
 
@@ -60,4 +60,22 @@ export const liveApi = {
 
   // SSE stream URL for EventSource
   streamUrl: `${API_BASE_URL}/timeline/live/stream`,
+};
+
+// Model API
+export const modelApi = {
+  getStatus: async (): Promise<ModelStatus> => {
+    const response = await axios.get(`${API_BASE_URL}/models`);
+    return response.data;
+  },
+
+  selectModel: async (modelId: string): Promise<ModelStatus> => {
+    const response = await axios.post(`${API_BASE_URL}/models/select`, { modelId });
+    return response.data;
+  },
+
+  refreshModels: async (): Promise<ModelStatus> => {
+    const response = await axios.post(`${API_BASE_URL}/models/refresh`);
+    return response.data;
+  },
 };

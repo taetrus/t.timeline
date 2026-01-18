@@ -19,6 +19,7 @@ import org.springframework.util.StreamUtils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kk.timeline.dto.TimelineConfigDTO;
+import com.kk.timeline.service.ModelService;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +37,7 @@ public class TimelineAIService {
     private final ChatModel chatModel;
     private final ToolCallbackProvider toolCallbackProvider;
     private final ObjectMapper objectMapper;
+    private final ModelService modelService;
 
     // Config markers
     private static final String CONFIG_START = "CONFIG_START";
@@ -47,9 +49,6 @@ public class TimelineAIService {
     // Configuration
     private static final int MAX_HISTORY_MESSAGES = 20; // Max messages per session (user + assistant pairs)
     private static final long SESSION_TTL_MINUTES = 30; // Session expires after 30 minutes of inactivity
-
-    @Value("${spring.ai.openai.chat.options.model}")
-    private String model;
 
     @Value("${spring.ai.openai.chat.options.temperature:0.2}")
     private Double temperature;
@@ -73,10 +72,12 @@ public class TimelineAIService {
         }
     }
 
-    public TimelineAIService(ChatModel chatModel, ToolCallbackProvider toolCallbackProvider, ObjectMapper objectMapper) {
+    public TimelineAIService(ChatModel chatModel, ToolCallbackProvider toolCallbackProvider,
+                              ObjectMapper objectMapper, ModelService modelService) {
         this.chatModel = chatModel;
         this.toolCallbackProvider = toolCallbackProvider;
         this.objectMapper = objectMapper;
+        this.modelService = modelService;
     }
 
     /**
@@ -99,7 +100,8 @@ public class TimelineAIService {
             // Update last access time
             session.updateLastAccess();
 
-            log.info("Processing chat message for session {}: {}", sessionId, userMessage);
+            log.info("Processing chat message for session {} with model {}: {}",
+                sessionId, modelService.getCurrentModel(), userMessage);
 
             // Build messages: System + History + Current User Message
             List<Message> messages = new ArrayList<>();
@@ -114,7 +116,7 @@ public class TimelineAIService {
 
             // Configure options with tools
             OpenAiChatOptions options = OpenAiChatOptions.builder()
-                .model(model)
+                .model(modelService.getCurrentModel())
                 .temperature(temperature)
                 .maxTokens(maxTokens)
                 .toolCallbacks(toolCallbackProvider.getToolCallbacks())

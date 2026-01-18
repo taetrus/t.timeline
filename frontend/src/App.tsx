@@ -271,6 +271,19 @@ function App() {
     setChatSessionId(undefined);
   };
 
+  const handleModelChange = async (modelId: string) => {
+    console.log('Model changed to:', modelId);
+    // Clear chat history when model changes
+    await handleClearChat();
+    // Add system message about model change
+    setChatMessages([
+      {
+        role: 'assistant',
+        content: `Switched to model: ${modelId}. Chat history cleared.`,
+      },
+    ]);
+  };
+
   if (loading) {
     return (
       <div className="app">
@@ -320,6 +333,7 @@ function App() {
             messages={chatMessages}
             onSendMessage={handleSendMessage}
             onClearChat={handleClearChat}
+            onModelChange={handleModelChange}
           />
         </div>
       </div>

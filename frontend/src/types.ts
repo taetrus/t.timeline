@@ -112,6 +112,21 @@ export interface HighlightConfig {
   dimOpacity: number;  // Opacity for non-highlighted items (0-1)
 }
 
+// Model Selection Types
+
+export interface AvailableModel {
+  id: string;
+  name: string;
+  isFree: boolean;
+  supportsTools: boolean;
+}
+
+export interface ModelStatus {
+  currentModel: string;
+  provider: 'openrouter' | 'lmstudio';
+  availableModels: AvailableModel[];
+}
+
 // Default configuration - Dark theme with amber accents
 export const DEFAULT_TIMELINE_CONFIG: TimelineConfig = {
   display: {

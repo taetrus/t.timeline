@@ -1,14 +1,16 @@
 import { useState, useRef, useEffect } from 'react';
 import { ChatMessage } from '../types';
+import ModelSelector from './ModelSelector';
 import './ChatPanel.css';
 
 interface ChatPanelProps {
   messages: ChatMessage[];
   onSendMessage: (message: string) => void;
   onClearChat?: () => void;
+  onModelChange?: (modelId: string) => void;
 }
 
-const ChatPanel = ({ messages, onSendMessage, onClearChat }: ChatPanelProps) => {
+const ChatPanel = ({ messages, onSendMessage, onClearChat, onModelChange }: ChatPanelProps) => {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -55,6 +57,7 @@ const ChatPanel = ({ messages, onSendMessage, onClearChat }: ChatPanelProps) => 
           )}
         </div>
         <p>Ask questions about your timeline data</p>
+        <ModelSelector onModelChange={onModelChange} />
       </div>
 
       <div className="chat-messages">
