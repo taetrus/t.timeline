@@ -12,6 +12,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.Banner;
 import org.springframework.core.io.Resource;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ import com.kk.timeline.dto.TimelineConfigDTO;
 import com.kk.timeline.service.ModelService;
 
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -88,20 +90,28 @@ public class TimelineAIService {
      */
     public ChatResult chat(String userMessage, String sessionId) {
         try {
+            log.info("[TRACE] chat() called with userMessage={}, sessionId={}", userMessage, sessionId);
+
             // Get or create session
             if (sessionId == null || sessionId.isBlank()) {
                 sessionId = UUID.randomUUID().toString();
                 log.info("Created new chat session: {}", sessionId);
             }
 
+            log.info("[TRACE] About to get/create ChatSession for sessionId={}", sessionId);
             ChatSession session = chatSessions.computeIfAbsent(sessionId,
                 id -> new ChatSession(id, new ArrayList<>(), Instant.now()));
+            log.info("[TRACE] ChatSession obtained, messages count={}", session.getMessages().size());
 
             // Update last access time
             session.updateLastAccess();
+            log.info("[TRACE] Updated last access time");
+
+            String currentModel = modelService.getCurrentModel();
+            log.info("[TRACE] Current model={}", currentModel);
 
             log.info("Processing chat message for session {} with model {}: {}",
-                sessionId, modelService.getCurrentModel(), userMessage);
+                sessionId, currentModel, userMessage);
 
             // Build messages: System + History + Current User Message
             List<Message> messages = new ArrayList<>();
@@ -145,6 +155,16 @@ public class TimelineAIService {
             return new ChatResult(parsed.text(), sessionId, parsed.config());
 
         } catch (Exception e) {
+            // Check if it's a timeout error (can be wrapped in various exception types)
+            Throwable cause = e;
+            while (cause != null) {
+                if (cause instanceof SocketTimeoutException ||
+                    cause.getMessage() != null && cause.getMessage().toLowerCase().contains("timeout")) {
+                    log.warn("AI request timed out for session {}", sessionId);
+                    return new ChatResult("Request timed out. The AI model took too long to respond. Please try again.", sessionId);
+                }
+                cause = cause.getCause();
+            }
             log.error("Error calling AI model with function calling", e);
             return new ChatResult("I encountered an error processing your request: " + e.getMessage(), sessionId);
         }

@@ -16,12 +16,19 @@ export const timelineApi = {
   },
 
   chat: async (message: string, sessionId?: string): Promise<ChatResult> => {
-    const response = await axios.post(`${API_BASE_URL}/ai/chat`, { message, sessionId });
-    return {
-      response: response.data.response,
-      sessionId: response.data.sessionId,
-      config: response.data.config || undefined,
-    };
+    console.log('[DEBUG] api.chat called with:', { message, sessionId });
+    try {
+      const response = await axios.post(`${API_BASE_URL}/ai/chat`, { message, sessionId });
+      console.log('[DEBUG] api.chat response:', response.data);
+      return {
+        response: response.data.response,
+        sessionId: response.data.sessionId,
+        config: response.data.config || undefined,
+      };
+    } catch (error) {
+      console.error('[DEBUG] api.chat ERROR:', error);
+      throw error;
+    }
   },
 
   clearChatSession: async (sessionId: string): Promise<void> => {

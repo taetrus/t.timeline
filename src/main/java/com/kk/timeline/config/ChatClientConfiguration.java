@@ -5,6 +5,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.web.client.RestClientCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.util.StringUtils;
 
 /**
@@ -12,8 +13,23 @@ import org.springframework.util.StringUtils;
  * The ChatModel bean is auto-configured by Spring AI OpenAI starter.
  */
 @Configuration
-@EnableConfigurationProperties(OpenRouterHeadersProperties.class)
+@EnableConfigurationProperties({OpenRouterHeadersProperties.class, AIProperties.class})
 public class ChatClientConfiguration {
+
+    /**
+     * Configure request timeout for AI requests.
+     * This applies to all RestClient instances including Spring AI's internal client.
+     */
+    @Bean
+    public RestClientCustomizer aiRequestTimeoutCustomizer(AIProperties aiProperties) {
+        return restClientBuilder -> {
+            SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+            int timeoutMs = (int) aiProperties.requestTimeout().toMillis();
+            requestFactory.setConnectTimeout(timeoutMs);
+            requestFactory.setReadTimeout(timeoutMs);
+            restClientBuilder.requestFactory(requestFactory);
+        };
+    }
 
     /**
      * OpenRouter requires HTTP-Referer and X-Title headers for usage visibility.

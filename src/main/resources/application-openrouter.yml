@@ -20,3 +20,4 @@ app:
     title: Timeline Viewer
   ai:
     system-prompt-path: classpath:prompts/system-prompt-openrouter.txt
+    request-timeout: 30s  # Timeout for LLM requests (default: 30s)

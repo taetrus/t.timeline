@@ -29,16 +29,23 @@ const ChatPanel = ({ messages, onSendMessage, onClearChat, onModelChange }: Chat
   };
 
   const submitMessage = async () => {
-    if (!input.trim() || isLoading) return;
+    console.log('[DEBUG] ChatPanel.submitMessage called, input:', input, 'isLoading:', isLoading);
+    if (!input.trim() || isLoading) {
+      console.log('[DEBUG] Returning early - input empty:', !input.trim(), 'isLoading:', isLoading);
+      return;
+    }
 
     const message = input.trim();
     setInput('');
     setIsLoading(true);
+    console.log('[DEBUG] Calling onSendMessage with:', message);
 
     try {
       await onSendMessage(message);
+      console.log('[DEBUG] onSendMessage completed');
     } finally {
       setIsLoading(false);
+      console.log('[DEBUG] isLoading set to false');
     }
   };
 

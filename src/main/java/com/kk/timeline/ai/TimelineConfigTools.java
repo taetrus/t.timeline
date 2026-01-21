@@ -9,6 +9,11 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /**
@@ -83,14 +88,19 @@ public class TimelineConfigTools {
         Filter the timeline to show only events within a specific time range.
         Returns a TimelineConfig object that will filter by time.
         Use this when the user wants to focus on a specific time period.
+        Accepts flexible time formats: ISO-8601, or local time like '10:30', '10:30:00', '14:45'.
         """)
     public TimelineConfigDTO filterTimelineByTimeRange(
-            @ToolParam(description = "Start time in ISO-8601 format (e.g., '2024-01-01T10:00:00Z')") String startTime,
-            @ToolParam(description = "End time in ISO-8601 format (e.g., '2024-01-01T11:00:00Z')") String endTime
+            @ToolParam(description = "Start time - accepts ISO-8601 (e.g., '2024-01-01T10:00:00Z') or local time (e.g., '10:30', '10:30:00')") String startTime,
+            @ToolParam(description = "End time - accepts ISO-8601 (e.g., '2024-01-01T11:00:00Z') or local time (e.g., '11:30', '11:30:00')") String endTime
     ) {
-        log.info("Filtering timeline by time range: {} to {}", startTime, endTime);
+        String parsedStart = parseFlexibleTime(startTime);
+        String parsedEnd = parseFlexibleTime(endTime);
 
-        TimeRange timeRange = new TimeRange(startTime, endTime);
+        log.info("Filtering timeline by time range: {} to {} (parsed: {} to {})",
+                startTime, endTime, parsedStart, parsedEnd);
+
+        TimeRange timeRange = new TimeRange(parsedStart, parsedEnd);
         FilterConfig filter = new FilterConfig(null, null, null, null, timeRange);
 
         return new TimelineConfigDTO(
@@ -100,6 +110,64 @@ public class TimelineConfigTools {
                 ZoomConfig.defaults(),
                 HighlightConfig.none()
         );
+    }
+
+    /**
+     * Parse flexible time formats into ISO-8601.
+     * Accepts:
+     * - Full ISO-8601: "2024-01-01T10:00:00Z" (returned as-is)
+     * - Time only (HH:mm or HH:mm:ss): "10:30", "10:30:00" (converted to today's date in server timezone, then to UTC)
+     *
+     * The conversion uses the server's timezone to match how the frontend displays times
+     * (frontend uses toLocaleTimeString which shows local time).
+     */
+    private String parseFlexibleTime(String timeStr) {
+        if (timeStr == null || timeStr.isBlank()) {
+            return timeStr;
+        }
+
+        String trimmed = timeStr.trim();
+
+        // If it already looks like ISO-8601 (contains 'T'), return as-is
+        if (trimmed.contains("T")) {
+            return trimmed;
+        }
+
+        // Try to parse as local time (HH:mm or HH:mm:ss)
+        try {
+            LocalTime localTime;
+            if (trimmed.contains(":")) {
+                String[] parts = trimmed.split(":");
+                if (parts.length == 2) {
+                    // HH:mm format
+                    localTime = LocalTime.of(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+                } else if (parts.length == 3) {
+                    // HH:mm:ss format
+                    localTime = LocalTime.of(
+                            Integer.parseInt(parts[0]),
+                            Integer.parseInt(parts[1]),
+                            Integer.parseInt(parts[2].split("\\.")[0]) // Handle fractional seconds
+                    );
+                } else {
+                    return trimmed; // Unrecognized format
+                }
+
+                // Convert to today's date in server timezone, then to UTC ISO-8601
+                // This matches how Instant.now() generates timestamps for the data
+                ZonedDateTime zonedDateTime = ZonedDateTime.of(
+                        LocalDate.now(),
+                        localTime,
+                        ZoneId.systemDefault()
+                );
+                String result = zonedDateTime.toInstant().toString();
+                log.info("Parsed time '{}' -> '{}' (timezone: {})", timeStr, result, ZoneId.systemDefault());
+                return result;
+            }
+        } catch (NumberFormatException | DateTimeParseException e) {
+            log.warn("Could not parse time '{}', using as-is: {}", timeStr, e.getMessage());
+        }
+
+        return trimmed;
     }
 
     @Tool(name = "highlightTimelineElements", description = """

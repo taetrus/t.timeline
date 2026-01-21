@@ -189,15 +189,12 @@ public class ModelService {
      */
     @Scheduled(fixedRate = 300000) // 5 minutes
     public void scheduledCacheRefresh() {
-        // Only refresh if cache is expired or about to expire
-        lock.readLock().lock();
-        try {
-            if (cacheExpiry != null && Instant.now().isAfter(cacheExpiry.minusSeconds(60))) {
-                log.debug("Scheduled cache refresh triggered");
-                refreshModelsCache();
-            }
-        } finally {
-            lock.readLock().unlock();
+        // Check if refresh is needed (read volatile field, no lock required)
+        boolean needsRefresh = cacheExpiry != null && Instant.now().isAfter(cacheExpiry.minusSeconds(60));
+
+        if (needsRefresh) {
+            log.debug("Scheduled cache refresh triggered");
+            refreshModelsCache();  // This will acquire its own write lock
         }
     }
 

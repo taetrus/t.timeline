@@ -261,15 +261,18 @@ function App() {
   };
 
   const handleClearChat = async () => {
+    console.log('[DEBUG] handleClearChat called, current sessionId:', chatSessionId);
     if (chatSessionId) {
       try {
         await timelineApi.clearChatSession(chatSessionId);
+        console.log('[DEBUG] Session cleared on server');
       } catch (err) {
         console.error('Failed to clear session on server:', err);
       }
     }
     setChatMessages([]);
     setChatSessionId(undefined);
+    console.log('[DEBUG] handleClearChat complete, sessionId set to undefined');
   };
 
   const handleModelChange = async (modelId: string) => {

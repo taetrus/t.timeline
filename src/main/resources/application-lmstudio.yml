@@ -29,6 +29,7 @@ app:
     title: ""
   ai:
     system-prompt-path: classpath:prompts/system-prompt-lmstudio.txt
+    request-timeout: 60s  # Local LLMs may need longer timeout
 logging:
   level:
     org.springframework.web.client: warn

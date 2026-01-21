@@ -477,7 +477,7 @@ const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimeli
             display: 'block'
           }}
           viewBox={`0 0 ${SVG_WIDTH} ${filteredEMs.length * ROW_HEIGHT + 100}`}
-          preserveAspectRatio="xMinYMin slice"
+          preserveAspectRatio="xMinYMin meet"
           onMouseMove={handleMouseMove}
           onMouseLeave={handleMouseLeave}
           onDoubleClick={handleDoubleClick}
