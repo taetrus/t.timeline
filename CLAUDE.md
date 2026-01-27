@@ -4,6 +4,14 @@
 
 **Timeline Viewer** is an AI-powered hierarchical state machine tracking system with timeline visualization and natural language query capabilities. The application combines Spring Boot backend with Spring AI function calling, React/TypeScript frontend, and OpenRouter API integration for LLM-based interactions.
 
+## Additional Instructions
+
+For every project, write a detailed FOR[kerem].md file that explains the whole project in plain language.
+
+Explain the technical architecture, the structure of the codebase and how the various parts are connected, the technologies used, why we made these technical decisions, and lessons I can learn from it (this should include the bugs we ran into and how we fixed them, potential pitfalls and how to avoid them in the future, new technologies used, how good engineers think and work, best practices, etc).
+
+It should be very engaging to read; don't make it sound like boring technical documentation/textbook. Where appropriate, use analogies and anecdotes to make it more understandable and memorable.
+
 ### Key Information
 
 - **Repository**: t.timeline
@@ -22,7 +30,7 @@ Track hierarchical time-bound intervals through:
 
 ### CRITICAL: Name-Based Lookups
 
-When users refer to "E1", "SM3", "CM7" etc., they are referring to the **NAME field**, NOT the database ID. The codebase includes name-based lookup tools that should be used for these queries. Only use ID-based lookups when the user explicitly says "id".
+When users refer to "EM1", "SM3", "CM7" etc., they are referring to the **NAME field**, NOT the database ID. The codebase includes name-based lookup tools that should be used for these queries. Only use ID-based lookups when the user explicitly says "id".
 
 ## Codebase Structure
 

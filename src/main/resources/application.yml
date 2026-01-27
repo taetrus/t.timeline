@@ -25,11 +25,27 @@ spring:
       enabled: true
       path: /h2-console
 
+# Spring AI MCP Server configuration
+  ai:
+    mcp:
+      server:
+        enabled: true
+        name: timeline-mcp-server
+        version: 1.0.0
+        type: SYNC
+        instructions: "Timeline MCP Server - provides tools for managing hierarchical time-bound intervals (EM, SM, CM)"
+        tool-change-notification: true
+        resource-change-notification: true
+        prompt-change-notification: true
+        # SSE Transport Configuration
+        sse-message-endpoint: /mcp/message
+
 # Logging configuration
 logging:
   level:
     com.kk.timeline: INFO
     com.kk.timeline.mcp: TRACE
+    org.springframework.ai.mcp: DEBUG
     # Uncomment for debugging AI requests:
     # org.springframework.ai: DEBUG
     # org.springframework.web.client: DEBUG

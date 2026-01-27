@@ -1,22 +1,15 @@
 package com.kk.timeline.ai;
 
-import lombok.RequiredArgsConstructor;
-import org.springframework.ai.tool.ToolCallbackProvider;
-import org.springframework.ai.tool.method.MethodToolCallbackProvider;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-
-@Configuration
-@RequiredArgsConstructor
+/**
+ * Tool Callback Configuration.
+ *
+ * This configuration has been moved to McpServerConfiguration to consolidate
+ * MCP server setup in one place.
+ *
+ * @deprecated Use McpServerConfiguration instead.
+ * @see com.kk.timeline.mcp.McpServerConfiguration
+ */
+@Deprecated(since = "1.0.0", forRemoval = true)
 public class ToolCallbackConfig {
-
-    private final TimelineTools timelineTools;
-    private final TimelineConfigTools timelineConfigTools;
-
-    @Bean
-    public ToolCallbackProvider timelineToolCallbackProvider() {
-        return MethodToolCallbackProvider.builder()
-            .toolObjects(timelineTools, timelineConfigTools)
-            .build();
-    }
+    // Bean definition moved to McpServerConfiguration
 }

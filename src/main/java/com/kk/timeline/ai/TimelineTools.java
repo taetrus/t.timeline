@@ -514,4 +514,40 @@ public class TimelineTools {
         log.info("deleteCM deleted CM with id={}", id);
         return "CM " + id + " has been deleted successfully";
     }
+
+    // ============ Utility Tools ============
+
+    @Tool(
+        name = "getTimelineStats",
+        description = "Get statistics about the timeline system including counts of EMs, SMs, and CMs"
+    )
+    public TimelineStats getTimelineStats() {
+        log.info("Tool invoked: getTimelineStats");
+        long emCount = timelineService.countEMs();
+        long smCount = timelineService.countSMs();
+        long cmCount = timelineService.countCMs();
+        TimelineStats stats = new TimelineStats(emCount, smCount, cmCount);
+        log.info("getTimelineStats returning: {}", stats);
+        return stats;
+    }
+
+    @Tool(
+        name = "getServerInfo",
+        description = "Get information about the Timeline MCP server"
+    )
+    public ServerInfo getServerInfo() {
+        log.info("Tool invoked: getServerInfo");
+        return new ServerInfo(
+            "timeline-mcp-server",
+            "1.0.0",
+            "2024-11-05",
+            31,  // tool count
+            12,  // resource count
+            8    // prompt count
+        );
+    }
+
+    // DTO records for utility tools
+    public record TimelineStats(long emCount, long smCount, long cmCount) {}
+    public record ServerInfo(String name, String version, String protocolVersion, int toolCount, int resourceCount, int promptCount) {}
 }

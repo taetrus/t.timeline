@@ -8,6 +8,7 @@ import com.kk.timeline.ai.TimelineTools;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.DefaultParameterNameDiscoverer;
 import org.springframework.core.ParameterNameDiscoverer;
 import org.springframework.stereotype.Component;
@@ -20,8 +21,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Legacy MCP Tool Registry that uses reflection to discover @Tool methods.
+ *
+ * This component is DISABLED by default when Spring AI MCP Server is enabled.
+ * The Spring AI MCP Server Boot Starter handles tool discovery automatically.
+ *
+ * @deprecated Use Spring AI MCP Server Boot Starter instead.
+ */
 @Component
 @Slf4j
+@ConditionalOnProperty(name = "app.mcp.legacy.enabled", havingValue = "true", matchIfMissing = false)
+@Deprecated(since = "1.0.0", forRemoval = true)
 public class McpToolRegistry {
 
     private final ObjectMapper objectMapper;

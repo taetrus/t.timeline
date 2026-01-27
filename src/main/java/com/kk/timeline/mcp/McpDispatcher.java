@@ -4,11 +4,21 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+/**
+ * Legacy MCP Dispatcher for handling JSON-RPC requests.
+ *
+ * This component is DISABLED by default when Spring AI MCP Server is enabled.
+ *
+ * @deprecated Use Spring AI MCP Server Boot Starter instead.
+ */
 @Component
 @RequiredArgsConstructor
 @Slf4j
+@ConditionalOnProperty(name = "app.mcp.legacy.enabled", havingValue = "true", matchIfMissing = false)
+@Deprecated(since = "1.0.0", forRemoval = true)
 public class McpDispatcher {
 
     private static final String JSONRPC_VERSION = "2.0";
