@@ -1,0 +1,483 @@
+# Timeline Viewer: The Story of a Real-Time AI-Powered Visualization System
+
+*A deep dive into how we built a timeline tracking system that lets AI understand and manipulate time-bound hierarchies*
+
+---
+
+## What Is This Thing, Anyway?
+
+Imagine you're running a factory floor with multiple production runs happening simultaneously. Each run (let's call it an "EM") goes through stages (think "processing", "quality check", "packaging" - we call these "SMs"). During each stage, machines might be running in different modes (these are "CMs"). You need to:
+
+1. **See** what's happening right now
+2. **Query** historical data naturally ("What was happening at 10:30 AM?")
+3. **Watch** new events stream in live
+
+This project is exactly that - a real-time timeline visualization system where an AI assistant can answer questions about your data using natural language. "Show me all the SMs for EM1" just works.
+
+But here's the cool part: the AI doesn't just search a database. It has **tools** - actual functions it can call to query, create, update, and delete timeline data. It's like giving ChatGPT direct access to your database, but in a controlled, type-safe way.
+
+---
+
+## The Technical Architecture (Without the Boring Parts)
+
+### The Three-Layer Sandwich
+
+```
+┌─────────────────────────────────────────────┐
+│           FRONTEND (React + TypeScript)      │
+│  - Timeline visualization (SVG)              │
+│  - Chat panel for AI queries                 │
+│  - Live event streaming                      │
+└─────────────────────┬───────────────────────┘
+                      │
+                      │ REST API + SSE
+                      │
+┌─────────────────────▼───────────────────────┐
+│           BACKEND (Spring Boot)              │
+│  - AI service with tool calling             │
+│  - MCP server (Model Context Protocol)      │
+│  - Live generation engine                   │
+└─────────────────────┬───────────────────────┘
+                      │
+                      │ JPA
+                      │
+┌─────────────────────▼───────────────────────┐
+│           DATABASE (H2 In-Memory)            │
+│  - EMs, SMs, CMs tables                     │
+│  - Indexed for time-range queries           │
+└─────────────────────────────────────────────┘
+```
+
+### The Domain Model: A Hierarchy of Time
+
+Think of it like Russian nesting dolls, but with time:
+
+```
+EM (Entity/Machine) - "Production Run #1"
+├── SM (Stage/State) - "Processing" (10:00 - 10:15)
+│   ├── CM (Concurrent Mode) - "High Speed" (10:02 - 10:12)
+│   └── CM (Concurrent Mode) - "Quality Check" (10:08 - 10:14)
+├── SM - "Cooling" (10:15 - 10:25)
+└── SM - "Packaging" (10:25 - 10:35)
+```
+
+**The rules that keep things sane:**
+- SMs within an EM **cannot overlap** (you can't be in "Processing" and "Packaging" at the same time)
+- CMs within an SM **can overlap with each other** but not with other CMs in the same SM
+- CMs **must start after** their parent SM starts
+- CMs **can extend beyond** their parent SM (surprising, but intentional - real-world machines don't always respect stage boundaries)
+
+---
+
+## The AI Integration: Where It Gets Interesting
+
+### The Problem We Solved
+
+Traditional chatbots are dumb. They can only respond with text. We wanted an AI that could:
+1. **Query** our database ("How many EMs are there?")
+2. **Modify** data ("Create a new SM for EM1")
+3. **Remember** conversation context ("Tell me more about that one")
+4. **Configure** the UI ("Highlight SM3 in red")
+
+### The Solution: Spring AI Tool Calling
+
+Spring AI (version 1.1.2) lets you define "tools" that the LLM can call. It's like giving the AI a set of remote controls:
+
+```java
+@Tool(name = "getEMByName", description = "Find an EM by its name")
+public EMDTO getEMByName(
+    @ToolParam(description = "The EM name (e.g., 'E1', 'EM1')") String name
+) {
+    return EMDTO.from(timelineService.getEMByName(name)
+        .orElseThrow(() -> new IllegalArgumentException("Not found: " + name)));
+}
+```
+
+When a user asks "Show me E1", the LLM:
+1. Sees the available tools
+2. Realizes "I need `getEMByName` with `name='E1'`"
+3. Calls the function
+4. Gets the data back
+5. Formulates a human-readable response
+
+**We have 37 tools** covering everything from basic queries to complex filtering and visualization configuration.
+
+### The Session Trick
+
+AI doesn't naturally remember conversations. We fixed that:
+
+```
+User: "Show me E1"
+AI: "E1 has 3 SMs: SM1, SM2, SM3..."
+
+User: "What about the first one?"  <-- "first one" refers to SM1
+AI: "SM1 runs from 10:00 to 10:15..."  <-- AI remembers context!
+```
+
+How? We store conversation history in a `ConcurrentHashMap`:
+- Each session gets a UUID
+- Max 20 messages (FIFO when exceeded)
+- 30-minute TTL with automatic cleanup
+- Thread-safe for concurrent requests
+
+### The OpenRouter Headache (And How We Fixed It)
+
+We use OpenRouter to access various LLMs. But OpenRouter has a quirk: it requires `HTTP-Referer` and `X-Title` headers on every request. Without them? HTTP 405.
+
+The problem: Spring AI uses RestClient internally. We can't modify its requests directly.
+
+The solution: Spring's `RestClientCustomizer` pattern:
+
+```java
+@Bean
+public RestClientCustomizer openRouterHeaders() {
+    return builder -> {
+        builder.defaultHeader("HTTP-Referer", "https://github.com/timeline-viewer");
+        builder.defaultHeader("X-Title", "Timeline Viewer");
+    };
+}
+```
+
+This customizer gets applied to **all** RestClient instances, including the one Spring AI creates internally. Magic.
+
+---
+
+## The Live Generation Engine: Real-Time Made Easy
+
+### What It Does
+
+The `LiveTimelineGenerator` creates EMs, SMs, and CMs in real-time, simulating a live production environment:
+
+1. Every 8 seconds, spawn a new EM
+2. Each EM gets 2-4 SMs with random durations (5-15 seconds)
+3. 70% of SMs get CMs
+4. 30% of CMs extend beyond their parent SM
+
+### The Speed Multiplier
+
+Real-time is boring. So we added a **speed multiplier**:
+
+```
+Real Delay = Simulated Duration / Speed Multiplier
+```
+
+At 10x speed, a 5-second simulated SM completes in 500ms real time. You can watch hours of "production" in minutes.
+
+### Server-Sent Events (SSE)
+
+How do we push updates to the browser? Polling is wasteful. WebSockets are overkill.
+
+**SSE** is perfect:
+- One-way (server → client)
+- Automatic reconnection
+- Works through proxies
+- Native browser support
+
+```java
+private void broadcastEvent(LiveEvent event) {
+    for (SseEmitter emitter : emitters) {
+        try {
+            emitter.send(SseEmitter.event().data(objectMapper.writeValueAsString(event)));
+        } catch (Exception e) {
+            emitters.remove(emitter);  // Dead connection, remove it
+        }
+    }
+}
+```
+
+The frontend uses `EventSource` with exponential backoff reconnection. If the connection drops, it retries at 1s, 2s, 4s, ... up to 30s max.
+
+---
+
+## The MCP Server: Standards Matter
+
+### What is MCP?
+
+**Model Context Protocol** is an emerging standard for AI tools. Instead of every app inventing its own tool format, MCP defines:
+
+- **Tools**: Functions the AI can call
+- **Resources**: Read-only data endpoints
+- **Prompts**: Pre-defined prompt templates
+
+We implemented a full MCP server using Spring AI's MCP Boot Starter.
+
+### Why Bother?
+
+Because now any MCP-compatible client can use our timeline system:
+- Claude Desktop
+- Custom AI agents
+- Other applications
+
+We expose:
+- 37 tools (same as the chat interface)
+- 12 resources (`timeline://ems`, `timeline://sms`, etc.)
+- 8 prompts (`analyze-em`, `compare-ems`, etc.)
+
+### The SSE Transport
+
+MCP communicates over SSE:
+- `GET /sse` - Connection endpoint
+- `POST /mcp/message` - JSON-RPC message handler
+
+```json
+// Request
+{"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "getEMByName", "arguments": {"name": "E1"}}, "id": 1}
+
+// Response
+{"jsonrpc": "2.0", "result": {"content": [{"type": "text", "text": "{\"id\":1,\"name\":\"E1\"...}"}]}, "id": 1}
+```
+
+---
+
+## Lessons Learned (The Hard Way)
+
+### 1. The Read Lock Upgrade Disaster
+
+Java's `ReentrantReadWriteLock` does NOT allow upgrading from read to write lock. We tried:
+
+```java
+readLock.lock();
+try {
+    if (needsModification) {
+        writeLock.lock();  // DEADLOCK! You're still holding readLock
+    }
+} finally {
+    readLock.unlock();
+}
+```
+
+Fix: Release read lock before acquiring write lock, or use different synchronization.
+
+### 2. The "Entity Not Found by Name" Mystery
+
+Users kept saying "Show me E1" and getting "Entity not found". Why?
+
+We had tools like `getEMById(Long id)` but users were passing **names**, not IDs. The AI was trying to parse "E1" as a number.
+
+Fix: Add name-based lookup tools (`getEMByName`) and mark them as PREFERRED in descriptions.
+
+### 3. The Invisible UI Elements
+
+After refresh, some timeline elements didn't show up. The data was there, but not rendered.
+
+Root cause: Race condition between SSE events and initial data load. Events arrived before the component was ready.
+
+Fix: Ensure initial load completes before subscribing to SSE events.
+
+### 4. Time Input Flexibility
+
+Users type times in many formats:
+- "10:30"
+- "10:30:00"
+- "2026-01-27T10:30:00Z"
+- "in 5 minutes"
+
+We built a flexible time parser that handles all common formats, with smart defaults (today's date if not specified).
+
+### 5. The 30-Second Timeout
+
+LLM calls can be slow. Really slow. Especially with tool calling.
+
+- OpenRouter: 30-second timeout (cloud is faster)
+- LMStudio: 60-second timeout (local models need more time)
+
+Set these in `application-{profile}.yml`.
+
+---
+
+## Best Practices We Discovered
+
+### 1. Declarative Tools > Manual Registration
+
+Spring AI 1.1.2's `@Tool` annotation is magical:
+
+```java
+@Tool(name = "myTool", description = "Does something useful")
+public Result myTool(@ToolParam(description = "Input") String input) {...}
+```
+
+No manual registration needed. The `MethodToolCallbackProvider` scans and registers automatically.
+
+### 2. DTOs for AI Responses
+
+Don't return JPA entities to the AI. They have lazy-loaded collections, bidirectional references, and other nightmares.
+
+Create clean DTOs:
+
+```java
+public record EMDTO(Long id, String name, Instant startTime, Instant endTime) {
+    public static EMDTO from(EM em) {
+        return new EMDTO(em.getId(), em.getName(), em.getStartTime(), em.getEndTime());
+    }
+}
+```
+
+### 3. Conditional Bean Configuration
+
+Use Spring profiles to switch providers:
+
+```java
+@Bean
+@ConditionalOnProperty(name = "app.openrouter.enabled", havingValue = "true")
+public RestClientCustomizer openRouterHeaders() {...}
+```
+
+Now OpenRouter headers are only added when using OpenRouter, not LMStudio.
+
+### 4. Immutable React State
+
+Never mutate state directly:
+
+```javascript
+// BAD
+ems[0].sms.push(newSM);
+setEMs(ems);
+
+// GOOD
+setEMs(prev => prev.map(em =>
+    em.id === newSM.emId
+        ? { ...em, sms: [...em.sms, newSM] }
+        : em
+));
+```
+
+React detects changes by reference. Mutation = no re-render.
+
+### 5. Log Everything Important
+
+Every tool invocation gets logged:
+
+```java
+log.info("Tool invoked: {}({})", toolName, params);
+log.info("{} returning {} items", toolName, results.size());
+```
+
+When the AI does something unexpected, logs tell you exactly what happened.
+
+---
+
+## The Technology Stack (And Why)
+
+| Choice | Why |
+|--------|-----|
+| **Spring Boot 3.5** | Mature, well-documented, great AI support |
+| **Spring AI 1.1.2** | Stable release with function calling |
+| **H2 Database** | In-memory, zero config, perfect for demos |
+| **React 18** | Industry standard, hooks are elegant |
+| **TypeScript** | Type safety catches bugs before runtime |
+| **Vite** | Fast builds, good HMR |
+| **OpenRouter** | Access multiple LLMs with one API key |
+| **SSE (not WebSocket)** | Simpler, sufficient for our needs |
+
+---
+
+## How Good Engineers Think
+
+### 1. Start Simple, Add Complexity When Needed
+
+We started with basic CRUD. Then added AI. Then session history. Then MCP. Then live generation.
+
+Each feature was a response to a real need, not a hypothetical future requirement.
+
+### 2. Validate at the Edges
+
+User input is untrusted. Database integrity matters.
+
+Validation happens in `TimelineService`, not controllers or repositories. Single source of truth.
+
+### 3. Fail Fast, Fail Loud
+
+```java
+EM em = emRepository.findById(id)
+    .orElseThrow(() -> new IllegalArgumentException("EM not found: " + id));
+```
+
+Don't return null and let NPEs bubble up. Throw meaningful exceptions immediately.
+
+### 4. Make It Observable
+
+- Structured logging at key points
+- Status endpoints (`/live/status`)
+- Clear error messages
+
+When something breaks at 2 AM, you want to know exactly what happened.
+
+### 5. Design for the User's Mental Model
+
+Users say "E1", not "entity with id 1". So we added name-based lookups and documented them as PREFERRED.
+
+The system should adapt to users, not the other way around.
+
+---
+
+## What's Next?
+
+This project demonstrates several cutting-edge patterns:
+1. **AI tool calling** - LLMs as database clients
+2. **MCP integration** - Standardized AI tool exposure
+3. **SSE streaming** - Real-time updates without polling
+4. **Session-based AI** - Conversations with context
+
+Future directions:
+- Persistent database (PostgreSQL)
+- Distributed sessions (Redis)
+- More sophisticated visualizations
+- Authentication and authorization
+- Multi-tenant support
+
+---
+
+## File Map (Where to Find Things)
+
+```
+t.timeline/
+├── src/main/java/com/kk/timeline/
+│   ├── ai/
+│   │   ├── TimelineAIService.java    # Chat with session history
+│   │   ├── TimelineTools.java        # 30 AI tools
+│   │   └── TimelineConfigTools.java  # 7 config tools
+│   ├── live/
+│   │   ├── LiveTimelineGenerator.java # Real-time generation
+│   │   └── LiveEvent.java            # Event model
+│   ├── mcp/
+│   │   ├── McpServerConfiguration.java # Tool registration
+│   │   ├── TimelineMcpResources.java  # 12 MCP resources
+│   │   └── TimelineMcpPrompts.java   # 8 MCP prompts
+│   ├── config/
+│   │   └── ChatClientConfiguration.java # OpenRouter headers
+│   └── service/
+│       └── TimelineService.java      # Business logic + validation
+│
+├── frontend/src/
+│   ├── App.tsx                       # Main component
+│   ├── hooks/useLiveFeed.ts         # SSE subscription
+│   └── components/
+│       ├── TimelineGraph.tsx        # SVG visualization
+│       ├── ChatPanel.tsx            # AI chat interface
+│       └── LiveControlPanel.tsx     # Generation controls
+│
+├── docs/
+│   ├── LIVE_TIMELINE_GENERATION.md  # Live generation docs
+│   ├── MCP_INTEGRATION.md           # MCP server docs
+│   └── FOR[kerem].md               # This file!
+│
+└── application-*.yml                # Configuration per provider
+```
+
+---
+
+## Final Thoughts
+
+Building this project taught me that **AI integration is more about plumbing than magic**. The hard parts aren't the LLM calls - they're:
+
+- Defining clear tool interfaces
+- Managing conversation state
+- Handling timeouts and errors gracefully
+- Making the AI's capabilities match user expectations
+
+The LLM is just a really smart function router. Your job is to give it good functions to route to.
+
+---
+
+*Written with love, caffeine, and occasional frustration.*
+*Last updated: 2026-01-27*
