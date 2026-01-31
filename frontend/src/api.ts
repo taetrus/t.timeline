@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { EM, TimelineConfig, LiveStatus, ModelStatus } from './types';
+import { EM, TimelineConfig, LiveStatus, ModelStatus, TranscriptionResult, SpeechHealthResponse } from './types';
 
 const API_BASE_URL = '/api';
 
@@ -84,5 +84,50 @@ export const modelApi = {
   refreshModels: async (): Promise<ModelStatus> => {
     const response = await axios.post(`${API_BASE_URL}/models/refresh`);
     return response.data;
+  },
+};
+
+// Speech API
+export const speechApi = {
+  /**
+   * Transcribe audio blob to text using Whisper API.
+   */
+  transcribe: async (audioBlob: Blob, language?: string): Promise<TranscriptionResult> => {
+    const formData = new FormData();
+    formData.append('file', audioBlob, 'recording.webm');
+    if (language) {
+      formData.append('language', language);
+    }
+
+    try {
+      const response = await axios.post(`${API_BASE_URL}/speech/transcribe`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      return response.data;
+    } catch (error) {
+      console.error('[Speech] Transcription error:', error);
+      return {
+        text: null,
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
+  },
+
+  /**
+   * Check if speech-to-text service is available.
+   */
+  checkHealth: async (): Promise<SpeechHealthResponse> => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/speech/health`);
+      return response.data;
+    } catch (error) {
+      return {
+        available: false,
+        message: 'Cannot connect to speech service',
+      };
+    }
   },
 };

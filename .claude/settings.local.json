@@ -31,7 +31,9 @@
       "Bash(netstat:*)",
       "Bash(taskkill:*)",
       "Bash(node:*)",
-      "Bash(jar -tf:*)"
+      "Bash(jar -tf:*)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:speaches.ai)"
     ]
   },
   "enabledMcpjsonServers": [

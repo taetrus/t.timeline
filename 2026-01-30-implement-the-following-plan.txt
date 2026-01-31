@@ -1,0 +1,1152 @@
+
+ ▐▛███▜▌   Claude Code v2.1.23
+▝▜█████▛▘  Opus 4.5 · Claude Pro
+  ▘▘ ▝▝    D:\Dev\t.timeline
+
+╭──────────────────────────────────────────────────────────────────────────────╮
+│ Plan to implement                                                            │
+│                                                                              │
+│ Speech-to-Text Implementation Plan                                           │
+│                                                                              │
+│ Overview                                                                     │
+│                                                                              │
+│ Add voice input support to Timeline Viewer using local Whisper with toggle   │
+│ recording and configurable auto-send.                                        │
+│                                                                              │
+│ Architecture                                                                 │
+│                                                                              │
+│ Frontend (React)              Backend (Spring Boot)         Local Whisper    │
+│ Server                                                                       │
+│ ┌─────────────────┐          ┌─────────────────┐                             │
+│ ┌─────────────────────┐                                                      │
+│ │ MicrophoneButton│──WebM───▶│ SpeechController│──HTTP───▶│                  │
+│ faster-whisper-server│                                                       │
+│ │ useSpeechRecording│◀──JSON──│ SpeechService   │◀─────────│                 │
+│ localhost:8000      │                                                        │
+│ │ SpeechSettings  │          │                 │          │                  │
+│ (OpenAI-compatible) │                                                        │
+│ └─────────────────┘          └─────────────────┘                             │
+│ └─────────────────────┘                                                      │
+│                                                                              │
+│ Key Decisions                                                                │
+│                                                                              │
+│ - Whisper Server: faster-whisper-server (4x faster, OpenAI-compatible API)   │
+│ - Model: base (74MB, ~1GB VRAM, good accuracy/speed balance)                 │
+│ - Audio Format: WebM/Opus (native MediaRecorder output, no conversion)       │
+│ - Settings Storage: localStorage (simple, no backend persistence needed)     │
+│                                                                              │
+│ ---                                                                          │
+│ Implementation Tasks                                                         │
+│                                                                              │
+│ Phase 1: Backend (4 files)                                                   │
+│                                                                              │
+│ 1. Create src/main/java/com/kk/timeline/config/SpeechProperties.java         │
+│ - Configuration record for app.speech.* properties                           │
+│ - Fields: enabled, whisperUrl, model                                         │
+│                                                                              │
+│ 2. Create src/main/java/com/kk/timeline/dto/SpeechDTO.java                   │
+│ - TranscriptionResponse(text, success, error)                                │
+│ - HealthResponse(available, message)                                         │
+│                                                                              │
+│ 3. Create src/main/java/com/kk/timeline/service/SpeechService.java           │
+│ - transcribe(MultipartFile, language) - calls Whisper API                    │
+│ - checkHealth() - verify Whisper availability                                │
+│ - Uses RestTemplate for HTTP calls                                           │
+│                                                                              │
+│ 4. Create src/main/java/com/kk/timeline/controller/SpeechController.java     │
+│ - POST /api/speech/transcribe - accepts multipart audio                      │
+│ - GET /api/speech/health - health check                                      │
+│                                                                              │
+│ 5. Modify src/main/resources/application.yml                                 │
+│ app:                                                                         │
+│   speech:                                                                    │
+│     enabled: true                                                            │
+│     whisper-url: http://localhost:8000                                       │
+│     model: base                                                              │
+│                                                                              │
+│ spring:                                                                      │
+│   servlet:                                                                   │
+│     multipart:                                                               │
+│       max-file-size: 25MB                                                    │
+│                                                                              │
+│ 6. Modify ChatClientConfiguration.java                                       │
+│ - Add SpeechProperties.class to @EnableConfigurationProperties               │
+│                                                                              │
+│ ---                                                                          │
+│ Phase 2: Frontend (6 files)                                                  │
+│                                                                              │
+│ 1. Modify frontend/src/types.ts                                              │
+│ export interface SpeechSettings { autoSendAfterTranscription: boolean }      │
+│ export interface TranscriptionResult { text: string | null; success:         │
+│ boolean; error: string | null }                                              │
+│ export type RecordingState = 'idle' | 'recording' | 'transcribing'           │
+│                                                                              │
+│ 2. Modify frontend/src/api.ts                                                │
+│ - Add speechApi.transcribe(blob) - POST multipart to /api/speech/transcribe  │
+│ - Add speechApi.checkHealth() - GET /api/speech/health                       │
+│                                                                              │
+│ 3. Create frontend/src/hooks/useSpeechRecording.ts                           │
+│ - MediaRecorder wrapper with state management                                │
+│ - Handles: permission request, recording, blob creation, transcription call  │
+│ - Returns: { recordingState, toggleRecording, error, isSupported }           │
+│                                                                              │
+│ 4. Create frontend/src/components/MicrophoneButton.tsx + .css                │
+│ - Toggle button with recording animation                                     │
+│ - States: idle (mic icon), recording (red pulse), transcribing (spinner)     │
+│ - Error indicator badge                                                      │
+│                                                                              │
+│ 5. Create frontend/src/components/SpeechSettings.tsx + .css                  │
+│ - Dropdown with auto-send checkbox                                           │
+│ - useSpeechSettings() hook for localStorage persistence                      │
+│ - Hint text explaining current mode                                          │
+│                                                                              │
+│ 6. Modify frontend/src/components/ChatPanel.tsx                              │
+│ - Import MicrophoneButton, SpeechSettings                                    │
+│ - Add handleTranscriptionComplete(text):                                     │
+│   - If autoSend: call onSendMessage(text) directly                           │
+│   - Else: setInput(text) to fill textarea                                    │
+│ - Add mic button + settings gear next to Send button                         │
+│                                                                              │
+│ ---                                                                          │
+│ Files Summary                                                                │
+│ ┌────────┬──────────────────────────────────────────────┐                    │
+│ │ Action │                     File                     │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Create │ src/.../config/SpeechProperties.java         │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Create │ src/.../dto/SpeechDTO.java                   │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Create │ src/.../service/SpeechService.java           │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Create │ src/.../controller/SpeechController.java     │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Modify │ src/.../resources/application.yml            │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Modify │ src/.../config/ChatClientConfiguration.java  │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Modify │ frontend/src/types.ts                        │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Modify │ frontend/src/api.ts                          │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Create │ frontend/src/hooks/useSpeechRecording.ts     │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Create │ frontend/src/components/MicrophoneButton.tsx │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Create │ frontend/src/components/MicrophoneButton.css │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Create │ frontend/src/components/SpeechSettings.tsx   │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Create │ frontend/src/components/SpeechSettings.css   │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Modify │ frontend/src/components/ChatPanel.tsx        │                    │
+│ ├────────┼──────────────────────────────────────────────┤                    │
+│ │ Modify │ frontend/src/components/ChatPanel.css        │                    │
+│ └────────┴──────────────────────────────────────────────┘                    │
+│ ---                                                                          │
+│ Whisper Server Setup                                                         │
+│                                                                              │
+│ # Install                                                                    │
+│ pip install faster-whisper-server                                            │
+│                                                                              │
+│ # Run (GPU)                                                                  │
+│ faster-whisper-server --model base --device cuda --port 8000                 │
+│                                                                              │
+│ # Run (CPU)                                                                  │
+│ faster-whisper-server --model base --device cpu --port 8000                  │
+│                                                                              │
+│ Model downloads automatically on first run (~74MB for base).                 │
+│                                                                              │
+│ ---                                                                          │
+│ Verification                                                                 │
+│                                                                              │
+│ 1. Whisper server: curl http://localhost:8000/health                         │
+│ 2. Backend health: curl http://localhost:8080/api/speech/health              │
+│ 3. Full test: Click mic button → speak → verify transcription appears        │
+│ 4. Auto-send test: Enable toggle → speak → verify message sends              │
+│ automatically                                                                │
+│ 5. Settings persist: Refresh page → verify toggle state preserved            │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+● I'll implement the speech-to-text feature according to the plan. Let me start
+  by reading the existing files I need to modify to understand their current
+  structure.
+
+● Read 5 files (ctrl+o to expand)
+
+● Now let me read the ChatPanel.css to understand the existing styling:
+
+● Searched for 1 pattern, read 1 file (ctrl+o to expand)
+
+● Let me look at an existing DTO to follow the same pattern:
+
+● Searched for 1 pattern, read 2 files (ctrl+o to expand)
+
+● Now I have a good understanding of the codebase structure. Let me create the
+  tasks to track this implementation:
+
+● Now let me start implementing. I'll begin with the backend tasks:
+
+● Write(src\main\java\com\kk\timeline\config\SpeechProperties.java)
+  ⎿  Wrote 1 lines to
+     src\main\java\com\kk\timeline\config\SpeechProperties.java
+       1 package com.kk.timeline.config;
+       2 
+       3 import org.springframework.boot.context.properties.Configuration
+         Properties;
+       4 
+       5 @ConfigurationProperties(prefix = "app.speech")
+       6 public record SpeechProperties(
+       7     boolean enabled,
+       8     String whisperUrl,
+       9     String model
+      10 ) {
+
+● Write(src\main\java\com\kk\timeline\dto\SpeechDTO.java)
+  ⎿  Wrote 1 lines to src\main\java\com\kk\timeline\dto\SpeechDTO.java
+       1 package com.kk.timeline.dto;
+       2 
+       3 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+       4 
+       5 /**
+       6  * DTOs for speech-to-text API.
+       7  */
+       8 public class SpeechDTO {
+       9 
+      10     /**
+
+● Write(src\main\java\com\kk\timeline\service\SpeechService.java)
+  ⎿  Wrote 1 lines to
+     src\main\java\com\kk\timeline\service\SpeechService.java
+       1 package com.kk.timeline.service;
+       2 
+       3 import com.kk.timeline.config.SpeechProperties;
+       4 import com.kk.timeline.dto.SpeechDTO.HealthResponse;
+       5 import com.kk.timeline.dto.SpeechDTO.TranscriptionResponse;
+       6 import com.kk.timeline.dto.SpeechDTO.WhisperResponse;
+       7 import lombok.RequiredArgsConstructor;
+       8 import lombok.extern.slf4j.Slf4j;
+       9 import org.springframework.core.io.ByteArrayResource;
+      10 import org.springframework.http.*;
+
+● Write(src\main\java\com\kk\timeline\controller\SpeechController.java)
+  ⎿  Wrote 1 lines to
+     src\main\java\com\kk\timeline\controller\SpeechController.java
+       1 package com.kk.timeline.controller;
+       2 
+       3 import com.kk.timeline.dto.SpeechDTO.HealthResponse;
+       4 import com.kk.timeline.dto.SpeechDTO.TranscriptionResponse;
+       5 import com.kk.timeline.service.SpeechService;
+       6 import lombok.RequiredArgsConstructor;
+       7 import lombok.extern.slf4j.Slf4j;
+       8 import org.springframework.http.MediaType;
+       9 import org.springframework.http.ResponseEntity;
+      10 import org.springframework.web.bind.annotation.*;
+
+● Now let me update the application.yml and ChatClientConfiguration:
+
+● Update(src\main\resources\application.yml)
+  ⎿  Added 6 lines
+       8    profiles:
+       9      default: openrouter
+      10  
+      11 +  # Multipart file upload configuration (for speech-to-text)   
+      12 +  servlet:                                                     
+      13 +    multipart:                                                 
+      14 +      max-file-size: 25MB                                      
+      15 +      max-request-size: 25MB                                   
+      16 +                                                               
+      17    # Database Configuration
+      18    datasource:
+      19      url: jdbc:h2:mem:timelinedb
+
+● Update(src\main\resources\application.yml)
+  ⎿  Added 7 lines
+      46          # SSE Transport Configuration
+      47          sse-message-endpoint: /mcp/message
+      48  
+      49 +# Speech-to-text configuration                                 
+      50 +app:                                                           
+      51 +  speech:                                                      
+      52 +    enabled: true                                              
+      53 +    whisper-url: http://localhost:8000                         
+      54 +    model: base                                                
+      55 +                                                               
+      56  # Logging configuration
+      57  logging:
+      58    level:
+
+● Now update ChatClientConfiguration to include SpeechProperties:
+
+● Update(src\main\java\com\kk\timeline\config\ChatClientConfiguration.java)
+  ⎿  Added 1 line, removed 1 line
+      13   * The ChatModel bean is auto-configured by Spring AI OpenAI st
+          arter.
+      14   */
+      15  @Configuration
+      16 -@EnableConfigurationProperties({OpenRouterHeadersProperties.cla
+         -ss, AIProperties.class})                                       
+      16 +@EnableConfigurationProperties({OpenRouterHeadersProperties.cla
+         +ss, AIProperties.class, SpeechProperties.class})               
+      17  public class ChatClientConfiguration {
+      18  
+      19      /**
+
+● Now let me work on the frontend. First, add the speech types:
+
+● Update(frontend\src\types.ts)
+  ⎿  Added 19 lines
+      28    content: string;
+      29  }
+      30  
+      31 +// Speech-to-Text Types                                        
+      32 +                                                               
+      33 +export interface SpeechSettings {                              
+      34 +  autoSendAfterTranscription: boolean;                         
+      35 +}                                                              
+      36 +                                                               
+      37 +export interface TranscriptionResult {                         
+      38 +  text: string | null;                                         
+      39 +  success: boolean;                                            
+      40 +  error: string | null;                                        
+      41 +}                                                              
+      42 +                                                               
+      43 +export interface SpeechHealthResponse {                        
+      44 +  available: boolean;                                          
+      45 +  message: string;                                             
+      46 +}                                                              
+      47 +                                                               
+      48 +export type RecordingState = 'idle' | 'recording' | 'transcribi
+         +ng';                                                           
+      49 +                                                               
+      50  // Live Feed Types
+      51  
+      52  export type LiveEventType =
+
+● Now add the speech API to api.ts:
+
+● Update(frontend\src\api.ts)
+  ⎿  Added 1 line, removed 1 line
+      1  import axios from 'axios';
+      2 -import { EM, TimelineConfig, LiveStatus, ModelStatus } from './t
+        -ypes';                                                          
+      2 +import { EM, TimelineConfig, LiveStatus, ModelStatus, Transcript
+        +ionResult, SpeechHealthResponse } from './types';               
+      3  
+      4  const API_BASE_URL = '/api';
+      5  
+
+● Update(frontend\src\api.ts)
+  ⎿  Added 45 lines
+       86      return response.data;
+       87    },
+       88  };
+       89 +                                                              
+       90 +// Speech API                                                 
+       91 +export const speechApi = {                                    
+       92 +  /**                                                         
+       93 +   * Transcribe audio blob to text using Whisper API.         
+       94 +   */                                                         
+       95 +  transcribe: async (audioBlob: Blob, language?: string): Prom
+          +ise<TranscriptionResult> => {                                 
+       96 +    const formData = new FormData();                          
+       97 +    formData.append('file', audioBlob, 'recording.webm');     
+       98 +    if (language) {                                           
+       99 +      formData.append('language', language);                  
+      100 +    }                                                         
+      101 +                                                              
+      102 +    try {                                                     
+      103 +      const response = await axios.post(`${API_BASE_URL}/speec
+          +h/transcribe`, formData, {                                    
+      104 +        headers: {                                            
+      105 +          'Content-Type': 'multipart/form-data',              
+      106 +        },                                                    
+      107 +      });                                                     
+      108 +      return response.data;                                   
+      109 +    } catch (error) {                                         
+      110 +      console.error('[Speech] Transcription error:', error);  
+      111 +      return {                                                
+      112 +        text: null,                                           
+      113 +        success: false,                                       
+      114 +        error: error instanceof Error ? error.message : 'Unkno
+          +wn error',                                                    
+      115 +      };                                                      
+      116 +    }                                                         
+      117 +  },                                                          
+      118 +                                                              
+      119 +  /**                                                         
+      120 +   * Check if speech-to-text service is available.            
+      121 +   */                                                         
+      122 +  checkHealth: async (): Promise<SpeechHealthResponse> => {   
+      123 +    try {                                                     
+      124 +      const response = await axios.get(`${API_BASE_URL}/speech
+          +/health`);                                                    
+      125 +      return response.data;                                   
+      126 +    } catch (error) {                                         
+      127 +      return {                                                
+      128 +        available: false,                                     
+      129 +        message: 'Cannot connect to speech service',          
+      130 +      };                                                      
+      131 +    }                                                         
+      132 +  },                                                          
+      133 +};                                                            
+
+● Now let me check if the hooks directory exists and create the
+  useSpeechRecording hook:
+
+● Read 1 file (ctrl+o to expand)
+
+● The hooks directory exists. Let me create the useSpeechRecording hook:
+
+● Write(frontend\src\hooks\useSpeechRecording.ts)
+  ⎿  Wrote 1 lines to frontend\src\hooks\useSpeechRecording.ts
+      1 import { useState, useRef, useCallback, useEffect } from 'react';
+      2 import { RecordingState, TranscriptionResult } from '../types';
+      3 import { speechApi } from '../api';
+      4 
+      5 interface UseSpeechRecordingOptions {
+      6   onTranscriptionComplete?: (text: string) => void;
+      7   onError?: (error: string) => void;
+      8   language?: string;
+      9 }
+
+● Now let me create the MicrophoneButton component:
+
+● Write(frontend\src\components\MicrophoneButton.tsx)
+  ⎿  Wrote 1 lines to frontend\src\components\MicrophoneButton.tsx
+       1 import { RecordingState } from '../types';
+       2 import './MicrophoneButton.css';
+       3 
+       4 interface MicrophoneButtonProps {
+       5   recordingState: RecordingState;
+       6   onClick: () => void;
+       7   disabled?: boolean;
+       8   error?: string | null;
+       9   isSupported?: boolean;
+      10 }
+
+● Write(frontend\src\components\MicrophoneButton.css)
+  ⎿  Wrote 1 lines to frontend\src\components\MicrophoneButton.css
+       1 .mic-button {
+       2   position: relative;
+       3   width: 36px;
+       4   height: 36px;
+       5   padding: 0;
+       6   border: 1px solid var(--border-primary);
+       7   border-radius: 6px;
+       8   background: var(--bg-tertiary);
+       9   color: var(--text-secondary);
+      10   cursor: pointer;
+
+● Now create the SpeechSettings component with the useSpeechSettings hook:
+
+● Write(frontend\src\components\SpeechSettings.tsx)
+  ⎿  Wrote 1 lines to frontend\src\components\SpeechSettings.tsx
+      1 import { useState, useEffect, useCallback } from 'react';
+      2 import { SpeechSettings as SpeechSettingsType } from '../types';
+      3 import './SpeechSettings.css';
+      4 
+      5 const STORAGE_KEY = 'timeline-speech-settings';
+      6 
+      7 const DEFAULT_SETTINGS: SpeechSettingsType = {
+      8   autoSendAfterTranscription: false,
+      9 };
+
+● Write(frontend\src\components\SpeechSettings.css)
+  ⎿  Wrote 1 lines to frontend\src\components\SpeechSettings.css
+       1 .speech-settings {
+       2   position: relative;
+       3   display: flex;
+       4   align-items: center;
+       5 }
+       6 
+       7 .speech-settings-toggle {
+       8   width: 28px;
+       9   height: 28px;
+      10   padding: 0;
+
+● Now let me integrate everything into ChatPanel:
+
+● Update(frontend\src\components\ChatPanel.tsx)
+  ⎿  Added 4 lines, removed 1 line
+      1 -import { useState, useRef, useEffect } from 'react';            
+      1 +import { useState, useRef, useEffect, useCallback } from 'react'
+        +;                                                               
+      2  import { ChatMessage } from '../types';
+      3  import ModelSelector from './ModelSelector';
+      4 +import MicrophoneButton from './MicrophoneButton';              
+      5 +import SpeechSettingsDropdown, { useSpeechSettings } from './Spe
+        +echSettings';                                                   
+      6 +import { useSpeechRecording } from '../hooks/useSpeechRecording'
+        +;                                                               
+      7  import './ChatPanel.css';
+      8  
+      9  interface ChatPanelProps {
+
+● Update(frontend\src\components\ChatPanel.tsx)
+  ⎿  Added 24 lines
+      17    const [input, setInput] = useState('');
+      18    const [isLoading, setIsLoading] = useState(false);
+      19    const messagesEndRef = useRef<HTMLDivElement>(null);
+      20 +  const { settings: speechSettings, updateSettings: updateSpeec
+         +hSettings } = useSpeechSettings();                             
+      21  
+      22 +  // Handle transcription completion - either auto-send or fill
+         + input                                                         
+      23 +  const handleTranscriptionComplete = useCallback((text: string
+         +) => {                                                         
+      24 +    if (speechSettings.autoSendAfterTranscription) {           
+      25 +      // Auto-send mode: directly send the message             
+      26 +      console.log('[ChatPanel] Auto-sending transcription:', te
+         +xt);                                                           
+      27 +      setIsLoading(true);                                      
+      28 +      onSendMessage(text).finally(() => setIsLoading(false));  
+      29 +    } else {                                                   
+      30 +      // Manual mode: fill input for user to review/edit       
+      31 +      console.log('[ChatPanel] Filling input with transcription
+         +:', text);                                                     
+      32 +      setInput(text);                                          
+      33 +    }                                                          
+      34 +  }, [speechSettings.autoSendAfterTranscription, onSendMessage]
+         +);                                                             
+      35 +                                                               
+      36 +  const {                                                      
+      37 +    recordingState,                                            
+      38 +    toggleRecording,                                           
+      39 +    error: speechError,                                        
+      40 +    isSupported: isSpeechSupported,                            
+      41 +  } = useSpeechRecording({                                     
+      42 +    onTranscriptionComplete: handleTranscriptionComplete,      
+      43 +  });                                                          
+      44 +                                                               
+      45    useEffect(() => {
+      46      scrollToBottom();
+      47    }, [messages]);
+
+● Now I need to update the form section to include the microphone button and
+  settings:
+
+● Update(frontend\src\components\ChatPanel.tsx)
+  ⎿  Added 23 lines, removed 8 lines
+      156              value={input}
+      157              onChange={(e) => setInput(e.target.value)}
+      158              onKeyDown={handleKeyDown}
+      159 -            disabled={isLoading}                              
+      159 +            disabled={isLoading || recordingState !== 'idle'} 
+      160              rows={3}
+      161            />
+      162 -          <button                                             
+      163 -            type="submit"                                     
+      164 -            className="chat-send-button"                      
+      165 -            disabled={!input.trim() || isLoading}             
+      166 -          >                                                   
+      167 -            Send                                              
+      168 -          </button>                                           
+      162 +          <div className="chat-input-actions">                
+      163 +            <div className="chat-input-left-actions">         
+      164 +              <MicrophoneButton                               
+      165 +                recordingState={recordingState}               
+      166 +                onClick={toggleRecording}                     
+      167 +                disabled={isLoading}                          
+      168 +                error={speechError}                           
+      169 +                isSupported={isSpeechSupported}               
+      170 +              />                                              
+      171 +              <SpeechSettingsDropdown                         
+      172 +                settings={speechSettings}                     
+      173 +                onSettingsChange={updateSpeechSettings}       
+      174 +              />                                              
+      175 +            </div>                                            
+      176 +            <button                                           
+      177 +              type="submit"                                   
+      178 +              className="chat-send-button"                    
+      179 +              disabled={!input.trim() || isLoading || recordin
+          +gState !== 'idle'}                                            
+      180 +            >                                                 
+      181 +              Send                                            
+      182 +            </button>                                         
+      183 +          </div>                                              
+      184          </div>
+      185        </form>
+      186      </div>
+
+● Now let me update the ChatPanel.css to handle the new layout:
+
+● Update(frontend\src\components\ChatPanel.css)
+  ⎿  Added 13 lines, removed 1 line
+      226    border-color: var(--accent-primary);
+      227  }
+      228  
+      229 +.chat-input-actions {                                         
+      230 +  display: flex;                                              
+      231 +  justify-content: space-between;                             
+      232 +  align-items: center;                                        
+      233 +  gap: 0.5rem;                                                
+      234 +}                                                             
+      235 +                                                              
+      236 +.chat-input-left-actions {                                    
+      237 +  display: flex;                                              
+      238 +  align-items: center;                                        
+      239 +  gap: 0.25rem;                                               
+      240 +}                                                             
+      241 +                                                              
+      242  .chat-send-button {
+      230 -  align-self: flex-end;                                       
+      243    padding: 0.5rem 1rem;
+      244    background: var(--accent-primary);
+      245    color: var(--bg-primary);
+
+● Now let me verify the implementation by running the build to check for any
+  TypeScript errors:
+
+● Bash(cd D:/Dev/t.timeline/frontend && npm run build 2>&1)
+  ⎿  Error: Exit code 2
+
+     > timeline-frontend@1.0.0 build
+     > tsc && vite build
+
+     src/components/ChatPanel.tsx(28,27): error TS2339: Property 'finally' does 
+     not exist on type 'void'.
+     src/hooks/useSpeechRecording.ts(33,52): error TS2774: This condition will 
+     always return true since this function is always defined. Did you mean to 
+     call it instead?
+
+● I need to fix these TypeScript errors. Let me check the ChatPanel prop types:
+
+● Read 1 file (ctrl+o to expand)
+
+● I see the issues. The onSendMessage type is void, not a Promise. I need to fix
+   this. Let me also fix the warning in useSpeechRecording:
+
+● Update(frontend\src\components\ChatPanel.tsx)
+  ⎿  Added 6 lines, removed 2 lines
+      20    const { settings: speechSettings, updateSettings: updateSpeec
+          hSettings } = useSpeechSettings();
+      21  
+      22    // Handle transcription completion - either auto-send or fill
+           input
+      23 -  const handleTranscriptionComplete = useCallback((text: string
+         -) => {                                                         
+      23 +  const handleTranscriptionComplete = useCallback(async (text: 
+         +string) => {                                                   
+      24      if (speechSettings.autoSendAfterTranscription) {
+      25        // Auto-send mode: directly send the message
+      26        console.log('[ChatPanel] Auto-sending transcription:', te
+          xt);
+      27        setIsLoading(true);
+      28 -      onSendMessage(text).finally(() => setIsLoading(false));  
+      28 +      try {                                                    
+      29 +        await onSendMessage(text);                             
+      30 +      } finally {                                              
+      31 +        setIsLoading(false);                                   
+      32 +      }                                                        
+      33      } else {
+      34        // Manual mode: fill input for user to review/edit
+      35        console.log('[ChatPanel] Filling input with transcription
+          :', text);
+
+● Now fix the useSpeechRecording warning:
+
+● Update(frontend\src\hooks\useSpeechRecording.ts)
+  ⎿  Added 3 lines, removed 1 line
+      55        if (result.success && result.text) {
+      56          console.log('[Speech] Transcription successful:', resul
+          t.text);
+      57          setLastTranscription(result.text);
+      58 -        onTranscriptionComplete?.(result.text);                
+      58 +        if (onTranscriptionComplete) {                         
+      59 +          onTranscriptionComplete(result.text);                
+      60 +        }                                                      
+      61        } else {
+      62          const errorMsg = result.error || 'Transcription failed'
+          ;
+      63          console.error('[Speech] Transcription error:', errorMsg
+          );
+
+● Now let me rebuild to check for any remaining errors:
+
+● Bash(cd D:/Dev/t.timeline/frontend && npm run build 2>&1)
+  ⎿  Error: Exit code 2
+
+     > timeline-frontend@1.0.0 build
+     > tsc && vite build
+
+     src/hooks/useSpeechRecording.ts(33,52): error TS2774: This condition will 
+     always return true since this function is always defined. Did you mean to 
+     call it instead?
+
+● Let me look at the specific line in the hook:
+
+● Read 1 file (ctrl+o to expand)
+
+● The issue is on line 33. The problem is that
+  navigator.mediaDevices.getUserMedia is a function, and the check is checking
+  if the function exists, but TypeScript is warning that it will always return
+  true. Let me fix this:
+
+● Update(frontend\src\hooks\useSpeechRecording.ts)
+  ⎿  Added 6 lines, removed 1 line
+      30  
+      31    // Check browser support
+      32    useEffect(() => {
+      33 -    const supported = !!(navigator.mediaDevices && navigator.me
+         -diaDevices.getUserMedia && window.MediaRecorder);              
+      33 +    const hasMediaDevices = typeof navigator !== 'undefined' &&
+      34 +      typeof navigator.mediaDevices !== 'undefined' &&         
+      35 +      typeof navigator.mediaDevices.getUserMedia === 'function'
+         +;                                                              
+      36 +    const hasMediaRecorder = typeof window !== 'undefined' &&  
+      37 +      typeof window.MediaRecorder === 'function';              
+      38 +    const supported = hasMediaDevices && hasMediaRecorder;     
+      39      setIsSupported(supported);
+      40      if (!supported) {
+      41        setError('Speech recording is not supported in this brows
+          er');
+
+● Bash(cd D:/Dev/t.timeline/frontend && npm run build 2>&1)
+  ⎿  > timeline-frontend@1.0.0 build
+     > tsc && vite build
+     … +9 lines (ctrl+o to expand)
+  ⎿  (timeout 2m)
+
+● Frontend builds successfully. Now let me verify the backend compiles:
+
+● Bash(cd D:/Dev/t.timeline && mvn compile -q 2>&1)
+  ⎿  Error: Exit code 1
+     WARNING: A restricted method in java.lang.System has been called
+     WARNING: java.lang.System::load has been called by 
+     org.fusesource.jansi.internal.JansiLoader in an unnamed module 
+     (file:/E:/Program%20Files/apache-maven-3.9.6/lib/jansi-2.4.0.jar)
+     WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for 
+     callers in this module
+     WARNING: Restricted methods will be blocked in a future release unless 
+     native access is enabled
+
+     WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+     WARNING: sun.misc.Unsafe::objectFieldOffset has been called by 
+     com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper 
+     (file:/E:/Program%20Files/apache-maven-3.9.6/lib/guava-32.0.1-jre.jar)
+     WARNING: Please consider reporting this to the maintainers of class 
+     com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper
+     WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future 
+     release
+     … +14 lines (ctrl+o to see all)
+
+● There's a compilation error in the DTO. The issue is with the record
+  structure. Let me check and fix it:
+
+● Read 1 file (ctrl+o to expand)
+
+● The issue is that the static method available() conflicts with the record
+  accessor method available(). I need to rename the static factory method:
+
+● Update(src\main\java\com\kk\timeline\dto\SpeechDTO.java)
+  ⎿  Added 1 line, removed 1 line
+      31          boolean available,
+      32          String message
+      33      ) {
+      34 -        public static HealthResponse available() {             
+      34 +        public static HealthResponse ok() {                    
+      35              return new HealthResponse(true, "Whisper service is
+           available");
+      36          }
+      37  
+
+● Now I need to update the SpeechService to use the renamed method:
+
+● Update(src\main\java\com\kk\timeline\service\SpeechService.java)
+  ⎿  Added 1 line, removed 1 line
+      115  
+      116              if (response.getStatusCode().is2xxSuccessful()) {
+      117                  log.info("Whisper service is available");
+      118 -                return HealthResponse.available();            
+      118 +                return HealthResponse.ok();                   
+      119              } else {
+      120                  log.warn("Whisper service returned status: {}"
+           , response.getStatusCode());
+      121                  return HealthResponse.unavailable("Whisper ser
+           vice returned status: " + response.getStatusCode());
+
+● Bash(cd D:/Dev/t.timeline && mvn compile -q 2>&1)
+  ⎿ WARNING: A restricted method in java.lang.System has been called
+    WARNING: java.lang.System::load has been called by org.fusesource.jansi
+    .internal.JansiLoader in an unnamed module (file:/E:/Program%20Files/ap
+    … +15 lines (ctrl+o to expand)
+
+
+  ⎿  (timeout 2m)
+
+● Backend compiles successfully. Let me show the task list and summary:
+
+● All tasks are completed. Let me provide a summary of what was implemented:
+
+  Implementation Complete
+
+  I've implemented the speech-to-text feature according to the plan. Here's what
+   was created:
+
+  Backend (Java/Spring Boot)
+
+  New Files:
+  1. SpeechProperties.java - Configuration record for app.speech.* properties 
+  (enabled, whisperUrl, model)
+  2. SpeechDTO.java - DTOs for transcription/health responses and Whisper API
+  response
+  3. SpeechService.java - Service that calls Whisper API with multipart audio,
+  handles health checks
+  4. SpeechController.java - REST endpoints:
+    - POST /api/speech/transcribe - accepts audio file, returns transcription
+    - GET /api/speech/health - checks Whisper service availability
+
+  Modified Files:
+  - application.yml - Added app.speech config block and multipart file size
+  limits (25MB)
+  - ChatClientConfiguration.java - Registered SpeechProperties in 
+  @EnableConfigurationProperties
+
+  Frontend (React/TypeScript)
+
+  New Files:
+  1. useSpeechRecording.ts - Hook that manages MediaRecorder, handles recording
+  state, and sends audio for transcription
+  2. MicrophoneButton.tsx + CSS - Toggle button with visual states (idle,
+  recording with pulse animation, transcribing spinner)
+  3. SpeechSettings.tsx + CSS - Dropdown with auto-send toggle, persists to
+  localStorage via useSpeechSettings hook
+
+  Modified Files:
+  - types.ts - Added SpeechSettings, TranscriptionResult, SpeechHealthResponse, 
+  RecordingState types
+  - api.ts - Added speechApi.transcribe() and speechApi.checkHealth() functions
+  - ChatPanel.tsx - Integrated microphone button and speech settings next to
+  Send button
+  - ChatPanel.css - Added layout styles for the input actions row
+
+  Key Features:
+
+  - Toggle recording: Click mic to start, click again to stop
+  - Auto-send mode: Option to automatically send transcribed text
+  - Manual mode: Transcribed text fills input for review before sending
+  - Settings persistence: Auto-send preference saved in localStorage
+  - Error handling: Badge indicator on mic button when errors occur
+  - Browser compatibility check: Graceful fallback if MediaRecorder not
+  supported
+
+  Whisper Server Setup:
+
+  pip install faster-whisper-server
+  faster-whisper-server --model base --device cuda --port 8000
+
+✻ Worked for 6m 48s
+
+❯ /usage 
+  ⎿  Status dialog dismissed
+
+❯ how do I install and run faster-whisper-server on windows 
+
+● Web Search("faster-whisper-server install Windows 2024 2025")
+  ⎿  Did 1 search in 23s
+
+● Web Search("fedirz faster-whisper-server pip install OpenAI compatible API")
+  ⎿  Did 1 search in 22s
+
+● Fetch(https://github.com/fedirz/faster-whisper-server)
+  ⎿  Received 339.8KB (200 OK)
+
+● Fetch(https://speaches.ai/)
+  ⎿  Received 20.3KB (200 OK)
+
+● Fetch(https://speaches.ai/installation/)
+  ⎿  Received 26.1KB (200 OK)
+
+● Based on my research, here's how to run a Whisper server on Windows:
+
+  Option 1: Docker (Recommended - Simplest)
+
+  If you have https://www.docker.com/products/docker-desktop/:
+
+  For GPU (NVIDIA):
+  docker run --gpus=all --publish 8000:8000 --volume
+  hf-hub-cache:/home/ubuntu/.cache/huggingface/hub
+  ghcr.io/speaches-ai/speaches:latest-cuda
+
+  For CPU only:
+  docker run --publish 8000:8000 --volume 
+  hf-hub-cache:/home/ubuntu/.cache/huggingface/hub --env
+  WHISPER__MODEL=Systran/faster-whisper-small
+  ghcr.io/speaches-ai/speaches:latest-cpu
+
+  The model downloads automatically on first run. Server runs at
+  http://localhost:8000.
+
+  ---
+  Option 2: Python with uv (Native Windows)
+
+  1. Install uv (Python package manager):
+  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | 
+  iex"
+  2. Clone and setup:
+  git clone https://github.com/fedirz/faster-whisper-server.git
+  cd faster-whisper-server
+  uv python install
+  uv sync
+  3. Run the server:
+  # CPU mode
+  $env:WHISPER__INFERENCE_DEVICE="cpu"
+  $env:WHISPER__COMPUTE_TYPE="int8"
+  uv run uvicorn --factory --host 0.0.0.0 --port 8000 speaches.main:create_app
+
+  ---
+  Option 3: Standalone Executable (No Python/Docker)
+
+  From https://github.com/Purfview/whisper-standalone-win:
+
+  1. Download the Faster-Whisper release from the
+  https://github.com/Purfview/whisper-standalone-win/releases
+  2. Extract and run directly
+
+  Note: This gives you the CLI tool, not a server. You'd need to wrap it.
+
+  ---
+  For your Timeline app
+
+  Update your application.yml based on which method you choose:
+
+  app:
+    speech:
+      enabled: true
+      whisper-url: http://localhost:8000  # Docker/Python server
+      model: Systran/faster-whisper-base  # or just "base" for some servers
+
+  Verify it's running:
+  curl http://localhost:8000/health
+
+  Sources:
+  - https://github.com/fedirz/faster-whisper-server
+  - https://speaches.ai/
+  - https://github.com/Purfview/whisper-standalone-win
+  - https://pypi.org/project/faster-whisper/
+
+✻ Sautéed for 1m 41s
+
+❯ 2026-01-30T22:52:06.444+03:00  INFO 82612 --- [timeline]                  
+  [nio-8080-exec-3] c.k.t.controller.SpeechController        : Received     
+  transcription request: 217646 bytes, type: audio/webm;codecs=opus,        
+  language: null                                                            
+  2026-01-30T22:52:06.446+03:00  INFO 82612 --- [timeline]                  
+  [nio-8080-exec-3] com.kk.timeline.service.SpeechService    : Sending      
+  transcription request to Whisper API (model: Systran/faster-whisper-base, 
+  language: null)                                                           
+  2026-01-30T22:52:06.858+03:00 ERROR 82612 --- [timeline]                  
+  [nio-8080-exec-3] com.kk.timeline.service.SpeechService    : Failed to    
+  call Whisper API                                                          
+                                                                            
+  org.springframework.web.client.HttpClientErrorException$NotFound: 404 Not 
+  Found on POST request for                                                 
+  "http://localhost:8000/v1/audio/transcriptions": "{"detail":"Model        
+  'Systran/faster-whisper-base' is not installed locally. You can download  
+  the model using `POST /v1/models`"}"                                      
+
+● The model needs to be downloaded first. You can either:
+
+  Option 1: Download the model via API
+
+  curl -X POST "http://localhost:8000/v1/models" -H "Content-Type: 
+  application/json" -d '{"model": "Systran/faster-whisper-base"}'
+
+  Option 2: Use a model that auto-downloads
+
+  Change your application.yml to use a simpler model name that the server might
+  auto-fetch:
+
+  app:
+    speech:
+      enabled: true
+      whisper-url: http://localhost:8000
+      model: base
+
+  Option 3: Check what models are available
+
+  curl http://localhost:8000/v1/models
+
+  This will show you what models are already installed on the server.
+
+  ---
+  The speaches/faster-whisper-server uses Hugging Face model IDs. Common ones:
+  - Systran/faster-whisper-tiny (smallest, fastest)
+  - Systran/faster-whisper-base
+  - Systran/faster-whisper-small
+  - Systran/faster-whisper-medium
+  - Systran/faster-whisper-large-v3
+
+  Try downloading the model first with the POST request, then your transcription
+   should work.
+
+❯ make every command PS compatible 
+
+● Option 1: Download the model via API
+
+  Invoke-RestMethod -Uri "http://localhost:8000/v1/models" -Method POST
+  -ContentType "application/json" -Body '{"model": 
+  "Systran/faster-whisper-base"}'
+
+  Option 2: Check what models are available
+
+  Invoke-RestMethod -Uri "http://localhost:8000/v1/models" -Method GET
+
+  Option 3: Test health endpoint
+
+  Invoke-RestMethod -Uri "http://localhost:8000/health" -Method GET
+
+  Option 4: Test transcription directly
+
+  $form = @{
+      file = Get-Item -Path "path\to\audio.webm"
+      model = "Systran/faster-whisper-base"
+  }
+  Invoke-RestMethod -Uri "http://localhost:8000/v1/audio/transcriptions" -Method
+   POST -Form $form
+
+  ---
+  If you prefer using curl.exe (the actual curl, not the PS alias):
+
+  curl.exe -X POST "http://localhost:8000/v1/models" -H "Content-Type: 
+  application/json" -d "{`"model`": `"Systran/faster-whisper-base`"}"
+
+  curl.exe http://localhost:8000/v1/models
+
+  Note: In PowerShell, use curl.exe (with .exe) to call the real curl, and
+  escape quotes with backticks (`).
+
+❯ PS C:\Users\Karat> Invoke-RestMethod -Uri                                 
+  "http://localhost:8000/v1/models" -Method POST -ContentType               
+  "application/json" -Body '{"model": "Systran/faster-whisper-base"}'       
+  Invoke-RestMethod : {"detail":"Not Found"}                                
+  At line:1 char:1                                                          
+  + Invoke-RestMethod -Uri "http://localhost:8000/v1/models" -Method POST   
+  ...                                                                       
+  + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~   
+  + CategoryInfo          : InvalidOperation:                               
+  (System.Net.HttpWebRequest:HttpWebRequest) [Invoke-RestMethod], WebExc    
+  eption                                                                    
+  + FullyQualifiedErrorId : WebCmdletWebResponseException,Microsoft.Pow     
+  erShell.Commands.InvokeRestMethodCommand                                  
+
+● The server doesn't have that endpoint. Let's check what's actually available:
+
+  # Check available endpoints/models
+  Invoke-RestMethod -Uri "http://localhost:8000/v1/models" -Method GET
+
+  # Check OpenAPI docs (if available)
+  Invoke-WebRequest -Uri "http://localhost:8000/docs" -Method GET
+
+  Also try using just base as the model name - some servers auto-download:
+
+  # Update application.yml to use simpler model name
+  # model: base
+
+  Or the server might need the model pre-loaded via Docker environment variable.
+   How did you start the server? If Docker:
+
+  # Stop current container and restart with model specified
+  docker run --publish 8000:8000 --volume
+  hf-hub-cache:/home/ubuntu/.cache/huggingface/hub --env
+  WHISPER__MODEL=Systran/faster-whisper-base
+  ghcr.io/speaches-ai/speaches:latest-cpu
+
+  This tells the server to download and load the model on startup.
+
+❯ PS C:\Users\Karat> Invoke-RestMethod -Uri                                 
+  "http://localhost:8000/v1/models" -Method GET                             
+                                                                            
+  data object                                                               
+  ---- ------                                                               
+  {}   list                                                                 
+
+● The server has no models installed. You need to restart it with a model
+  specified.
+
+  How did you start the server? If Docker, stop it and restart with:
+
+  # For CPU
+  docker run --publish 8000:8000 --volume
+  hf-hub-cache:/home/ubuntu/.cache/huggingface/hub --env
+  WHISPER__MODEL=Systran/faster-whisper-base 
+  ghcr.io/speaches-ai/speaches:latest-cpu
+
+  # For GPU (NVIDIA)
+  docker run --gpus=all --publish 8000:8000 --volume
+  hf-hub-cache:/home/ubuntu/.cache/huggingface/hub --env
+  WHISPER__MODEL=Systran/faster-whisper-base
+  ghcr.io/speaches-ai/speaches:latest-cuda
+
+  The WHISPER__MODEL environment variable tells it which model to download and
+  load on startup.
+
+  ---
+  To stop existing container first:
+
+  # Find running container
+  docker ps
+
+  # Stop it (replace CONTAINER_ID)
+  docker stop <CONTAINER_ID>
+
+  Then run the command above with the model specified.
+
+❯ stopped and restarted, model call still returns empty.                    
+  PS C:\Users\Karat> docker run --publish 8000:8000 --volume                
+  hf-hub-cache:/home/ubuntu/.cache/huggingface/hub --env                    
+  WHISPER__MODEL=Systran/faster-whisper-base                                
+  ghcr.io/speaches-ai/speaches:latest-cpu                                   
+  2026-01-30 20:25:53,287:DEBUG:speaches.main:create_app:62:Config:         
+  api_key=None log_level='debug' host='0.0.0.0' port=8000                   
+  allow_origins=None enable_ui=True                                         
+  whisper=WhisperConfig(inference_device='auto', device_index=0,            
+  compute_type='default', cpu_threads=0, num_workers=1, ttl=300,            
+  use_batched_mode=False) loopback_host_url=None                            
+  chat_completion_base_url='http://localhost:11434/v1'                      
+  chat_completion_api_key=SecretStr('**********') unstable_ort_opts=OrtOpti 
+  ons(exclude_providers=['TensorrtExecutionProvider'],                      
+  provider_priority={'CUDAExecutionProvider': 100}, provider_opts={})       
+  2026-01-30 20:25:54,839:INFO:speaches.main:create_app:127:                
+                                                                            
+  To view the gradio web ui of speaches open your browser and visit:        
+                                                                            
+  http://localhost:8000/                                                    
+                                                                            
+                                                                            
+  INFO:     Started server process [1]                                      
+  INFO:     Waiting for application startup.                                
+  INFO:     Application startup complete.                                   
+  INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)   
+  INFO:     172.17.0.1:50188 - "GET /v1/models HTTP/1.1" 200 OK             
+  INFO:     172.17.0.1:49614 - "GET /docs HTTP/1.1" 200 OK                  
+
+● The server uses dynamic model loading - it downloads the model on first
+  transcription request, not on startup.
+
+  Try making a transcription request and watch the Docker logs - it should
+  download the model:
+
+  # Create a simple test audio file or use the app
+  # The model will download on first request
+
+  Or check the web UI - open in browser:
+  http://localhost:8000/
+
+  The Gradio UI lets you test transcription directly and will trigger the model
+  download.
+
+  ---
+  Also update your application.yml to use the exact model name:
+
+  app:
+    speech:
+      enabled: true
+      whisper-url: http://localhost:8000
+      model: Systran/faster-whisper-base
+
+  Then try recording in your Timeline app - the first request will be slow
+  (downloading ~150MB model), but subsequent ones will be fast.
+
+  Watch the Docker logs - you should see download progress when you make the
+  first transcription request.

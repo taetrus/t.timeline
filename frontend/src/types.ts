@@ -28,6 +28,25 @@ export interface ChatMessage {
   content: string;
 }
 
+// Speech-to-Text Types
+
+export interface SpeechSettings {
+  autoSendAfterTranscription: boolean;
+}
+
+export interface TranscriptionResult {
+  text: string | null;
+  success: boolean;
+  error: string | null;
+}
+
+export interface SpeechHealthResponse {
+  available: boolean;
+  message: string;
+}
+
+export type RecordingState = 'idle' | 'recording' | 'transcribing';
+
 // Live Feed Types
 
 export type LiveEventType =

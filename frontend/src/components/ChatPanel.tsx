@@ -1,6 +1,9 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { ChatMessage } from '../types';
 import ModelSelector from './ModelSelector';
+import MicrophoneButton from './MicrophoneButton';
+import SpeechSettingsDropdown, { useSpeechSettings } from './SpeechSettings';
+import { useSpeechRecording } from '../hooks/useSpeechRecording';
 import './ChatPanel.css';
 
 interface ChatPanelProps {
@@ -14,6 +17,34 @@ const ChatPanel = ({ messages, onSendMessage, onClearChat, onModelChange }: Chat
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { settings: speechSettings, updateSettings: updateSpeechSettings } = useSpeechSettings();
+
+  // Handle transcription completion - either auto-send or fill input
+  const handleTranscriptionComplete = useCallback(async (text: string) => {
+    if (speechSettings.autoSendAfterTranscription) {
+      // Auto-send mode: directly send the message
+      console.log('[ChatPanel] Auto-sending transcription:', text);
+      setIsLoading(true);
+      try {
+        await onSendMessage(text);
+      } finally {
+        setIsLoading(false);
+      }
+    } else {
+      // Manual mode: fill input for user to review/edit
+      console.log('[ChatPanel] Filling input with transcription:', text);
+      setInput(text);
+    }
+  }, [speechSettings.autoSendAfterTranscription, onSendMessage]);
+
+  const {
+    recordingState,
+    toggleRecording,
+    error: speechError,
+    isSupported: isSpeechSupported,
+  } = useSpeechRecording({
+    onTranscriptionComplete: handleTranscriptionComplete,
+  });
 
   useEffect(() => {
     scrollToBottom();
@@ -129,16 +160,31 @@ const ChatPanel = ({ messages, onSendMessage, onClearChat, onModelChange }: Chat
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            disabled={isLoading}
+            disabled={isLoading || recordingState !== 'idle'}
             rows={3}
           />
-          <button
-            type="submit"
-            className="chat-send-button"
-            disabled={!input.trim() || isLoading}
-          >
-            Send
-          </button>
+          <div className="chat-input-actions">
+            <div className="chat-input-left-actions">
+              <MicrophoneButton
+                recordingState={recordingState}
+                onClick={toggleRecording}
+                disabled={isLoading}
+                error={speechError}
+                isSupported={isSpeechSupported}
+              />
+              <SpeechSettingsDropdown
+                settings={speechSettings}
+                onSettingsChange={updateSpeechSettings}
+              />
+            </div>
+            <button
+              type="submit"
+              className="chat-send-button"
+              disabled={!input.trim() || isLoading || recordingState !== 'idle'}
+            >
+              Send
+            </button>
+          </div>
         </div>
       </form>
     </div>

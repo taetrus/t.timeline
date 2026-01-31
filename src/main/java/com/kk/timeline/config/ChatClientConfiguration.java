@@ -13,7 +13,7 @@ import org.springframework.util.StringUtils;
  * The ChatModel bean is auto-configured by Spring AI OpenAI starter.
  */
 @Configuration
-@EnableConfigurationProperties({OpenRouterHeadersProperties.class, AIProperties.class})
+@EnableConfigurationProperties({OpenRouterHeadersProperties.class, AIProperties.class, SpeechProperties.class})
 public class ChatClientConfiguration {
 
     /**

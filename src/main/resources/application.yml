@@ -8,6 +8,12 @@ spring:
   profiles:
     default: openrouter
 
+  # Multipart file upload configuration (for speech-to-text)
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 25MB
+
   # Database Configuration
   datasource:
     url: jdbc:h2:mem:timelinedb
@@ -39,6 +45,19 @@ spring:
         prompt-change-notification: true
         # SSE Transport Configuration
         sse-message-endpoint: /mcp/message
+
+# Speech-to-text configuration
+#app:
+#  speech:
+#    enabled: true
+#    whisper-url: http://localhost:8000
+#    model: base
+
+app:
+  speech:
+    enabled: true
+    whisper-url: http://localhost:8000
+    model: base
 
 # Logging configuration
 logging:

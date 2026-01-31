@@ -1,0 +1,107 @@
+.speech-settings {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.speech-settings-toggle {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.speech-settings-toggle:hover {
+  color: var(--text-secondary);
+  background: var(--bg-tertiary);
+}
+
+.speech-settings-toggle.open {
+  color: var(--accent-primary);
+  background: var(--bg-tertiary);
+}
+
+.settings-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.speech-settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+.speech-settings-dropdown {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  margin-bottom: 8px;
+  min-width: 220px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  padding: 12px;
+  z-index: 101;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  animation: dropdown-appear 0.15s ease-out;
+}
+
+@keyframes dropdown-appear {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.speech-settings-header {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.speech-settings-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.speech-settings-option input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.checkbox-label {
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  user-select: none;
+}
+
+.speech-settings-hint {
+  margin: 8px 0 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-primary);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}

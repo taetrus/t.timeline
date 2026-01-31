@@ -226,8 +226,20 @@
   border-color: var(--accent-primary);
 }
 
+.chat-input-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.chat-input-left-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .chat-send-button {
-  align-self: flex-end;
   padding: 0.5rem 1rem;
   background: var(--accent-primary);
   color: var(--bg-primary);
