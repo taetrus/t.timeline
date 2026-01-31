@@ -33,7 +33,8 @@
       "Bash(node:*)",
       "Bash(jar -tf:*)",
       "WebFetch(domain:github.com)",
-      "WebFetch(domain:speaches.ai)"
+      "WebFetch(domain:speaches.ai)",
+      "WebFetch(domain:raw.githubusercontent.com)"
     ]
   },
   "enabledMcpjsonServers": [

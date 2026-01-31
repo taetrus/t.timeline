@@ -6,7 +6,7 @@ Usage:
     pip install faster-whisper fastapi uvicorn python-multipart
     python whisper_server.py
 
-First run downloads the model (~150MB for 'base').
+First run downloads the model (~244MB for 'small').
 """
 
 import os
@@ -29,14 +29,14 @@ def get_model():
     if whisper_model is None:
         print("Loading Whisper model (downloading if needed)...")
         from faster_whisper import WhisperModel
-        # Use 'base' model - good balance of speed/accuracy
+        # Use 'small' model - good for multilingual (Turkish, English, etc.)
         # Options: tiny, base, small, medium, large-v3
         # device: 'cuda' for GPU, 'cpu' for CPU
         # compute_type: 'float16' for GPU, 'int8' for CPU
         device = "cuda" if os.environ.get("WHISPER_DEVICE", "cpu") == "cuda" else "cpu"
         compute_type = "float16" if device == "cuda" else "int8"
         whisper_model = WhisperModel(
-            "base",
+            "small",
             device=device,
             compute_type=compute_type,
         )

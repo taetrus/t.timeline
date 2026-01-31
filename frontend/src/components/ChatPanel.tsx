@@ -44,6 +44,7 @@ const ChatPanel = ({ messages, onSendMessage, onClearChat, onModelChange }: Chat
     isSupported: isSpeechSupported,
   } = useSpeechRecording({
     onTranscriptionComplete: handleTranscriptionComplete,
+    language: speechSettings.language,
   });
 
   useEffect(() => {

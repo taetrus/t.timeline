@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { SpeechSettings as SpeechSettingsType } from '../types';
 import './SpeechSettings.css';
 
@@ -6,6 +6,7 @@ const STORAGE_KEY = 'timeline-speech-settings';
 
 const DEFAULT_SETTINGS: SpeechSettingsType = {
   autoSendAfterTranscription: false,
+  language: 'tr',
 };
 
 export function useSpeechSettings() {
@@ -43,10 +44,25 @@ interface SpeechSettingsProps {
 
 const SpeechSettingsDropdown = ({ settings, onSettingsChange }: SpeechSettingsProps) => {
   const [isOpen, setIsOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+
+  // Calculate dropdown position when opening
+  useEffect(() => {
+    if (isOpen && buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      setDropdownStyle({
+        position: 'fixed',
+        bottom: window.innerHeight - rect.top + 8,
+        left: rect.left,
+      });
+    }
+  }, [isOpen]);
 
   return (
     <div className="speech-settings">
       <button
+        ref={buttonRef}
         type="button"
         className={`speech-settings-toggle ${isOpen ? 'open' : ''}`}
         onClick={() => setIsOpen(!isOpen)}
@@ -71,8 +87,29 @@ const SpeechSettingsDropdown = ({ settings, onSettingsChange }: SpeechSettingsPr
       {isOpen && (
         <>
           <div className="speech-settings-backdrop" onClick={() => setIsOpen(false)} />
-          <div className="speech-settings-dropdown">
+          <div className="speech-settings-dropdown" style={dropdownStyle}>
             <div className="speech-settings-header">Voice Settings</div>
+
+            <div className="speech-settings-group">
+              <label className="speech-settings-label">Language</label>
+              <div className="speech-language-selector">
+                <button
+                  type="button"
+                  className={`language-option ${settings.language === 'tr' ? 'active' : ''}`}
+                  onClick={() => onSettingsChange({ language: 'tr' })}
+                >
+                  🇹🇷 TR
+                </button>
+                <button
+                  type="button"
+                  className={`language-option ${settings.language === 'en' ? 'active' : ''}`}
+                  onClick={() => onSettingsChange({ language: 'en' })}
+                >
+                  🇬🇧 EN
+                </button>
+              </div>
+            </div>
+
             <label className="speech-settings-option">
               <input
                 type="checkbox"

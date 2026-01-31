@@ -57,7 +57,7 @@ app:
   speech:
     enabled: true
     whisper-url: http://localhost:8000
-    model: base
+    model: Systran/faster-whisper-small
 
 # Logging configuration
 logging:

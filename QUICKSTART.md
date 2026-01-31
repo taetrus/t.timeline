@@ -1,233 +1,368 @@
 # Quick Start Guide
 
-This guide will help you get the Timeline Viewer up and running quickly.
+This guide will help you get the Timeline Viewer up and running quickly, including the AI chat and speech-to-text features.
 
-## Prerequisites Check
+## Prerequisites
 
 Before starting, ensure you have:
 
-- [ ] Java 21 or higher installed (`java -version`)
-- [ ] Maven 3.8+ installed (`mvn -version`)
-- [ ] Node.js 18+ installed (`node -version`)
-- [ ] npm installed (`npm -version`)
-- [ ] An OpenRouter API key or access to your company's LLM endpoint (optional for AI chat)
+- [ ] **Java 21+** (`java -version`)
+- [ ] **Maven 3.8+** (`mvn -version`)
+- [ ] **Node.js 18+** (`node -version`)
+- [ ] **npm** (`npm -version`)
+- [ ] **Docker** (optional, for Whisper server) (`docker --version`)
+- [ ] **Python 3.10+** (optional, alternative to Docker for Whisper) (`python --version`)
+- [ ] **OpenRouter API key** or company LLM endpoint (optional for AI chat)
 
-## Step-by-Step Setup
+---
 
-### 1. Environment Configuration
+## Quick Start (Minimum Setup)
 
-**OpenRouter (default profile)**
-
-PowerShell:
+### 1. Start the Backend
 
 ```powershell
-$env:OPENAI_API_KEY="your-api-key-here"
+# Set AI credentials (optional - skip for timeline-only mode)
+$env:OPENAI_API_KEY="your-openrouter-api-key"
 $env:OPENAI_BASE_URL="https://openrouter.ai/api"
 $env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
-```
 
-**LMStudio (local profile)**
-
-```powershell
-$env:SPRING_PROFILES_ACTIVE="lmstudio"
-$env:LMSTUDIO_MODEL="liquid/lfm2.5-1.2b"
-```
-
-**Optional: enable sample data**
-
-```powershell
-$env:APP_DATA_INIT_SAMPLE_DATA="true"
-```
-
-If you skip AI configuration, the timeline UI still works, but chat requests will fail until you add credentials.
-
-### 2. Start the Backend
-
-**Option A: Using the run script (Windows)**
-```bash
-run-backend.bat
-```
-
-**Option B: Manual start**
-```bash
+# Start backend
 mvn spring-boot:run
 ```
 
-Wait for the message: `Started TimelineApplication in X seconds`
+Wait for: `Started TimelineApplication in X seconds`
 
-The backend will be available at: `http://localhost:8080`
+### 2. Start the Frontend
 
-### 3. Start the Frontend
+Open a **new terminal**:
 
-**Open a NEW terminal** (keep the backend running)
-
-**Option A: Using the run script (Windows)**
-```bash
-run-frontend.bat
-```
-
-**Option B: Manual start**
-```bash
+```powershell
 cd frontend
-npm install  # First time only
+npm install   # First time only
 npm run dev
 ```
 
-The frontend will be available at: `http://localhost:3000`
+### 3. Open the Application
 
-### 4. Access the Application
+Navigate to: **http://localhost:3000**
 
-Open your browser to: **http://localhost:3000**
+You should see the timeline graph and AI chat panel.
 
-You should see:
-- Timeline graph area on the left
-- Live Feed controls above the graph
-- AI chat panel on the right
+---
 
-If you did not enable sample data, start the Live Feed to generate data on the fly.
+## Full Setup (With Speech-to-Text)
 
-## Testing the AI Integration
+### Step 1: Environment Configuration
 
-Try these example queries in the chat panel:
+**PowerShell (Windows):**
 
-1. **"Show me all EMs"**
-   - The AI will call `getAllEMs()` and list entities like E1 and E2
+```powershell
+# AI Provider (OpenRouter)
+$env:OPENAI_API_KEY="sk-or-v1-your-key-here"
+$env:OPENAI_BASE_URL="https://openrouter.ai/api"
+$env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
 
-2. **"What state machines are there for E1?"**
-   - The AI will call `getSMsForEM(1)` and list SMs
+# Optional: Enable sample data on startup
+$env:APP_DATA_INIT_SAMPLE_DATA="true"
+```
 
-3. **"Get all concurrent modes for SM with ID 2"**
-   - The AI will call `getCMsForSM(2)` and list CMs
+**Alternative: LMStudio (Local LLM)**
 
-4. **"Create a new entity called E3"**
-   - The AI will call `createEM("E3")` and create a new EM
-   - The timeline will refresh automatically
+```powershell
+$env:SPRING_PROFILES_ACTIVE="lmstudio"
+# Start LMStudio and load a model first
+```
 
-## Verifying the Setup
+### Step 2: Start the Whisper Server (Speech-to-Text)
 
-### Backend Health Check
+Choose **one** of these options:
 
-Visit: http://localhost:8080/api/timeline/ems
+#### Option A: Docker (Recommended)
 
-If sample data is enabled, you should see JSON with EMs and their SMs/CMs.
+```powershell
+# Run the startup script (downloads model automatically)
+.\start-whisper.ps1
+```
 
-### Frontend Health Check
+Or manually:
 
-Visit: http://localhost:3000
+```powershell
+# Start container
+docker run -d --name speaches -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cpu
 
-You should see:
-- The Live Feed panel
-- A timeline graph (with data if sample data or live feed is running)
-- A chat panel on the right side
+# Wait for startup, then download the model
+Start-Sleep -Seconds 5
+Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-small" -Method POST -TimeoutSec 600
 
-### Live Feed Check
+# Verify model is loaded
+Invoke-RestMethod -Uri "http://localhost:8000/v1/models" -Method GET
+```
 
-1. Click **Start** in the Live Feed panel
-2. Watch new EMs/SMs/CMs appear over time
-3. Adjust the speed slider to see faster or slower generation
+**For GPU acceleration (NVIDIA):**
 
-### AI Integration Check
+```powershell
+docker run -d --name speaches --gpus=all -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cuda
+```
 
-1. Open the chat panel
-2. Type: "Show me all EMs"
-3. Click "Send"
-4. You should get a response from the AI listing the EMs
+#### Option B: Python (No Docker)
+
+```powershell
+# Install dependencies
+pip install faster-whisper fastapi uvicorn python-multipart
+
+# Run the server
+python whisper_server.py
+
+# For GPU support
+$env:WHISPER_DEVICE="cuda"
+python whisper_server.py
+```
+
+The Python server auto-downloads the model on first transcription request.
+
+### Step 3: Start the Backend
+
+```powershell
+mvn spring-boot:run
+```
+
+### Step 4: Start the Frontend
+
+```powershell
+cd frontend
+npm install   # First time only
+npm run dev
+```
+
+### Step 5: Verify Everything Works
+
+| Service | URL | Expected |
+|---------|-----|----------|
+| Frontend | http://localhost:3000 | Timeline UI with chat |
+| Backend | http://localhost:8080/api/timeline/ems | JSON with EMs |
+| Whisper | http://localhost:8000/health | `{"status": "ok"}` |
+| Speech API | http://localhost:8080/api/speech/health | `{"available": true}` |
+
+---
+
+## Speech-to-Text Usage
+
+1. Click the **microphone button** (🎤) next to the Send button
+2. Speak your message
+3. Click the microphone again to stop recording
+4. The transcribed text appears in the input field (or auto-sends if enabled)
+
+### Voice Settings (Gear Icon)
+
+- **Language**: Select Turkish (TR) or English (EN) - affects transcription accuracy
+- **Auto-send**: When enabled, transcribed text is sent immediately without review
+
+---
+
+## Configuration Reference
+
+### application.yml Settings
+
+```yaml
+# AI Chat Configuration
+spring:
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:your-key}
+      base-url: ${OPENAI_BASE_URL:https://openrouter.ai/api}
+      chat:
+        options:
+          model: ${OPENAI_MODEL:xiaomi/mimo-v2-flash:free}
+          temperature: 0.2
+          max-tokens: 5000
+
+# Speech-to-Text Configuration
+app:
+  speech:
+    enabled: true
+    whisper-url: http://localhost:8000
+    model: Systran/faster-whisper-small   # Multilingual (TR + EN)
+```
+
+### Available Whisper Models
+
+| Model | Size | Languages | Speed |
+|-------|------|-----------|-------|
+| `Systran/faster-whisper-tiny` | ~75MB | Multi | Fastest |
+| `Systran/faster-whisper-base` | ~150MB | Multi | Fast |
+| `Systran/faster-whisper-small` | ~244MB | Multi | Medium |
+| `Systran/faster-whisper-medium` | ~769MB | Multi | Slower |
+| `Systran/faster-whisper-large-v3` | ~1.5GB | Multi | Best quality |
+
+For Turkish + English, use `small` or larger for best accuracy.
+
+---
+
+## Docker Commands Reference
+
+### Whisper Server (Speaches)
+
+```powershell
+# Start
+docker run -d --name speaches -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cpu
+
+# Stop
+docker stop speaches
+
+# Remove
+docker rm speaches
+
+# View logs
+docker logs -f speaches
+
+# Download a model
+Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-small" -Method POST -TimeoutSec 600
+
+# List installed models
+Invoke-RestMethod -Uri "http://localhost:8000/v1/models" -Method GET
+```
+
+### GPU Support (NVIDIA)
+
+```powershell
+# Check if GPU is available
+docker run --rm --gpus all nvidia/cuda:11.0-base nvidia-smi
+
+# Run Whisper with GPU
+docker run -d --name speaches --gpus=all -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cuda
+```
+
+---
 
 ## Troubleshooting
+
+### Whisper Server Issues
+
+**Error: "Model not installed"**
+```powershell
+# Download the model
+Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-small" -Method POST -TimeoutSec 600
+```
+
+**Error: "Cannot connect to Whisper service"**
+- Check if Docker container is running: `docker ps`
+- Check container logs: `docker logs speaches`
+- Verify port 8000 is not blocked
+
+**Transcription fails silently**
+- Check backend logs for errors
+- Verify the model name in `application.yml` matches an installed model
 
 ### Backend Issues
 
 **Error: "OPENAI_API_KEY is not set"**
-- Solution: Set the environment variable (see Step 1)
-- Restart the backend after setting the variable
+- Set the environment variable before starting
+- Or update `application.yml` directly
 
-**Error: Port 8080 already in use**
-- Solution: Kill the process using port 8080 or change the port in `application.yml`
-
-**Error: Cannot connect to database**
-- Solution: H2 is in-memory, this shouldn't happen. Check if Java is installed correctly.
+**Error: Port 8080 in use**
+```powershell
+# Find process using port 8080
+netstat -ano | findstr :8080
+# Kill it
+taskkill /PID <PID> /F
+```
 
 ### Frontend Issues
 
-**Error: "Cannot connect to backend"**
-- Solution: Make sure the backend is running on port 8080
-- Check `frontend/vite.config.ts` proxy settings
-
 **Blank page**
-- Solution: Check browser console for errors (F12)
-- Make sure you ran `npm install` in the frontend directory
+- Check browser console (F12) for errors
+- Ensure backend is running on port 8080
 
-**Build errors**
-- Solution: Delete `node_modules` and `package-lock.json`, then run `npm install` again
+**Speech settings popup hidden**
+- This was fixed - ensure you have the latest code
+- The popup uses `position: fixed` to appear above other elements
 
-### AI Integration Issues
+### AI Chat Issues
 
-**Error: "Failed to process your request"**
-- Check that your API key is valid
-- Check that the base URL is correct
-- Check backend logs for detailed error messages
+**"Failed to process request"**
+- Verify API key is valid
+- Check the model supports function calling
+- Review backend logs for detailed errors
 
-**AI not calling tools**
-- Make sure you're using a tool-calling capable model
-- Check that the model name is correct
-- Some free models may not support tool calling well
+---
 
-## Next Steps
+## API Endpoints
 
-Once everything is working:
+### Timeline
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/timeline/ems` | Get all EMs |
+| GET | `/api/timeline/ems/{id}` | Get EM by ID |
+| POST | `/api/timeline/ems` | Create EM |
+| POST | `/api/timeline/sms` | Create SM |
+| POST | `/api/timeline/cms` | Create CM |
 
-1. **Explore the Timeline**: Click on different SMs and CMs
-2. **Use the Live Feed**: Generate data and observe timing behavior
-3. **Chat with the AI**: Try creating new EMs, SMs, and CMs
-4. **Customize**: Modify the data model or add new tools for the AI
+### AI Chat
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/ai/chat` | Send message to AI |
+| DELETE | `/api/ai/chat/session/{id}` | Clear session |
 
-## API Endpoints Reference
+### Speech-to-Text
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/speech/transcribe` | Transcribe audio |
+| GET | `/api/speech/health` | Check Whisper status |
 
-Base URL: `http://localhost:8080`
+### Live Feed
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/timeline/live/stream` | SSE event stream |
+| POST | `/api/timeline/live/start` | Start generation |
+| POST | `/api/timeline/live/stop` | Stop generation |
+| POST | `/api/timeline/live/reset` | Reset live data |
 
-### Timeline Endpoints
-- `GET /api/timeline/ems` - Get all EMs
-- `GET /api/timeline/ems/{id}` - Get EM by ID
-- `POST /api/timeline/ems` - Create new EM
-- `POST /api/timeline/sms` - Create new SM
-- `POST /api/timeline/cms` - Create new CM
-
-### Live Feed Endpoints
-- `GET /api/timeline/live/stream` - SSE live stream
-- `POST /api/timeline/live/start` - Start generation
-- `POST /api/timeline/live/stop` - Stop generation
-- `POST /api/timeline/live/reset` - Reset live data
-
-### AI Endpoints
-- `POST /api/ai/chat` - Chat with AI assistant
+---
 
 ## Development Tips
 
 ### Hot Reload
-
-- **Backend**: Use Spring Boot DevTools for auto-restart
-- **Frontend**: Vite provides hot module replacement (HMR) automatically
+- **Backend**: Changes auto-restart with Spring DevTools
+- **Frontend**: Vite provides instant HMR
 
 ### Database Console
-
-H2 Console is enabled at: http://localhost:8080/h2-console
-
-Connection settings:
+Access H2 at: http://localhost:8080/h2-console
 - JDBC URL: `jdbc:h2:mem:timelinedb`
 - Username: `sa`
-- Password: (leave empty)
+- Password: (empty)
 
-### Viewing Logs
+### Debug Logging
 
-**Backend logs**: Check the terminal where you ran `mvn spring-boot:run`
+Add to `application.yml`:
+```yaml
+logging:
+  level:
+    com.kk.timeline: DEBUG
+    org.springframework.ai: DEBUG
+```
 
-**Frontend logs**: Check browser console (F12)
+---
+
+## File Structure
+
+```
+t.timeline/
+├── src/main/java/          # Backend Java code
+├── frontend/               # React frontend
+├── whisper_server.py       # Python Whisper server (alternative)
+├── start-whisper.ps1       # PowerShell script to start Docker Whisper
+├── application.yml         # Main configuration
+├── QUICKSTART.md           # This file
+└── CLAUDE.md               # AI assistant guide
+```
+
+---
 
 ## Support
 
-For issues or questions:
-1. Check the main `README.md` for detailed documentation
-2. Review the code in `src/main/java/com/kk/timeline/`
-3. Check Spring AI documentation: https://docs.spring.io/spring-ai/reference/
+- Check `README.md` for detailed documentation
+- Review `CLAUDE.md` for codebase architecture
+- Spring AI docs: https://docs.spring.io/spring-ai/reference/
+- Speaches docs: https://speaches.ai/
 
-Happy coding!
+Happy coding! 🎉

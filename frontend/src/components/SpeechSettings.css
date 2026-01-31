@@ -37,20 +37,16 @@
 .speech-settings-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 2000;
 }
 
 .speech-settings-dropdown {
-  position: absolute;
-  bottom: 100%;
-  right: 0;
-  margin-bottom: 8px;
   min-width: 220px;
   background: var(--bg-tertiary);
   border: 1px solid var(--border-primary);
   border-radius: 8px;
   padding: 12px;
-  z-index: 101;
+  z-index: 2001;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   animation: dropdown-appear 0.15s ease-out;
 }
@@ -95,6 +91,46 @@
   font-size: 0.8rem;
   color: var(--text-primary);
   user-select: none;
+}
+
+.speech-settings-group {
+  margin-bottom: 12px;
+}
+
+.speech-settings-label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.speech-language-selector {
+  display: flex;
+  gap: 6px;
+}
+
+.language-option {
+  flex: 1;
+  padding: 6px 12px;
+  border: 1px solid var(--border-primary);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.language-option:hover {
+  background: var(--bg-primary);
+  border-color: var(--text-muted);
+}
+
+.language-option.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--bg-primary);
+  font-weight: 600;
 }
 
 .speech-settings-hint {

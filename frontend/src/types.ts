@@ -32,6 +32,7 @@ export interface ChatMessage {
 
 export interface SpeechSettings {
   autoSendAfterTranscription: boolean;
+  language: 'tr' | 'en';
 }
 
 export interface TranscriptionResult {
