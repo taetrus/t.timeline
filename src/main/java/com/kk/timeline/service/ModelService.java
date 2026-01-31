@@ -244,19 +244,15 @@ public class ModelService {
     }
 
     /**
-     * Filter models based on provider type.
-     * OpenRouter: Only free models that support tools
-     * LMStudio: All models (local, assume tool support)
+     * Convert models to AvailableModel DTOs.
+     * All filtering is done on the frontend.
      */
     private List<AvailableModel> filterModels(List<ModelInfo> models) {
         List<AvailableModel> result = new ArrayList<>();
 
         for (ModelInfo model : models) {
             if (isOpenRouter) {
-                // OpenRouter: filter for free + tool-capable models
-                if (model.isFree() && model.supportsTools()) {
-                    result.add(AvailableModel.from(model));
-                }
+                result.add(AvailableModel.from(model));
             } else {
                 // LMStudio: include all models (local models)
                 result.add(AvailableModel.fromLMStudio(model));
@@ -266,7 +262,7 @@ public class ModelService {
         // Sort by name for consistent display
         result.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
 
-        log.info("Filtered to {} {} models", result.size(), isOpenRouter ? "free+tool-capable" : "local");
+        log.info("Loaded {} models from {}", result.size(), isOpenRouter ? "OpenRouter" : "LMStudio");
         return result;
     }
 }

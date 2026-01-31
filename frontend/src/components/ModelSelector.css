@@ -1,8 +1,14 @@
 .model-selector {
   display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+}
+
+.model-selector-row {
+  display: flex;
   align-items: center;
   gap: 0.4rem;
-  margin-top: 0.35rem;
   flex-wrap: wrap;
 }
 
@@ -107,4 +113,39 @@
   font-size: 0.55rem;
   color: var(--error, #e74c3c);
   margin-left: 0.2rem;
+}
+
+.model-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-left: 0.1rem;
+}
+
+.model-filter-option {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.6rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.model-filter-option input[type="checkbox"] {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.model-filter-option:hover {
+  color: var(--text-primary);
+}
+
+.model-count {
+  font-size: 0.55rem;
+  color: var(--text-muted);
+  margin-left: auto;
 }

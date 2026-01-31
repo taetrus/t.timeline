@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { modelApi } from '../api';
 import { ModelStatus, AvailableModel } from '../types';
 import './ModelSelector.css';
@@ -7,11 +7,44 @@ interface ModelSelectorProps {
   onModelChange?: (modelId: string) => void;
 }
 
+interface ModelFilters {
+  freeOnly: boolean;
+  toolCapableOnly: boolean;
+}
+
+const FILTER_STORAGE_KEY = 'timeline-model-filters';
+
+const DEFAULT_FILTERS: ModelFilters = {
+  freeOnly: false,
+  toolCapableOnly: true,
+};
+
+const loadFilters = (): ModelFilters => {
+  try {
+    const stored = localStorage.getItem(FILTER_STORAGE_KEY);
+    if (stored) {
+      return { ...DEFAULT_FILTERS, ...JSON.parse(stored) };
+    }
+  } catch (e) {
+    console.error('Failed to load model filters:', e);
+  }
+  return DEFAULT_FILTERS;
+};
+
+const saveFilters = (filters: ModelFilters) => {
+  try {
+    localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(filters));
+  } catch (e) {
+    console.error('Failed to save model filters:', e);
+  }
+};
+
 const ModelSelector = ({ onModelChange }: ModelSelectorProps) => {
   const [status, setStatus] = useState<ModelStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [filters, setFilters] = useState<ModelFilters>(loadFilters);
 
   useEffect(() => {
     loadModelStatus();
@@ -62,6 +95,26 @@ const ModelSelector = ({ onModelChange }: ModelSelectorProps) => {
     }
   };
 
+  const handleFilterChange = (key: keyof ModelFilters, value: boolean) => {
+    const newFilters = { ...filters, [key]: value };
+    setFilters(newFilters);
+    saveFilters(newFilters);
+  };
+
+  // Filter models based on current filter settings
+  const filteredModels = useMemo(() => {
+    if (!status?.availableModels) return [];
+
+    return status.availableModels.filter((model: AvailableModel) => {
+      // For non-OpenRouter, don't apply filters
+      if (status.provider !== 'openrouter') return true;
+
+      if (filters.freeOnly && !model.isFree) return false;
+      if (filters.toolCapableOnly && !model.supportsTools) return false;
+      return true;
+    });
+  }, [status?.availableModels, status?.provider, filters]);
+
   if (loading && !status) {
     return (
       <div className="model-selector">
@@ -83,38 +136,64 @@ const ModelSelector = ({ onModelChange }: ModelSelectorProps) => {
 
   if (!status) return null;
 
+  const isOpenRouter = status.provider === 'openrouter';
+
   return (
     <div className="model-selector">
-      <span className={`model-provider ${status.provider}`}>
-        {status.provider === 'openrouter' ? 'OpenRouter' : 'LMStudio'}
-      </span>
+      <div className="model-selector-row">
+        <span className={`model-provider ${status.provider}`}>
+          {isOpenRouter ? 'OpenRouter' : 'LMStudio'}
+        </span>
 
-      <select
-        className="model-dropdown"
-        value={status.currentModel}
-        onChange={handleModelChange}
-        disabled={loading}
-      >
-        {status.availableModels.map((model: AvailableModel) => (
-          <option key={model.id} value={model.id}>
-            {model.name}
-            {model.isFree && status.provider === 'openrouter' ? ' (Free)' : ''}
-          </option>
-        ))}
-        {/* Include current model if not in list */}
-        {!status.availableModels.some((m) => m.id === status.currentModel) && (
-          <option value={status.currentModel}>{status.currentModel}</option>
-        )}
-      </select>
+        <select
+          className="model-dropdown"
+          value={status.currentModel}
+          onChange={handleModelChange}
+          disabled={loading}
+        >
+          {filteredModels.map((model: AvailableModel) => (
+            <option key={model.id} value={model.id}>
+              {model.name}
+              {model.isFree && isOpenRouter ? ' ★' : ''}
+            </option>
+          ))}
+          {/* Include current model if not in filtered list */}
+          {!filteredModels.some((m: AvailableModel) => m.id === status.currentModel) && (
+            <option value={status.currentModel}>{status.currentModel}</option>
+          )}
+        </select>
 
-      <button
-        className="model-refresh-btn"
-        onClick={handleRefresh}
-        disabled={refreshing}
-        title="Refresh model list"
-      >
-        {refreshing ? '...' : '↻'}
-      </button>
+        <button
+          className="model-refresh-btn"
+          onClick={handleRefresh}
+          disabled={refreshing}
+          title="Refresh model list"
+        >
+          {refreshing ? '...' : '↻'}
+        </button>
+      </div>
+
+      {isOpenRouter && (
+        <div className="model-filters">
+          <label className="model-filter-option">
+            <input
+              type="checkbox"
+              checked={filters.freeOnly}
+              onChange={(e) => handleFilterChange('freeOnly', e.target.checked)}
+            />
+            <span>Free</span>
+          </label>
+          <label className="model-filter-option">
+            <input
+              type="checkbox"
+              checked={filters.toolCapableOnly}
+              onChange={(e) => handleFilterChange('toolCapableOnly', e.target.checked)}
+            />
+            <span>Tool Capable</span>
+          </label>
+          <span className="model-count">({filteredModels.length})</span>
+        </div>
+      )}
 
       {error && <span className="model-inline-error">{error}</span>}
     </div>
