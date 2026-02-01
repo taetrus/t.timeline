@@ -8,8 +8,12 @@ t.timeline/
 |   |   |-- TimelineController.java       # EM/SM/CM CRUD endpoints
 |   |   |-- AIController.java             # AI chat endpoint
 |   |   |-- LiveTimelineController.java   # Live feed endpoints (SSE + controls)
+|   |   |-- SpeechController.java         # Speech-to-text endpoints
+|   |   |-- ModelController.java          # Model selection endpoints
 |   |-- service/                          # Business logic layer
 |   |   |-- TimelineService.java          # CRUD operations + validation
+|   |   |-- SpeechService.java            # Whisper API integration
+|   |   |-- ModelService.java             # AI model management + caching
 |   |-- live/                             # Live feed generation
 |   |   |-- LiveTimelineGenerator.java    # EM/SM/CM generation + SSE
 |   |   |-- LiveEvent.java                # SSE event payloads
@@ -29,6 +33,8 @@ t.timeline/
 |   |-- dto/                              # Data Transfer Objects
 |   |   |-- TimelineDTO.java              # Request/response DTOs
 |   |   |-- TimelineConfigDTO.java        # AI timeline config schema
+|   |   |-- SpeechDTO.java                # Transcription request/response
+|   |   |-- ModelDTO.java                 # Model status/selection DTOs
 |   |-- domain/                           # Domain entities (JPA)
 |   |   |-- EM.java                       # Entity - top-level tracked object
 |   |   |-- SM.java                       # State Machine - time intervals
@@ -40,7 +46,8 @@ t.timeline/
 |   |   |-- CMRepository.java
 |   |   |-- SRepository.java
 |   |-- config/                           # Configuration classes
-|   |   |-- ChatClientConfiguration.java
+|   |   |-- ChatClientConfiguration.java  # ChatClient + SpeechProperties
+|   |   |-- SpeechProperties.java         # Speech-to-text config (app.speech.*)
 |   |   |-- RestClientConfig.java
 |   |   |-- OpenRouterHeaderInterceptor.java
 |   |   |-- OpenRouterHeadersProperties.java
@@ -62,13 +69,20 @@ t.timeline/
 |   |   |-- types.ts                      # TypeScript type definitions
 |   |   |-- api.ts                        # Backend API client (Axios)
 |   |   |-- hooks/
-|   |   |   |-- useLiveFeed.ts            # SSE hook
+|   |   |   |-- useLiveFeed.ts            # SSE subscription hook
+|   |   |   |-- useSpeechRecording.ts     # MediaRecorder + transcription hook
 |   |   |-- components/                   # React components
 |   |   |   |-- ConfigurableTimeline.tsx  # SVG timeline visualization (configurable)
 |   |   |   |-- LiveControlPanel.tsx      # Live feed controls
 |   |   |   |-- LiveControlPanel.css
-|   |   |   |-- ChatPanel.tsx             # AI chat interface
+|   |   |   |-- ChatPanel.tsx             # AI chat interface + voice input
 |   |   |   |-- ChatPanel.css
+|   |   |   |-- ModelSelector.tsx         # Model dropdown + filter checkboxes
+|   |   |   |-- ModelSelector.css
+|   |   |   |-- MicrophoneButton.tsx      # Toggle recording button
+|   |   |   |-- MicrophoneButton.css
+|   |   |   |-- SpeechSettings.tsx        # Language + auto-send settings
+|   |   |   |-- SpeechSettings.css
 |   |   |   |-- TimelineGraph.tsx         # Legacy timeline visualization
 |   |   |   |-- TimelineGraph.css
 |   |-- index.html                        # HTML template
@@ -78,9 +92,11 @@ t.timeline/
 |   |-- package.json                      # npm dependencies
 |-- pom.xml                               # Maven configuration
 |-- README.md                             # Main documentation
-|-- QUICKSTART.md                         # Quick start guide
+|-- QUICKSTART.md                         # Quick start guide (includes speech setup)
 |-- PROJECT_STRUCTURE.md                  # This file
 |-- docs/                                 # Design documentation
+|-- whisper_server.py                     # Standalone Python Whisper server
+|-- start-whisper.ps1                     # PowerShell script to start Docker Whisper
 |-- setup-env.bat                         # Environment setup wizard
 |-- run-backend.bat                       # Start Spring Boot app
 |-- run-frontend.bat                      # Start React dev server
@@ -135,6 +151,31 @@ User Interaction
   -> Re-render UI
 ```
 
+### Speech-to-Text Flow
+
+```
+User clicks microphone
+  -> MicrophoneButton toggles recording
+  -> useSpeechRecording manages MediaRecorder
+  -> Audio blob created on stop
+  -> speechApi.transcribe() sends to backend
+  -> SpeechController receives multipart file
+  -> SpeechService calls Whisper API
+  -> Transcription returned
+  -> ChatPanel receives text (auto-send or fill input)
+```
+
+### Model Selection Flow
+
+```
+User changes model dropdown
+  -> ModelSelector calls modelApi.selectModel()
+  -> ModelController.selectModel()
+  -> ModelService.setCurrentModel()
+  -> Backend uses new model for next chat
+  -> Chat history cleared (model change)
+```
+
 ## Key Files Explained
 
 ### Domain Layer
@@ -180,7 +221,10 @@ User Interaction
 - **App.tsx**: Main component that orchestrates the UI
 - **ConfigurableTimeline.tsx**: Renders SVG timeline visualization
 - **LiveControlPanel.tsx**: Live feed controls (start/stop/reset/speed)
-- **ChatPanel.tsx**: Interactive chat interface with the AI
+- **ChatPanel.tsx**: Interactive chat interface with voice input
+- **ModelSelector.tsx**: Model dropdown with Free/Tool-Capable filter checkboxes
+- **MicrophoneButton.tsx**: Toggle recording button with visual states
+- **SpeechSettings.tsx**: Language selection (TR/EN) + auto-send option
 
 ## Data Flow Example: Creating a New EM via AI
 

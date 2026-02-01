@@ -49,45 +49,60 @@ t.timeline/
 │   │   ├── CMRepository.java             # CM queries + findByName + overlap detection
 │   │   └── SRepository.java
 │   ├── service/                           # Business logic
-│   │   └── TimelineService.java          # CRUD + validation (CRITICAL)
+│   │   ├── TimelineService.java          # CRUD + validation (CRITICAL)
+│   │   ├── SpeechService.java            # Whisper API integration
+│   │   └── ModelService.java             # AI model management
 │   ├── ai/                                # AI integration (Spring AI)
 │   │   ├── TimelineAIService.java        # Main AI service with session history
-│   │   ├── TimelineTools.java            # Declarative @Tool definitions (24 tools)
+│   │   ├── TimelineTools.java            # Declarative @Tool definitions (29 tools)
 │   │   └── ToolCallbackConfig.java       # Tool callback provider wiring
 │   ├── controller/                        # REST API
 │   │   ├── TimelineController.java       # Timeline CRUD endpoints
-│   │   └── AIController.java             # AI chat endpoint
+│   │   ├── AIController.java             # AI chat endpoint
+│   │   ├── SpeechController.java         # Speech-to-text endpoints
+│   │   └── ModelController.java          # Model selection endpoints
 │   ├── config/                            # Configuration
 │   │   ├── DataInitializer.java          # Test data generator (8 EMs)
-│   │   ├── ChatClientConfiguration.java  # ChatClient bean + headers
+│   │   ├── ChatClientConfiguration.java  # ChatClient bean + headers + SpeechProperties
+│   │   ├── SpeechProperties.java         # Speech-to-text config (app.speech.*)
 │   │   ├── OpenRouterHeadersProperties.java  # Config properties
 │   │   ├── OpenRouterHeaderInterceptor.java  # HTTP interceptor
 │   │   └── RestClientConfig.java         # RestClient customization
 │   └── dto/                               # Data Transfer Objects
-│       └── TimelineDTO.java              # Timeline data transfer object
+│       ├── TimelineDTO.java              # Timeline data transfer object
+│       ├── SpeechDTO.java                # Transcription request/response
+│       └── ModelDTO.java                 # Model status/selection
 │
 ├── src/main/resources/
-│   └── application.yml                    # Spring Boot config + AI settings
+│   └── application.yml                    # Spring Boot config + AI + Speech settings
 │
 ├── frontend/                              # React + TypeScript
 │   ├── src/
 │   │   ├── main.tsx                      # React entry point
 │   │   ├── App.tsx                       # Main component
-│   │   ├── types.ts                      # TypeScript types (EM, SM, CM)
-│   │   ├── api.ts                        # Axios API client
+│   │   ├── types.ts                      # TypeScript types (EM, SM, CM, Speech, Model)
+│   │   ├── api.ts                        # Axios API client (timeline, speech, model)
+│   │   ├── hooks/
+│   │   │   ├── useLiveFeed.ts            # SSE subscription hook
+│   │   │   └── useSpeechRecording.ts     # MediaRecorder + transcription hook
 │   │   └── components/
 │   │       ├── TimelineGraph.tsx         # SVG timeline visualization
-│   │       └── ChatPanel.tsx             # AI chat interface
+│   │       ├── ChatPanel.tsx             # AI chat interface with voice input
+│   │       ├── ModelSelector.tsx         # Model dropdown with filter checkboxes
+│   │       ├── MicrophoneButton.tsx      # Toggle recording button
+│   │       └── SpeechSettings.tsx        # Language selection + auto-send
 │   ├── vite.config.ts                    # Vite config with proxy
 │   └── package.json                      # npm dependencies
 │
+├── whisper_server.py                      # Standalone Python Whisper server
+├── start-whisper.ps1                      # PowerShell script to start Docker Whisper
 ├── pom.xml                                # Maven config
 ├── README.md                              # Main documentation
+├── QUICKSTART.md                          # Setup guide (includes speech setup)
 ├── PROJECT_STRUCTURE.md                   # Detailed structure guide
 ├── AI_INTEGRATION_GUIDE.md                # AI architecture details
 ├── AI_FUNCTION_CALLING.md                 # Function calling implementation
 ├── TIME_SCALE_UPDATE.md                   # Recent time scale changes
-├── QUICKSTART.md                          # Setup guide
 └── TROUBLESHOOTING.md                     # Common issues
 
 ```
@@ -734,6 +749,21 @@ app:
 |--------|----------|-------------|
 | POST | `/api/ai/chat` | Chat with AI (body: `{"message": "...", "sessionId": "..."}`) |
 | DELETE | `/api/ai/chat/session/{sessionId}` | Clear chat session history |
+
+### Speech-to-Text Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/speech/transcribe` | Transcribe audio (multipart: file, language) |
+| GET | `/api/speech/health` | Check Whisper service availability |
+
+### Model Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/models` | Get current model + available models |
+| POST | `/api/models/select` | Select model (body: `{"modelId": "..."}`) |
+| POST | `/api/models/refresh` | Refresh available models cache |
 
 **Example - New conversation**:
 ```bash

@@ -8,6 +8,8 @@ An AI-powered timeline graph UI for tracking hierarchical state machines and con
 - **Timeline visualization**: Interactive SVG graph with configurable rendering
 - **Live timeline feed**: Server-Sent Events (SSE) stream with start/stop/reset + speed control
 - **AI assistant**: Natural language queries and mutations via Spring AI tool calling
+- **Speech-to-text**: Voice input with language selection (Turkish/English) via Whisper
+- **Model selection**: Dynamic model switching with Free/Tool-Capable filters
 - **Session history**: Multi-turn chat with server-side history
 - **MCP server**: In-process MCP endpoint at `POST /mcp` exposing the same tools
 
@@ -30,8 +32,11 @@ An AI-powered timeline graph UI for tracking hierarchical state machines and con
 - **ConfigurableTimeline**: SVG renderer with AI-configurable overlays
 - **LiveControlPanel**: Start/stop/reset/speed controls for the live feed
 - **useLiveFeed**: SSE subscription hook with reconnection
-- **ChatPanel**: Interactive AI assistant interface
-- **Type-safe API**: Axios client with EM/SM/CM + live endpoints
+- **ChatPanel**: Interactive AI assistant interface with voice input
+- **ModelSelector**: Dynamic model switching with filter checkboxes
+- **MicrophoneButton**: Toggle recording with visual states
+- **SpeechSettings**: Language selection (TR/EN) and auto-send option
+- **Type-safe API**: Axios client with EM/SM/CM + live + speech endpoints
 
 ## MCP Server
 
@@ -146,6 +151,40 @@ npm run dev
 
 The frontend will start on `http://localhost:3000`
 
+### Speech-to-Text Setup (Optional)
+
+Voice input requires a Whisper server. Choose one option:
+
+**Option A: Docker (Recommended)**
+
+```powershell
+# Run the startup script
+.\start-whisper.ps1
+
+# Or manually:
+docker run -d --name speaches -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cpu
+
+# Download the model
+Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-small" -Method POST -TimeoutSec 600
+```
+
+**Option B: Python (No Docker)**
+
+```powershell
+pip install faster-whisper fastapi uvicorn python-multipart
+python whisper_server.py
+```
+
+The speech service is configured in `application.yml`:
+
+```yaml
+app:
+  speech:
+    enabled: true
+    whisper-url: http://localhost:8000
+    model: Systran/faster-whisper-small
+```
+
 ## Usage
 
 ### Viewing the Timeline
@@ -183,6 +222,27 @@ The frontend will start on `http://localhost:3000`
 
 Click **Clear** in the chat panel to reset conversation history.
 
+### Voice Input
+
+1. Click the microphone button (🎤) next to Send
+2. Speak your message
+3. Click again to stop recording
+4. Text appears in input field (or auto-sends if enabled)
+
+**Voice Settings (gear icon):**
+- **Language**: Turkish (TR) or English (EN) - affects transcription accuracy
+- **Auto-send**: When enabled, transcribed text sends immediately
+
+### Model Selection
+
+The model dropdown shows available AI models from your provider (OpenRouter or LMStudio).
+
+**Filter checkboxes (OpenRouter only):**
+- **Free**: Show only free models (default: unchecked)
+- **Tool Capable**: Show only models that support function calling (default: checked)
+
+The model count updates as you toggle filters. Settings persist across sessions.
+
 ## API Endpoints
 
 ### Timeline Endpoints
@@ -214,6 +274,17 @@ Live events are streamed as JSON payloads:
 
 - `POST /api/ai/chat` - Send message to AI assistant (with session support)
 - `DELETE /api/ai/chat/session/{sessionId}` - Clear chat session history
+
+### Speech-to-Text Endpoints
+
+- `POST /api/speech/transcribe` - Transcribe audio file (multipart/form-data)
+- `GET /api/speech/health` - Check Whisper service availability
+
+### Model Endpoints
+
+- `GET /api/models` - Get current model status and available models
+- `POST /api/models/select` - Select a different model
+- `POST /api/models/refresh` - Refresh the available models cache
 
 ## Test Data
 

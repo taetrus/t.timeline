@@ -116,9 +116,81 @@ curl http://localhost:8080/api/timeline/ems
 
 If sample data is enabled or live feed is running, you should see EMs with nested SMs and CMs.
 
+## Speech-to-Text Issues
+
+### Whisper server not available
+
+**Symptom**: Speech health check returns `{"available": false}`
+
+**Solution**:
+
+1. Start the Whisper server:
+   ```powershell
+   .\start-whisper.ps1
+   # Or manually:
+   docker run -d --name speaches -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cpu
+   ```
+
+2. Verify it's running:
+   ```powershell
+   Invoke-RestMethod -Uri "http://localhost:8000/health"
+   ```
+
+### Model not installed
+
+**Symptom**: Error `Model 'Systran/faster-whisper-small' is not installed locally`
+
+**Solution**: Download the model:
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-small" -Method POST -TimeoutSec 600
+```
+
+### Microphone permission denied
+
+**Symptom**: "Microphone permission denied" error in browser
+
+**Solution**:
+1. Click the lock icon in the browser address bar
+2. Allow microphone access for localhost:3000
+3. Refresh the page
+
+### Transcription returns empty
+
+**Checks**:
+1. Verify Whisper model is loaded: `Invoke-RestMethod -Uri "http://localhost:8000/v1/models"`
+2. Check backend logs for transcription errors
+3. Try a longer recording (very short audio may fail)
+
+### Speech settings popup hidden behind timeline
+
+**Symptom**: Gear icon dropdown appears behind other elements
+
+**Solution**: This was fixed by using `position: fixed` with `z-index: 2001`. Update to the latest code.
+
+## Model Selection Issues
+
+### No models in dropdown
+
+**Symptom**: Model dropdown is empty
+
+**Solution**:
+1. Check API key is valid
+2. Click refresh button (↻) to reload models
+3. Check backend logs for API errors
+
+### Model doesn't support tools
+
+**Symptom**: AI doesn't call tools, just describes what it would do
+
+**Solution**:
+1. Enable "Tool Capable" filter checkbox
+2. Choose a model that supports function calling
+3. Free models may have limited tool support
+
 ## Still Having Issues?
 
 1. Check backend logs for specific error messages
 2. Verify API key and base URL
 3. Try a different OpenRouter model
 4. Check OpenRouter status: https://openrouter.ai/status
+5. For speech issues, check Whisper server logs: `docker logs speaches`
