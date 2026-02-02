@@ -55,9 +55,9 @@ spring:
 
 app:
   speech:
-    enabled: true
-    whisper-url: http://localhost:8000
-    model: Systran/faster-whisper-small
+    enabled: ${WHISPER_ENABLED:true}
+    whisper-url: ${WHISPER_URL:http://localhost:8000}
+    model: ${WHISPER_MODEL:Systran/faster-whisper-small}
 
 # Logging configuration
 logging:

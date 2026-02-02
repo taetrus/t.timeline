@@ -96,6 +96,7 @@ t.timeline/
 │
 ├── whisper_server.py                      # Standalone Python Whisper server
 ├── start-whisper.ps1                      # PowerShell script to start Docker Whisper
+├── start-whisper.sh                       # Bash script to start Docker Whisper (macOS/Linux)
 ├── pom.xml                                # Maven config
 ├── README.md                              # Main documentation
 ├── QUICKSTART.md                          # Setup guide (includes speech setup)
@@ -349,44 +350,28 @@ The application supports two AI providers via **Spring profiles**:
 
 **Option A: OpenRouter (Cloud) - Default**
 
-Bash/Linux/Mac:
-```bash
-export SPRING_PROFILES_ACTIVE=openrouter
-export OPENAI_API_KEY="your-openrouter-key"
-mvn spring-boot:run
-```
+Bash: `OPENAI_API_KEY="your-key" OPENAI_BASE_URL="https://openrouter.ai/api" OPENAI_MODEL="xiaomi/mimo-v2-flash:free" mvn spring-boot:run`
 
-PowerShell (Windows):
-```powershell
-$env:SPRING_PROFILES_ACTIVE="openrouter"
-$env:OPENAI_API_KEY="your-openrouter-key"
-$env:OPENAI_BASE_URL="https://openrouter.ai/api"; 
-$env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
-mvn spring-boot:run
-```
+PowerShell: `$env:OPENAI_API_KEY="your-key"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"; mvn spring-boot:run`
 
 **Option B: LMStudio (Local)**
 
 1. Start LMStudio and load a function-calling model
 2. Enable server on localhost:1234 in LMStudio
 
-Bash/Linux/Mac:
-```bash
-export SPRING_PROFILES_ACTIVE=lmstudio
-mvn spring-boot:run
-```
+Bash: `SPRING_PROFILES_ACTIVE=lmstudio mvn spring-boot:run`
 
-PowerShell (Windows):
-```powershell
-$env:SPRING_PROFILES_ACTIVE="lmstudio"
-mvn spring-boot:run
-```
+PowerShell: `$env:SPRING_PROFILES_ACTIVE="lmstudio"; mvn spring-boot:run`
+
+**Option C: Custom Whisper Server URL**
+
+Bash: `WHISPER_URL="http://my-whisper-server:8000" mvn spring-boot:run`
+
+PowerShell: `$env:WHISPER_URL="http://my-whisper-server:8000"; mvn spring-boot:run`
 
 **Frontend** (port 3000):
 ```bash
-cd frontend
-npm install  # First time only
-npm run dev
+cd frontend && npm install && npm run dev
 ```
 
 ### 2. Adding New AI Tools
@@ -428,18 +413,9 @@ npm run dev
 
 ### 5. Testing Changes
 
-**Backend**:
-```bash
-mvn test
-mvn spring-boot:run  # Manual testing
-```
+**Backend**: `mvn test` or `mvn spring-boot:run` for manual testing
 
-**Frontend**:
-```bash
-cd frontend
-npm run build  # Check for type errors
-npm run dev    # Manual testing
-```
+**Frontend**: `cd frontend && npm run build` (type check) or `cd frontend && npm run dev` (dev server)
 
 **AI Integration**:
 - Enable DEBUG logging in `application.yml`:
@@ -693,19 +669,22 @@ Assistant: "SM1 runs from 10:00 to 10:15..."
 
 ## Environment Configuration
 
-### Required Environment Variables
+### Environment Variables
 
-```bash
-# OpenRouter API
-export OPENAI_API_KEY="sk-or-v1-..."
-export OPENAI_BASE_URL="https://openrouter.ai/api"
-export OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OPENAI_API_KEY` | (required) | API key for OpenRouter or LLM provider |
+| `OPENAI_BASE_URL` | `https://openrouter.ai/api` | LLM API base URL |
+| `OPENAI_MODEL` | `xiaomi/mimo-v2-flash:free` | Model to use |
+| `WHISPER_URL` | `http://localhost:8000` | Whisper server address |
+| `WHISPER_MODEL` | `Systran/faster-whisper-small` | Speech model |
+| `WHISPER_ENABLED` | `true` | Enable/disable speech |
 
-# Or company LLM endpoint
-export OPENAI_API_KEY="your-company-key"
-export OPENAI_BASE_URL="https://company-llm.com/v1"
-export OPENAI_MODEL="your-model"
-```
+**Oneliners:**
+
+Bash: `OPENAI_API_KEY="sk-or-v1-..." OPENAI_BASE_URL="https://openrouter.ai/api" mvn spring-boot:run`
+
+PowerShell: `$env:OPENAI_API_KEY="sk-or-v1-..."; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; mvn spring-boot:run`
 
 ### application.yml Configuration
 
@@ -718,10 +697,14 @@ spring:
       chat:
         options:
           model: ${OPENAI_MODEL:xiaomi/mimo-v2-flash:free}
-          temperature: 0.2        # Creativity (0.0-1.0)
-          max-tokens: 5000        # Response length limit
+          temperature: 0.2
+          max-tokens: 5000
 
 app:
+  speech:
+    enabled: ${WHISPER_ENABLED:true}
+    whisper-url: ${WHISPER_URL:http://localhost:8000}
+    model: ${WHISPER_MODEL:Systran/faster-whisper-small}
   openrouter:
     referer: https://github.com/timeline-viewer
     title: Timeline Viewer

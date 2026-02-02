@@ -20,14 +20,14 @@ Before starting, ensure you have:
 
 ### 1. Start the Backend
 
+**PowerShell (Windows):**
 ```powershell
-# Set AI credentials (optional - skip for timeline-only mode)
-$env:OPENAI_API_KEY="your-openrouter-api-key"
-$env:OPENAI_BASE_URL="https://openrouter.ai/api"
-$env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
+$env:OPENAI_API_KEY="your-openrouter-api-key"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"; mvn spring-boot:run
+```
 
-# Start backend
-mvn spring-boot:run
+**Bash/Zsh (macOS/Linux):**
+```bash
+OPENAI_API_KEY="your-openrouter-api-key" OPENAI_BASE_URL="https://openrouter.ai/api" OPENAI_MODEL="xiaomi/mimo-v2-flash:free" mvn spring-boot:run
 ```
 
 Wait for: `Started TimelineApplication in X seconds`
@@ -36,10 +36,8 @@ Wait for: `Started TimelineApplication in X seconds`
 
 Open a **new terminal**:
 
-```powershell
-cd frontend
-npm install   # First time only
-npm run dev
+```bash
+cd frontend && npm install && npm run dev
 ```
 
 ### 3. Open the Application
@@ -55,22 +53,25 @@ You should see the timeline graph and AI chat panel.
 ### Step 1: Environment Configuration
 
 **PowerShell (Windows):**
-
 ```powershell
-# AI Provider (OpenRouter)
-$env:OPENAI_API_KEY="sk-or-v1-your-key-here"
-$env:OPENAI_BASE_URL="https://openrouter.ai/api"
-$env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
+$env:OPENAI_API_KEY="sk-or-v1-your-key-here"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
+```
 
-# Optional: Enable sample data on startup
-$env:APP_DATA_INIT_SAMPLE_DATA="true"
+**Bash/Zsh (macOS/Linux):**
+```bash
+export OPENAI_API_KEY="sk-or-v1-your-key-here" OPENAI_BASE_URL="https://openrouter.ai/api" OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
+```
+
+**Optional: Enable sample data**
+```bash
+# PowerShell: $env:APP_DATA_INIT_SAMPLE_DATA="true"
+# Bash: export APP_DATA_INIT_SAMPLE_DATA=true
 ```
 
 **Alternative: LMStudio (Local LLM)**
-
-```powershell
-$env:SPRING_PROFILES_ACTIVE="lmstudio"
-# Start LMStudio and load a model first
+```bash
+# PowerShell: $env:SPRING_PROFILES_ACTIVE="lmstudio"
+# Bash: export SPRING_PROFILES_ACTIVE=lmstudio
 ```
 
 ### Step 2: Start the Whisper Server (Speech-to-Text)
@@ -79,59 +80,48 @@ Choose **one** of these options:
 
 #### Option A: Docker (Recommended)
 
-```powershell
-# Run the startup script (downloads model automatically)
-.\start-whisper.ps1
+**PowerShell:** `.\start-whisper.ps1`
+**Bash:** `./start-whisper.sh`
+
+Or manually (works on both platforms):
+```bash
+docker run -d --name speaches -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cpu && sleep 5 && curl -X POST http://localhost:8000/v1/models/Systran/faster-whisper-small --max-time 600
 ```
 
-Or manually:
-
-```powershell
-# Start container
-docker run -d --name speaches -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cpu
-
-# Wait for startup, then download the model
-Start-Sleep -Seconds 5
-Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-small" -Method POST -TimeoutSec 600
-
-# Verify model is loaded
-Invoke-RestMethod -Uri "http://localhost:8000/v1/models" -Method GET
+Verify model is loaded:
+```bash
+curl http://localhost:8000/v1/models
 ```
 
 **For GPU acceleration (NVIDIA):**
-
-```powershell
+```bash
 docker run -d --name speaches --gpus=all -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cuda
 ```
 
 #### Option B: Python (No Docker)
 
-```powershell
-# Install dependencies
-pip install faster-whisper fastapi uvicorn python-multipart
+```bash
+pip install faster-whisper fastapi uvicorn python-multipart && python whisper_server.py
+```
 
-# Run the server
-python whisper_server.py
-
-# For GPU support
-$env:WHISPER_DEVICE="cuda"
-python whisper_server.py
+For GPU support:
+```bash
+# PowerShell: $env:WHISPER_DEVICE="cuda"; python whisper_server.py
+# Bash: WHISPER_DEVICE=cuda python whisper_server.py
 ```
 
 The Python server auto-downloads the model on first transcription request.
 
 ### Step 3: Start the Backend
 
-```powershell
+```bash
 mvn spring-boot:run
 ```
 
 ### Step 4: Start the Frontend
 
-```powershell
-cd frontend
-npm install   # First time only
-npm run dev
+```bash
+cd frontend && npm install && npm run dev
 ```
 
 ### Step 5: Verify Everything Works
@@ -176,13 +166,20 @@ spring:
           temperature: 0.2
           max-tokens: 5000
 
-# Speech-to-Text Configuration
+# Speech-to-Text Configuration (all configurable via env vars)
 app:
   speech:
-    enabled: true
-    whisper-url: http://localhost:8000
-    model: Systran/faster-whisper-small   # Multilingual (TR + EN)
+    enabled: ${WHISPER_ENABLED:true}
+    whisper-url: ${WHISPER_URL:http://localhost:8000}
+    model: ${WHISPER_MODEL:Systran/faster-whisper-small}
 ```
+
+**Environment Variables for Speech:**
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `WHISPER_URL` | `http://localhost:8000` | Whisper server address |
+| `WHISPER_MODEL` | `Systran/faster-whisper-small` | Model to use |
+| `WHISPER_ENABLED` | `true` | Enable/disable speech |
 
 ### Available Whisper Models
 
@@ -202,33 +199,25 @@ For Turkish + English, use `small` or larger for best accuracy.
 
 ### Whisper Server (Speaches)
 
-```powershell
+```bash
 # Start
 docker run -d --name speaches -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cpu
 
-# Stop
-docker stop speaches
-
-# Remove
-docker rm speaches
-
-# View logs
+# Stop / Remove / Logs
+docker stop speaches && docker rm speaches
 docker logs -f speaches
 
 # Download a model
-Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-small" -Method POST -TimeoutSec 600
+curl -X POST http://localhost:8000/v1/models/Systran/faster-whisper-small --max-time 600
 
 # List installed models
-Invoke-RestMethod -Uri "http://localhost:8000/v1/models" -Method GET
+curl http://localhost:8000/v1/models
 ```
 
 ### GPU Support (NVIDIA)
 
-```powershell
-# Check if GPU is available
-docker run --rm --gpus all nvidia/cuda:11.0-base nvidia-smi
-
-# Run Whisper with GPU
+```bash
+docker run --rm --gpus all nvidia/cuda:11.0-base nvidia-smi  # Check GPU
 docker run -d --name speaches --gpus=all -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cuda
 ```
 
@@ -239,15 +228,16 @@ docker run -d --name speaches --gpus=all -p 8000:8000 -v hf-hub-cache:/home/ubun
 ### Whisper Server Issues
 
 **Error: "Model not installed"**
-```powershell
-# Download the model
-Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-small" -Method POST -TimeoutSec 600
+```bash
+curl -X POST http://localhost:8000/v1/models/Systran/faster-whisper-small --max-time 600
 ```
 
 **Error: "Cannot connect to Whisper service"**
-- Check if Docker container is running: `docker ps`
-- Check container logs: `docker logs speaches`
-- Verify port 8000 is not blocked
+```bash
+docker ps                    # Check if container is running
+docker logs speaches         # Check container logs
+curl http://localhost:8000/health  # Verify endpoint
+```
 
 **Transcription fails silently**
 - Check backend logs for errors
@@ -260,12 +250,9 @@ Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-s
 - Or update `application.yml` directly
 
 **Error: Port 8080 in use**
-```powershell
-# Find process using port 8080
-netstat -ano | findstr :8080
-# Kill it
-taskkill /PID <PID> /F
-```
+
+PowerShell: `netstat -ano | findstr :8080` then `taskkill /PID <PID> /F`
+Bash/macOS: `lsof -i :8080` then `kill -9 <PID>`
 
 ### Frontend Issues
 
@@ -351,6 +338,7 @@ t.timeline/
 ├── frontend/               # React frontend
 ├── whisper_server.py       # Python Whisper server (alternative)
 ├── start-whisper.ps1       # PowerShell script to start Docker Whisper
+├── start-whisper.sh        # Bash script to start Docker Whisper (macOS/Linux)
 ├── application.yml         # Main configuration
 ├── QUICKSTART.md           # This file
 └── CLAUDE.md               # AI assistant guide

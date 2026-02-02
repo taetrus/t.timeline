@@ -92,31 +92,23 @@ Detailed design documentation is available in:
 
 1. Configure AI access (optional for chat; UI works without it).
 
-OpenRouter (default profile):
+**OpenRouter (default profile):**
 
-```powershell
-$env:OPENAI_API_KEY="your-api-key"
-$env:OPENAI_BASE_URL="https://openrouter.ai/api"
-$env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
-mvn spring-boot:run
-```
+PowerShell: `$env:OPENAI_API_KEY="your-api-key"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"; mvn spring-boot:run`
 
-LMStudio (local profile):
+Bash: `OPENAI_API_KEY="your-api-key" OPENAI_BASE_URL="https://openrouter.ai/api" OPENAI_MODEL="xiaomi/mimo-v2-flash:free" mvn spring-boot:run`
 
-```powershell
-$env:SPRING_PROFILES_ACTIVE="lmstudio"
-$env:LMSTUDIO_MODEL="liquid/lfm2.5-1.2b"
-mvn spring-boot:run
-```
+**LMStudio (local profile):**
+
+PowerShell: `$env:SPRING_PROFILES_ACTIVE="lmstudio"; $env:LMSTUDIO_MODEL="liquid/lfm2.5-1.2b"; mvn spring-boot:run`
+
+Bash: `SPRING_PROFILES_ACTIVE=lmstudio LMSTUDIO_MODEL="liquid/lfm2.5-1.2b" mvn spring-boot:run`
 
 2. (Optional) Enable sample data.
 
-PowerShell:
+PowerShell: `$env:APP_DATA_INIT_SAMPLE_DATA="true"; mvn spring-boot:run`
 
-```powershell
-$env:APP_DATA_INIT_SAMPLE_DATA="true"
-mvn spring-boot:run
-```
+Bash: `APP_DATA_INIT_SAMPLE_DATA=true mvn spring-boot:run`
 
 Or add `app.data.init-sample-data: true` to `src/main/resources/application.yml`.
 
@@ -157,33 +149,33 @@ Voice input requires a Whisper server. Choose one option:
 
 **Option A: Docker (Recommended)**
 
-```powershell
-# Run the startup script
-.\start-whisper.ps1
+PowerShell: `.\start-whisper.ps1`
+Bash: `./start-whisper.sh`
 
-# Or manually:
-docker run -d --name speaches -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cpu
-
-# Download the model
-Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-small" -Method POST -TimeoutSec 600
+Or manually:
+```bash
+docker run -d --name speaches -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cpu && sleep 5 && curl -X POST http://localhost:8000/v1/models/Systran/faster-whisper-small --max-time 600
 ```
 
 **Option B: Python (No Docker)**
 
-```powershell
-pip install faster-whisper fastapi uvicorn python-multipart
-python whisper_server.py
+```bash
+pip install faster-whisper fastapi uvicorn python-multipart && python whisper_server.py
 ```
 
-The speech service is configured in `application.yml`:
+The speech service is configured in `application.yml` (all values can be overridden via environment variables):
 
 ```yaml
 app:
   speech:
-    enabled: true
-    whisper-url: http://localhost:8000
-    model: Systran/faster-whisper-small
+    enabled: ${WHISPER_ENABLED:true}
+    whisper-url: ${WHISPER_URL:http://localhost:8000}
+    model: ${WHISPER_MODEL:Systran/faster-whisper-small}
 ```
+
+Example with custom Whisper URL:
+- PowerShell: `$env:WHISPER_URL="http://my-whisper-server:8000"; mvn spring-boot:run`
+- Bash: `WHISPER_URL="http://my-whisper-server:8000" mvn spring-boot:run`
 
 ## Usage
 

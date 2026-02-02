@@ -9,11 +9,10 @@
 **Solution**:
 
 1. Confirm environment variables are set:
-   ```bash
-   set OPENAI_API_KEY=your-api-key
-   set OPENAI_BASE_URL=https://openrouter.ai/api
-   set OPENAI_MODEL=xiaomi/mimo-v2-flash:free
-   ```
+
+   PowerShell: `$env:OPENAI_API_KEY="your-api-key"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"`
+
+   Bash: `export OPENAI_API_KEY="your-api-key" OPENAI_BASE_URL="https://openrouter.ai/api" OPENAI_MODEL="xiaomi/mimo-v2-flash:free"`
 
 2. Restart the backend after setting variables.
 
@@ -31,10 +30,9 @@
 
 If you have a local LMStudio server running:
 
-```bash
-set SPRING_PROFILES_ACTIVE=lmstudio
-set LMSTUDIO_MODEL=liquid/lfm2.5-1.2b
-```
+PowerShell: `$env:SPRING_PROFILES_ACTIVE="lmstudio"; $env:LMSTUDIO_MODEL="liquid/lfm2.5-1.2b"`
+
+Bash: `export SPRING_PROFILES_ACTIVE=lmstudio LMSTUDIO_MODEL="liquid/lfm2.5-1.2b"`
 
 Restart the backend.
 
@@ -47,9 +45,8 @@ Restart the backend.
 **Fix**:
 
 - Enable sample data:
-  ```bash
-  set APP_DATA_INIT_SAMPLE_DATA=true
-  ```
+  - PowerShell: `$env:APP_DATA_INIT_SAMPLE_DATA="true"`
+  - Bash: `export APP_DATA_INIT_SAMPLE_DATA=true`
 - Or start the live feed from the UI.
 
 ### Live feed does not update
@@ -64,10 +61,9 @@ Restart the backend.
 
 ### Port 8080 Already in Use
 
-```bash
-netstat -ano | findstr :8080
-taskkill /PID <process-id> /F
-```
+PowerShell: `netstat -ano | findstr :8080` then `taskkill /PID <process-id> /F`
+
+Bash/macOS: `lsof -i :8080` then `kill -9 <PID>`
 
 Or change the port in `application.yml`:
 
@@ -91,9 +87,7 @@ server:
 ### npm Install Fails
 
 ```bash
-cd frontend
-rm -rf node_modules package-lock.json
-npm install
+cd frontend && rm -rf node_modules package-lock.json && npm install
 ```
 
 ## Testing the AI Integration
@@ -101,9 +95,7 @@ npm install
 ### Test 1: Backend AI endpoint
 
 ```bash
-curl -X POST http://localhost:8080/api/ai/chat ^
-  -H "Content-Type: application/json" ^
-  -d "{\"message\":\"Show me all EMs\"}"
+curl -X POST http://localhost:8080/api/ai/chat -H "Content-Type: application/json" -d '{"message":"Show me all EMs"}'
 ```
 
 Expected response: JSON with AI response text and a sessionId.
@@ -125,24 +117,19 @@ If sample data is enabled or live feed is running, you should see EMs with neste
 **Solution**:
 
 1. Start the Whisper server:
-   ```powershell
-   .\start-whisper.ps1
-   # Or manually:
-   docker run -d --name speaches -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cpu
-   ```
+   - PowerShell: `.\start-whisper.ps1`
+   - Bash: `./start-whisper.sh`
+   - Or manually: `docker run -d --name speaches -p 8000:8000 -v hf-hub-cache:/home/ubuntu/.cache/huggingface/hub ghcr.io/speaches-ai/speaches:latest-cpu`
 
-2. Verify it's running:
-   ```powershell
-   Invoke-RestMethod -Uri "http://localhost:8000/health"
-   ```
+2. Verify it's running: `curl http://localhost:8000/health`
 
 ### Model not installed
 
 **Symptom**: Error `Model 'Systran/faster-whisper-small' is not installed locally`
 
 **Solution**: Download the model:
-```powershell
-Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-small" -Method POST -TimeoutSec 600
+```bash
+curl -X POST http://localhost:8000/v1/models/Systran/faster-whisper-small --max-time 600
 ```
 
 ### Microphone permission denied
@@ -157,7 +144,7 @@ Invoke-RestMethod -Uri "http://localhost:8000/v1/models/Systran/faster-whisper-s
 ### Transcription returns empty
 
 **Checks**:
-1. Verify Whisper model is loaded: `Invoke-RestMethod -Uri "http://localhost:8000/v1/models"`
+1. Verify Whisper model is loaded: `curl http://localhost:8000/v1/models`
 2. Check backend logs for transcription errors
 3. Try a longer recording (very short audio may fail)
 
