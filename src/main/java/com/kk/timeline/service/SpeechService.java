@@ -3,30 +3,39 @@ package com.kk.timeline.service;
 import com.kk.timeline.config.SpeechProperties;
 import com.kk.timeline.dto.SpeechDTO.HealthResponse;
 import com.kk.timeline.dto.SpeechDTO.TranscriptionResponse;
-import com.kk.timeline.dto.SpeechDTO.WhisperResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.audio.transcription.AudioTranscriptionPrompt;
+import org.springframework.ai.audio.transcription.AudioTranscriptionResponse;
+import org.springframework.ai.openai.OpenAiAudioTranscriptionModel;
+import org.springframework.ai.openai.OpenAiAudioTranscriptionOptions;
+import org.springframework.ai.openai.api.OpenAiAudioApi;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.http.*;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 
+/**
+ * Service for speech-to-text transcription using Spring AI's OpenAiAudioTranscriptionModel.
+ *
+ * This service connects to a local Whisper server (OpenAI-compatible API) for transcription,
+ * independent of the chat model which uses OpenRouter.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class SpeechService {
 
+    private final OpenAiAudioTranscriptionModel transcriptionModel;
     private final SpeechProperties speechProperties;
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate;
 
     /**
-     * Transcribe audio file using Whisper API.
+     * Transcribe audio file using Spring AI's OpenAiAudioTranscriptionModel.
      *
      * @param audioFile The audio file to transcribe (WebM/Opus format)
      * @param language  Optional language hint (e.g., "en", "tr")
@@ -38,65 +47,67 @@ public class SpeechService {
         }
 
         try {
-            String url = speechProperties.whisperUrl() + "/v1/audio/transcriptions";
-            log.debug("Calling Whisper API at: {}", url);
-
-            // Prepare multipart request
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-
-            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-
-            // Add audio file
-            ByteArrayResource fileResource = new ByteArrayResource(audioFile.getBytes()) {
-                @Override
-                public String getFilename() {
-                    String originalFilename = audioFile.getOriginalFilename();
-                    return originalFilename != null ? originalFilename : "audio.webm";
-                }
-            };
-            body.add("file", fileResource);
-
-            // Add model
-            body.add("model", speechProperties.model());
-
-            // Add language if specified
-            if (language != null && !language.isBlank()) {
-                body.add("language", language);
-            }
-
-            HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
-
-            log.info("Sending transcription request to Whisper API (model: {}, language: {})",
+            log.info("Transcribing audio using Spring AI (model: {}, language: {})",
                     speechProperties.model(), language);
 
-            ResponseEntity<WhisperResponse> response = restTemplate.exchange(
-                    url,
-                    HttpMethod.POST,
-                    requestEntity,
-                    WhisperResponse.class
+            // Convert MultipartFile to Spring Resource
+            Resource audioResource = createAudioResource(audioFile);
+
+            // Build transcription options with optional language
+            OpenAiAudioTranscriptionOptions.Builder optionsBuilder = OpenAiAudioTranscriptionOptions.builder()
+                    .model(speechProperties.model())
+                    .responseFormat(OpenAiAudioApi.TranscriptResponseFormat.JSON)
+                    .temperature(0.0f);
+
+            if (language != null && !language.isBlank()) {
+                optionsBuilder.language(language);
+            }
+
+            // Create prompt with audio and options
+            AudioTranscriptionPrompt prompt = new AudioTranscriptionPrompt(
+                    audioResource,
+                    optionsBuilder.build()
             );
 
-            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-                String text = response.getBody().text();
-                log.info("Transcription successful: {} characters", text != null ? text.length() : 0);
-                return TranscriptionResponse.success(text);
-            } else {
-                log.warn("Whisper API returned unexpected status: {}", response.getStatusCode());
-                return TranscriptionResponse.error("Unexpected response from Whisper API");
-            }
+            // Call Spring AI transcription model
+            AudioTranscriptionResponse response = transcriptionModel.call(prompt);
+
+            String text = response.getResult().getOutput();
+            log.info("Transcription successful: {} characters", text != null ? text.length() : 0);
+
+            return TranscriptionResponse.success(text);
 
         } catch (IOException e) {
             log.error("Failed to read audio file", e);
             return TranscriptionResponse.error("Failed to read audio file: " + e.getMessage());
-        } catch (RestClientException e) {
-            log.error("Failed to call Whisper API", e);
-            return TranscriptionResponse.error("Failed to connect to Whisper service: " + e.getMessage());
+        } catch (Exception e) {
+            log.error("Failed to transcribe audio", e);
+            return TranscriptionResponse.error("Failed to transcribe audio: " + e.getMessage());
         }
     }
 
     /**
+     * Convert MultipartFile to a Spring Resource with proper filename.
+     */
+    private Resource createAudioResource(MultipartFile audioFile) throws IOException {
+        String filename = audioFile.getOriginalFilename();
+        if (filename == null || filename.isBlank()) {
+            filename = "audio.webm";
+        }
+        final String finalFilename = filename;
+
+        return new ByteArrayResource(audioFile.getBytes()) {
+            @Override
+            public String getFilename() {
+                return finalFilename;
+            }
+        };
+    }
+
+    /**
      * Check if Whisper service is available.
+     *
+     * Note: Spring AI has no health check API equivalent, so we use RestTemplate directly.
      *
      * @return Health response indicating availability
      */
@@ -111,7 +122,7 @@ public class SpeechService {
             String healthUrl = speechProperties.whisperUrl() + "/health";
             log.debug("Checking Whisper health at: {}", healthUrl);
 
-            ResponseEntity<String> response = restTemplate.getForEntity(healthUrl, String.class);
+            var response = restTemplate.getForEntity(healthUrl, String.class);
 
             if (response.getStatusCode().is2xxSuccessful()) {
                 log.info("Whisper service is available");

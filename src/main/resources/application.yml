@@ -31,8 +31,20 @@ spring:
       enabled: true
       path: /h2-console
 
-# Spring AI MCP Server configuration
+# Spring AI configuration
   ai:
+    # Audio transcription config (separate from chat - points to local Whisper server)
+    openai:
+      audio:
+        transcription:
+          base-url: ${WHISPER_URL:http://localhost:8000}
+          api-key: "whisper-local"
+          options:
+            model: ${WHISPER_MODEL:Systran/faster-whisper-small}
+            response-format: json
+            temperature: 0
+
+    # MCP Server configuration
     mcp:
       server:
         enabled: true
