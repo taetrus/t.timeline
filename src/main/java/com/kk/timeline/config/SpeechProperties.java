@@ -6,7 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record SpeechProperties(
     boolean enabled,
     String whisperUrl,
-    String model
+    String model,
+    boolean convertToWav
 ) {
     public SpeechProperties {
         // Defaults if not specified

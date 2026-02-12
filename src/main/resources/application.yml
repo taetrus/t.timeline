@@ -70,6 +70,7 @@ app:
     enabled: ${WHISPER_ENABLED:true}
     whisper-url: ${WHISPER_URL:http://localhost:8000}
     model: ${WHISPER_MODEL:Systran/faster-whisper-small}
+    convert-to-wav: ${WHISPER_CONVERT_TO_WAV:true}
 
 # Logging configuration
 logging:

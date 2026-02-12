@@ -17,6 +17,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
+import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 
 /**
@@ -33,6 +34,22 @@ public class SpeechService {
     private final OpenAiAudioTranscriptionModel transcriptionModel;
     private final SpeechProperties speechProperties;
     private final RestTemplate restTemplate;
+    private final AudioConverter audioConverter;
+
+    @PostConstruct
+    void logConversionCapability() {
+        if (speechProperties.convertToWav()) {
+            if (audioConverter.isFfmpegAvailable()) {
+                log.info("Audio conversion enabled: ffmpeg is available, WebM/Opus will be converted to WAV");
+            } else {
+                log.warn("Audio conversion enabled but ffmpeg is NOT installed. "
+                        + "WebM/Opus audio may fail with strict Whisper APIs. "
+                        + "Install ffmpeg or set app.speech.convert-to-wav=false");
+            }
+        } else {
+            log.info("Audio conversion disabled (app.speech.convert-to-wav=false)");
+        }
+    }
 
     /**
      * Transcribe audio file using Spring AI's OpenAiAudioTranscriptionModel.
@@ -87,16 +104,39 @@ public class SpeechService {
     }
 
     /**
-     * Convert MultipartFile to a Spring Resource with proper filename.
+     * Convert MultipartFile to a Spring Resource, optionally converting to WAV for compatibility.
+     * WAV is universally supported by all Whisper API implementations, unlike WebM/Opus
+     * which fails on stricter OpenAI-compatible endpoints (e.g., whisper-large-v3).
      */
     private Resource createAudioResource(MultipartFile audioFile) throws IOException {
-        String filename = audioFile.getOriginalFilename();
-        if (filename == null || filename.isBlank()) {
-            filename = "audio.webm";
+        String originalFilename = audioFile.getOriginalFilename();
+        if (originalFilename == null || originalFilename.isBlank()) {
+            originalFilename = "audio.webm";
         }
-        final String finalFilename = filename;
 
-        return new ByteArrayResource(audioFile.getBytes()) {
+        String extension = originalFilename.contains(".")
+                ? originalFilename.substring(originalFilename.lastIndexOf('.') + 1)
+                : "webm";
+
+        byte[] audioBytes = audioFile.getBytes();
+        String outputFilename = originalFilename;
+
+        if (speechProperties.convertToWav() && !"wav".equalsIgnoreCase(extension)) {
+            log.info("Converting {} audio to WAV for Whisper compatibility", extension);
+            byte[] converted = audioConverter.convertToWav(audioBytes, extension);
+            if (converted != audioBytes) {
+                // Conversion succeeded — use WAV bytes and filename
+                audioBytes = converted;
+                outputFilename = "audio.wav";
+            }
+            // If conversion failed, audioConverter returned the original bytes;
+            // keep original filename so the API gets the correct format hint
+        }
+
+        final byte[] finalBytes = audioBytes;
+        final String finalFilename = outputFilename;
+
+        return new ByteArrayResource(finalBytes) {
             @Override
             public String getFilename() {
                 return finalFilename;
