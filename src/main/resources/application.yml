@@ -33,14 +33,14 @@ spring:
 
 # Spring AI configuration
   ai:
-    # Audio transcription config (separate from chat - points to local Whisper server)
+    # Audio transcription config
+    # base-url and api-key are inherited from the active profile (openrouter/lmstudio)
+    # Only override here if using a separate Whisper server (e.g., local Docker)
     openai:
       audio:
         transcription:
-          base-url: ${WHISPER_URL:http://localhost:8000}
-          api-key: ${WHISPER_API_KEY:${OPENAI_API_KEY:whisper-local}}
           options:
-            model: ${WHISPER_MODEL:Systran/faster-whisper-small}
+            model: ${WHISPER_MODEL:whisper-1}
             response-format: json
             temperature: 0
 
