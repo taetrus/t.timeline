@@ -38,7 +38,7 @@ spring:
       audio:
         transcription:
           base-url: ${WHISPER_URL:http://localhost:8000}
-          api-key: "whisper-local"
+          api-key: ${WHISPER_API_KEY:${OPENAI_API_KEY:whisper-local}}
           options:
             model: ${WHISPER_MODEL:Systran/faster-whisper-small}
             response-format: json
