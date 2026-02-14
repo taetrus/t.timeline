@@ -34,9 +34,31 @@
       "Bash(jar -tf:*)",
       "WebFetch(domain:github.com)",
       "WebFetch(domain:speaches.ai)",
-      "WebFetch(domain:raw.githubusercontent.com)"
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "Bash(chmod:*)",
+      "Bash(./start-whisper.sh:*)",
+      "Bash(# Stop existing backend if running pkill -f \"\"spring-boot:run\"\" || true sleep 2 # Start with sample data enabled APP_DATA_INIT_SAMPLE_DATA=true mvn spring-boot:run -DskipTests 2>&1 & echo \"\"Backend restarting with sample data...\"\" sleep 12 # Check if data is loaded curl -s http://localhost:8080/api/timeline/ems)",
+      "Bash(uvx:*)",
+      "Bash(brew list:*)",
+      "Bash(brew install:*)",
+      "Bash(uv:*)",
+      "Bash(echo:*)",
+      "Bash(~/.zshrc)",
+      "Bash(source:*)",
+      "Bash(bash:*)",
+      "Bash(CLAUDE_CODE_MODEL_NAME=\"Opus 4.6\" CLAUDE_CODE_CONTEXT_TOKENS_USED=135000 CLAUDE_CODE_CONTEXT_WINDOW_TOKENS=200000 CLAUDE_CODE_SESSION_COST_USD=\"2.47\" CLAUDE_CODE_TOTAL_TURNS=12 bash:*)",
+      "Bash(jq:*)",
+      "Bash(/Users/avalon/.claude/statusline-command.sh)",
+      "Bash(pip3 show:*)",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); auth=d[''mcpServers''][''github''][''headers''][''Authorization'']; print\\(len\\(auth\\)\\)\")",
+      "Bash(python3 -c \"\nimport sys, json\nd = json.load\\(sys.stdin\\)\ntoken = d[''mcpServers''][''github''][''headers''][''Authorization'']\n# Print first 10 and last 4 chars to identify it\nprint\\(f''starts with: {token[:10]}''\\)\nprint\\(f''length: {len\\(token\\)}''\\)\n\")",
+      "Bash(while read hash msg)",
+      "Bash(do git show \"$hash\":.mcp.json)",
+      "Bash(done)",
+      "Bash(git stash:*)"
     ]
   },
+  "enableAllProjectMcpServers": true,
   "enabledMcpjsonServers": [
     "github"
   ]

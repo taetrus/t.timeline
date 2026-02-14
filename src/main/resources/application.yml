@@ -39,8 +39,10 @@ spring:
     openai:
       audio:
         transcription:
+          base-url: ${WHISPER_URL:http://localhost:8000} # only active at home
+          api-key: ${WHISPER_API_KEY:${OPENAI_API_KEY:whisper-local}} # only active at home
           options:
-            model: ${WHISPER_MODEL:whisper-1}
+            model: ${WHISPER_MODEL:Systran/faster-whisper-small} # only active at home
             response-format: json
             temperature: 0
 
@@ -57,13 +59,6 @@ spring:
         prompt-change-notification: true
         # SSE Transport Configuration
         sse-message-endpoint: /mcp/message
-
-# Speech-to-text configuration
-#app:
-#  speech:
-#    enabled: true
-#    whisper-url: http://localhost:8000
-#    model: base
 
 app:
   speech:
