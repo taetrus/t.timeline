@@ -1,25 +1,40 @@
-HELP.md
+# === OS ===
+.DS_Store
+Thumbs.db
+
+# === Java / Maven ===
 target/
-.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+*.class
+*.jar
+*.war
+*.log
 
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
+# === Spring Boot ===
+HELP.md
 
-### IntelliJ IDEA ###
-.idea
+# === H2 Database ===
+*.db
+*.trace.db
+
+# === IDEs ===
+# IntelliJ
+.idea/
 *.iws
 *.iml
 *.ipr
 
-### NetBeans ###
+# Eclipse / STS
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+
+# NetBeans
 /nbproject/private/
 /nbbuild/
 /dist/
@@ -29,26 +44,19 @@ build/
 !**/src/main/**/build/
 !**/src/test/**/build/
 
-### VS Code ###
+# VS Code
 .vscode/
 
-# Environment files
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-
-# Frontend
+# === Frontend ===
 frontend/node_modules/
 frontend/dist/
 frontend/build/
 frontend/.vite/
-frontend/npm-debug.log*
-frontend/yarn-debug.log*
-frontend/yarn-error.log*
-frontend/pnpm-debug.log*
+*.log
 
-# H2 Database
-*.db
-*.trace.db
+# === Environment / Secrets ===
+.env
+.env.*
+
+# === AI Tools ===
+.serena/
