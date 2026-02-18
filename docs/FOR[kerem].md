@@ -199,7 +199,7 @@ The frontend uses `EventSource` with exponential backoff reconnection. If the co
 - **Resources**: Read-only data endpoints
 - **Prompts**: Pre-defined prompt templates
 
-We implemented a full MCP server using Spring AI's MCP Boot Starter.
+We implemented a full MCP server using Spring AI's MCP Boot Starter (`spring-ai-starter-mcp-server-webmvc`).
 
 ### Why Bother?
 
@@ -209,23 +209,57 @@ Because now any MCP-compatible client can use our timeline system:
 - Other applications
 
 We expose:
-- 37 tools (same as the chat interface)
-- 12 resources (`timeline://ems`, `timeline://sms`, etc.)
-- 8 prompts (`analyze-em`, `compare-ems`, etc.)
+- **37 tools** (same as the chat interface - reuse via `@Tool` annotations)
+- **4 resources + 8 resource templates** (`timeline://ems`, `timeline://em/name/{name}`, etc.)
+- **8 prompts** (`analyze-em`, `compare-ems`, `timeline-summary`, etc.)
 
 ### The SSE Transport
 
-MCP communicates over SSE:
-- `GET /sse` - Connection endpoint
-- `POST /mcp/message` - JSON-RPC message handler
+MCP communicates over SSE (Server-Sent Events):
+- `GET /sse` → Returns an `endpoint` event with session URL
+- `POST /mcp/message?sessionId=xxx` → JSON-RPC message handler
+
+The client must **keep the SSE connection alive** while sending requests — responses come back as SSE `message` events, not HTTP response bodies. Think of it like a walkie-talkie: you open the radio channel (SSE), then send your messages (POST), and hear responses through the radio (SSE events).
 
 ```json
-// Request
+// Request (POST to /mcp/message?sessionId=xxx)
 {"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "getEMByName", "arguments": {"name": "E1"}}, "id": 1}
 
-// Response
+// Response (arrives via SSE, NOT the HTTP response)
 {"jsonrpc": "2.0", "result": {"content": [{"type": "text", "text": "{\"id\":1,\"name\":\"E1\"...}"}]}, "id": 1}
 ```
+
+### How the Autoconfigure Magic Works
+
+Spring AI's MCP boot starter auto-discovers three types of beans:
+
+| Bean Type | What it does | How we define them |
+|-----------|-------------|-------------------|
+| `ToolCallbackProvider` | Registers tools | `MethodToolCallbackProvider` scanning `@Tool` methods |
+| `List<SyncResourceSpecification>` | Registers static resources | `@Bean` returning a `List` |
+| `List<SyncResourceTemplateSpecification>` | Registers URI-templated resources | `@Bean` returning a `List` |
+| `List<SyncPromptSpecification>` | Registers prompts | `@Bean` returning a `List` |
+
+**Critical gotcha:** The autoconfigure uses `ObjectProvider<List<T>>` for resources and prompts. This means you MUST return a `List<T>` bean, not individual `T` beans. If you define 12 separate `@Bean SyncResourceSpecification` methods, Spring sees 12 beans of the wrong type and the autoconfigure sees zero.
+
+Also, you MUST explicitly enable capabilities in `application.yml`:
+
+```yaml
+spring.ai.mcp.server:
+  capabilities:
+    tool: true
+    resource: true
+    prompt: true
+    completion: true
+```
+
+Without these, the autoconfigure silently skips registration even when beans exist. This is the kind of bug that makes you stare at logs for an hour because the startup says "Registered resources: 4" but clients get empty lists.
+
+### The @McpTool Annotations That Don't Exist (Yet)
+
+You might see `@McpTool`, `@McpResource`, `@McpPrompt` in Spring AI docs. Don't be fooled — in version 1.1.2, these annotations live in a **separate community project** ([spring-ai-community/mcp-annotations](https://github.com/spring-ai-community/mcp-annotations)) under `org.springaicommunity`, NOT in Spring AI core. The `spring-ai-mcp-annotations` jar contains scanner infrastructure (the engine) but not the actual annotation interfaces (the steering wheel).
+
+The bean-based approach we use is the canonical way in Spring AI 1.1.2. It works perfectly — your `@Tool` methods serve double duty for both the AI chat and MCP clients.
 
 ---
 
@@ -274,7 +308,20 @@ Users type times in many formats:
 
 We built a flexible time parser that handles all common formats, with smart defaults (today's date if not specified).
 
-### 5. The 30-Second Timeout
+### 5. The MCP "Empty List" Mystery
+
+After implementing the MCP server, tools worked perfectly but resources and prompts always returned empty — even though startup logs said "Registered resources: 4".
+
+Three bugs combined:
+1. **Wrong bean shape**: We had 12 individual `@Bean SyncResourceSpecification` methods. The autoconfigure expects `@Bean List<SyncResourceSpecification>`. The `ObjectProvider<List<T>>` injection doesn't collect individual beans of type `T` into a list — it looks for beans that ARE lists.
+2. **Missing capabilities config**: Without `capabilities.resource: true` in YAML, the autoconfigure skips resource registration entirely. No error, no warning. Silent nothing.
+3. **Testing was wrong**: We tested with Python `urllib`, but our SSE parser didn't distinguish `event:endpoint` from `event:message`. Responses were getting mixed with the session URL event.
+
+The fix: consolidate individual beans into list-returning beans, add capabilities config, and test with a proper SSE client.
+
+**Lesson**: When a framework "discovers" beans, always check the EXACT type signature it expects. `ObjectProvider<T>`, `ObjectProvider<List<T>>`, and `List<T>` are completely different injection patterns.
+
+### 6. The 30-Second Timeout
 
 LLM calls can be slow. Really slow. Especially with tool calling.
 
@@ -440,8 +487,8 @@ t.timeline/
 │   │   ├── LiveTimelineGenerator.java # Real-time generation
 │   │   └── LiveEvent.java            # Event model
 │   ├── mcp/
-│   │   ├── McpServerConfiguration.java # Tool registration
-│   │   ├── TimelineMcpResources.java  # 12 MCP resources
+│   │   ├── McpServerConfiguration.java # Tool registration (ToolCallbackProvider)
+│   │   ├── TimelineMcpResources.java  # 4 resources + 8 templates
 │   │   └── TimelineMcpPrompts.java   # 8 MCP prompts
 │   ├── config/
 │   │   └── ChatClientConfiguration.java # OpenRouter headers
@@ -480,4 +527,4 @@ The LLM is just a really smart function router. Your job is to give it good func
 ---
 
 *Written with love, caffeine, and occasional frustration.*
-*Last updated: 2026-01-27*
+*Last updated: 2026-02-18*
