@@ -12,8 +12,9 @@ import com.kk.timeline.service.TimelineService;
 import io.modelcontextprotocol.server.McpServerFeatures.SyncResourceSpecification;
 import io.modelcontextprotocol.spec.McpSchema.ReadResourceResult;
 import io.modelcontextprotocol.spec.McpSchema.Resource;
-import io.modelcontextprotocol.spec.McpSchema.ResourceContents;
+import io.modelcontextprotocol.spec.McpSchema.ResourceTemplate;
 import io.modelcontextprotocol.spec.McpSchema.TextResourceContents;
+import io.modelcontextprotocol.server.McpServerFeatures.SyncResourceTemplateSpecification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
@@ -24,11 +25,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Spring AI MCP Resources for Timeline data.
- * Exposes timeline data as MCP resources that can be read by MCP clients.
+ * MCP Resources for Timeline data.
  *
- * These beans are automatically discovered by Spring AI MCP Server Boot Starter
- * and registered with the MCP server.
+ * Returns List beans so the Spring AI MCP autoconfigure can discover them
+ * (it injects ObjectProvider<List<SyncResourceSpecification>>).
  */
 @Configuration
 @RequiredArgsConstructor
@@ -38,7 +38,6 @@ public class TimelineMcpResources {
     private final TimelineService timelineService;
     private final ObjectMapper objectMapper;
 
-    // URI patterns for resource templates
     private static final Pattern EM_BY_ID_PATTERN = Pattern.compile("timeline://em/id/(\\d+)");
     private static final Pattern EM_BY_NAME_PATTERN = Pattern.compile("timeline://em/name/(.+)");
     private static final Pattern SM_BY_ID_PATTERN = Pattern.compile("timeline://sm/id/(\\d+)");
@@ -49,256 +48,97 @@ public class TimelineMcpResources {
     private static final Pattern CMS_FOR_SM_PATTERN = Pattern.compile("timeline://sm/(\\d+)/cms");
 
     /**
-     * Resource: All EMs in the system
+     * Static resources with fixed URIs.
      */
     @Bean
-    public SyncResourceSpecification allEmsResource() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://ems", "All EMs", "Get all EMs (Execution Modules) in the timeline system", "application/json", null),
-            (exchange, request) -> {
-                log.info("MCP Resource: reading all EMs");
-                List<EM> ems = timelineService.getAllEMs();
-                List<EMDTO> dtos = EMDTO.fromList(ems);
-                return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(dtos))
-                ));
-            }
+    public List<SyncResourceSpecification> timelineResources() {
+        return List.of(
+            new SyncResourceSpecification(
+                new Resource("timeline://ems", "All EMs", "Get all EMs in the timeline system", "application/json", null),
+                (exchange, request) -> {
+                    List<EM> ems = timelineService.getAllEMs();
+                    return new ReadResourceResult(List.of(
+                        new TextResourceContents(request.uri(), "application/json", toJson(EMDTO.fromList(ems)))
+                    ));
+                }
+            ),
+            new SyncResourceSpecification(
+                new Resource("timeline://sms", "All SMs", "Get all SMs across all EMs", "application/json", null),
+                (exchange, request) -> {
+                    List<SM> sms = timelineService.getAllSMs();
+                    return new ReadResourceResult(List.of(
+                        new TextResourceContents(request.uri(), "application/json", toJson(SMDTO.fromList(sms)))
+                    ));
+                }
+            ),
+            new SyncResourceSpecification(
+                new Resource("timeline://cms", "All CMs", "Get all CMs across all SMs", "application/json", null),
+                (exchange, request) -> {
+                    List<CM> cms = timelineService.getAllCMs();
+                    return new ReadResourceResult(List.of(
+                        new TextResourceContents(request.uri(), "application/json", toJson(CMDTO.fromList(cms)))
+                    ));
+                }
+            ),
+            new SyncResourceSpecification(
+                new Resource("timeline://stats", "Timeline Statistics", "Counts of EMs, SMs, CMs", "application/json", null),
+                (exchange, request) -> {
+                    var stats = new TimelineStats(
+                        timelineService.countEMs(), timelineService.countSMs(), timelineService.countCMs());
+                    return new ReadResourceResult(List.of(
+                        new TextResourceContents(request.uri(), "application/json", toJson(stats))
+                    ));
+                }
+            )
         );
     }
 
     /**
-     * Resource: All SMs in the system
+     * Resource templates with URI parameters (e.g., timeline://em/id/{id}).
      */
     @Bean
-    public SyncResourceSpecification allSmsResource() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://sms", "All SMs", "Get all SMs (State Machines) across all EMs", "application/json", null),
-            (exchange, request) -> {
-                log.info("MCP Resource: reading all SMs");
-                List<SM> sms = timelineService.getAllSMs();
-                List<SMDTO> dtos = SMDTO.fromList(sms);
-                return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(dtos))
-                ));
-            }
+    public List<SyncResourceTemplateSpecification> timelineResourceTemplates() {
+        return List.of(
+            resourceTemplate("timeline://em/id/{id}", "EM by ID", "Get EM by database ID",
+                EM_BY_ID_PATTERN, id -> toJson(EMDTO.from(
+                    timelineService.getEMById(Long.parseLong(id)).orElseThrow(() -> new IllegalArgumentException("EM not found: " + id))))),
+            resourceTemplate("timeline://em/name/{name}", "EM by Name", "Get EM by name (e.g., EM1)",
+                EM_BY_NAME_PATTERN, name -> toJson(EMDTO.from(
+                    timelineService.getEMByName(name).orElseThrow(() -> new IllegalArgumentException("EM not found: " + name))))),
+            resourceTemplate("timeline://sm/id/{id}", "SM by ID", "Get SM by database ID",
+                SM_BY_ID_PATTERN, id -> toJson(SMDTO.from(
+                    timelineService.getSMById(Long.parseLong(id)).orElseThrow(() -> new IllegalArgumentException("SM not found: " + id))))),
+            resourceTemplate("timeline://sm/name/{name}", "SM by Name", "Get SM by name (e.g., SM1)",
+                SM_BY_NAME_PATTERN, name -> toJson(SMDTO.from(
+                    timelineService.getSMByName(name).orElseThrow(() -> new IllegalArgumentException("SM not found: " + name))))),
+            resourceTemplate("timeline://cm/id/{id}", "CM by ID", "Get CM by database ID",
+                CM_BY_ID_PATTERN, id -> toJson(CMDTO.from(
+                    timelineService.getCMById(Long.parseLong(id)).orElseThrow(() -> new IllegalArgumentException("CM not found: " + id))))),
+            resourceTemplate("timeline://cm/name/{name}", "CM by Name", "Get CM by name (e.g., CM1)",
+                CM_BY_NAME_PATTERN, name -> toJson(CMDTO.from(
+                    timelineService.getCMByName(name).orElseThrow(() -> new IllegalArgumentException("CM not found: " + name))))),
+            resourceTemplate("timeline://em/{emId}/sms", "SMs for EM", "Get all SMs for an EM",
+                SMS_FOR_EM_PATTERN, emId -> toJson(SMDTO.fromList(
+                    timelineService.getSMsForEM(Long.parseLong(emId))))),
+            resourceTemplate("timeline://sm/{smId}/cms", "CMs for SM", "Get all CMs for an SM",
+                CMS_FOR_SM_PATTERN, smId -> toJson(CMDTO.fromList(
+                    timelineService.getCMsForSM(Long.parseLong(smId)))))
         );
     }
 
-    /**
-     * Resource: All CMs in the system
-     */
-    @Bean
-    public SyncResourceSpecification allCmsResource() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://cms", "All CMs", "Get all CMs (Concurrent Modes) across all SMs", "application/json", null),
+    private SyncResourceTemplateSpecification resourceTemplate(
+            String uriTemplate, String name, String description,
+            Pattern pattern, java.util.function.Function<String, String> handler) {
+        return new SyncResourceTemplateSpecification(
+            new ResourceTemplate(uriTemplate, name, description, "application/json", null),
             (exchange, request) -> {
-                log.info("MCP Resource: reading all CMs");
-                List<CM> cms = timelineService.getAllCMs();
-                List<CMDTO> dtos = CMDTO.fromList(cms);
-                return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(dtos))
-                ));
-            }
-        );
-    }
-
-    /**
-     * Resource: Timeline statistics/summary
-     */
-    @Bean
-    public SyncResourceSpecification timelineStatsResource() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://stats", "Timeline Statistics", "Get summary statistics for the timeline (counts of EMs, SMs, CMs)", "application/json", null),
-            (exchange, request) -> {
-                log.info("MCP Resource: reading timeline statistics");
-                long emCount = timelineService.countEMs();
-                long smCount = timelineService.countSMs();
-                long cmCount = timelineService.countCMs();
-                TimelineStats stats = new TimelineStats(emCount, smCount, cmCount);
-                return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(stats))
-                ));
-            }
-        );
-    }
-
-    /**
-     * Resource Template: EM by ID - timeline://em/id/{id}
-     */
-    @Bean
-    public SyncResourceSpecification emByIdResourceTemplate() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://em/id/{id}", "EM by ID", "Get a specific EM by its database ID", "application/json", null),
-            (exchange, request) -> {
-                Matcher matcher = EM_BY_ID_PATTERN.matcher(request.uri());
+                Matcher matcher = pattern.matcher(request.uri());
                 if (!matcher.matches()) {
                     throw new IllegalArgumentException("Invalid URI: " + request.uri());
                 }
-                Long id = Long.parseLong(matcher.group(1));
-                log.info("MCP Resource: reading EM by ID {}", id);
-                EM em = timelineService.getEMById(id)
-                    .orElseThrow(() -> new IllegalArgumentException("EM not found with ID: " + id));
+                String value = matcher.group(1);
                 return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(EMDTO.from(em)))
-                ));
-            }
-        );
-    }
-
-    /**
-     * Resource Template: EM by name - timeline://em/name/{name}
-     */
-    @Bean
-    public SyncResourceSpecification emByNameResourceTemplate() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://em/name/{name}", "EM by Name", "Get a specific EM by its name (e.g., EM1, E1)", "application/json", null),
-            (exchange, request) -> {
-                Matcher matcher = EM_BY_NAME_PATTERN.matcher(request.uri());
-                if (!matcher.matches()) {
-                    throw new IllegalArgumentException("Invalid URI: " + request.uri());
-                }
-                String name = matcher.group(1);
-                log.info("MCP Resource: reading EM by name {}", name);
-                EM em = timelineService.getEMByName(name)
-                    .orElseThrow(() -> new IllegalArgumentException("EM not found with name: " + name));
-                return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(EMDTO.from(em)))
-                ));
-            }
-        );
-    }
-
-    /**
-     * Resource Template: SM by ID - timeline://sm/id/{id}
-     */
-    @Bean
-    public SyncResourceSpecification smByIdResourceTemplate() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://sm/id/{id}", "SM by ID", "Get a specific SM by its database ID", "application/json", null),
-            (exchange, request) -> {
-                Matcher matcher = SM_BY_ID_PATTERN.matcher(request.uri());
-                if (!matcher.matches()) {
-                    throw new IllegalArgumentException("Invalid URI: " + request.uri());
-                }
-                Long id = Long.parseLong(matcher.group(1));
-                log.info("MCP Resource: reading SM by ID {}", id);
-                SM sm = timelineService.getSMById(id)
-                    .orElseThrow(() -> new IllegalArgumentException("SM not found with ID: " + id));
-                return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(SMDTO.from(sm)))
-                ));
-            }
-        );
-    }
-
-    /**
-     * Resource Template: SM by name - timeline://sm/name/{name}
-     */
-    @Bean
-    public SyncResourceSpecification smByNameResourceTemplate() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://sm/name/{name}", "SM by Name", "Get a specific SM by its name (e.g., SM1, SM5)", "application/json", null),
-            (exchange, request) -> {
-                Matcher matcher = SM_BY_NAME_PATTERN.matcher(request.uri());
-                if (!matcher.matches()) {
-                    throw new IllegalArgumentException("Invalid URI: " + request.uri());
-                }
-                String name = matcher.group(1);
-                log.info("MCP Resource: reading SM by name {}", name);
-                SM sm = timelineService.getSMByName(name)
-                    .orElseThrow(() -> new IllegalArgumentException("SM not found with name: " + name));
-                return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(SMDTO.from(sm)))
-                ));
-            }
-        );
-    }
-
-    /**
-     * Resource Template: CM by ID - timeline://cm/id/{id}
-     */
-    @Bean
-    public SyncResourceSpecification cmByIdResourceTemplate() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://cm/id/{id}", "CM by ID", "Get a specific CM by its database ID", "application/json", null),
-            (exchange, request) -> {
-                Matcher matcher = CM_BY_ID_PATTERN.matcher(request.uri());
-                if (!matcher.matches()) {
-                    throw new IllegalArgumentException("Invalid URI: " + request.uri());
-                }
-                Long id = Long.parseLong(matcher.group(1));
-                log.info("MCP Resource: reading CM by ID {}", id);
-                CM cm = timelineService.getCMById(id)
-                    .orElseThrow(() -> new IllegalArgumentException("CM not found with ID: " + id));
-                return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(CMDTO.from(cm)))
-                ));
-            }
-        );
-    }
-
-    /**
-     * Resource Template: CM by name - timeline://cm/name/{name}
-     */
-    @Bean
-    public SyncResourceSpecification cmByNameResourceTemplate() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://cm/name/{name}", "CM by Name", "Get a specific CM by its name (e.g., CM1, CM5)", "application/json", null),
-            (exchange, request) -> {
-                Matcher matcher = CM_BY_NAME_PATTERN.matcher(request.uri());
-                if (!matcher.matches()) {
-                    throw new IllegalArgumentException("Invalid URI: " + request.uri());
-                }
-                String name = matcher.group(1);
-                log.info("MCP Resource: reading CM by name {}", name);
-                CM cm = timelineService.getCMByName(name)
-                    .orElseThrow(() -> new IllegalArgumentException("CM not found with name: " + name));
-                return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(CMDTO.from(cm)))
-                ));
-            }
-        );
-    }
-
-    /**
-     * Resource Template: SMs for an EM - timeline://em/{emId}/sms
-     */
-    @Bean
-    public SyncResourceSpecification smsForEmResourceTemplate() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://em/{emId}/sms", "SMs for EM", "Get all SMs belonging to a specific EM", "application/json", null),
-            (exchange, request) -> {
-                Matcher matcher = SMS_FOR_EM_PATTERN.matcher(request.uri());
-                if (!matcher.matches()) {
-                    throw new IllegalArgumentException("Invalid URI: " + request.uri());
-                }
-                Long emId = Long.parseLong(matcher.group(1));
-                log.info("MCP Resource: reading SMs for EM {}", emId);
-                List<SM> sms = timelineService.getSMsForEM(emId);
-                return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(SMDTO.fromList(sms)))
-                ));
-            }
-        );
-    }
-
-    /**
-     * Resource Template: CMs for an SM - timeline://sm/{smId}/cms
-     */
-    @Bean
-    public SyncResourceSpecification cmsForSmResourceTemplate() {
-        return new SyncResourceSpecification(
-            new Resource("timeline://sm/{smId}/cms", "CMs for SM", "Get all CMs belonging to a specific SM", "application/json", null),
-            (exchange, request) -> {
-                Matcher matcher = CMS_FOR_SM_PATTERN.matcher(request.uri());
-                if (!matcher.matches()) {
-                    throw new IllegalArgumentException("Invalid URI: " + request.uri());
-                }
-                Long smId = Long.parseLong(matcher.group(1));
-                log.info("MCP Resource: reading CMs for SM {}", smId);
-                List<CM> cms = timelineService.getCMsForSM(smId);
-                return new ReadResourceResult(List.of(
-                    new TextResourceContents(request.uri(), "application/json", toJson(CMDTO.fromList(cms)))
+                    new TextResourceContents(request.uri(), "application/json", handler.apply(value))
                 ));
             }
         );
@@ -312,6 +152,5 @@ public class TimelineMcpResources {
         }
     }
 
-    // DTO for timeline statistics
     public record TimelineStats(long emCount, long smCount, long cmCount) {}
 }
