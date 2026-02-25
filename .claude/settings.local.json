@@ -55,7 +55,9 @@
       "Bash(while read hash msg)",
       "Bash(do git show \"$hash\":.mcp.json)",
       "Bash(done)",
-      "Bash(git stash:*)"
+      "Bash(git stash:*)",
+      "Bash(git -C /Users/avalon/dev/t.timeline remote -v)",
+      "Bash(git -C /Users/avalon/dev/t.timeline branch)"
     ]
   },
   "enableAllProjectMcpServers": true,
