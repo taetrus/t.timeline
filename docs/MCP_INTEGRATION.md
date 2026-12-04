@@ -882,7 +882,7 @@ package "AI Service" {
         - maxTokens: int
         + chat(message, sessionId): ChatResult
         + clearSession(sessionId): void
-        - parseConfigFromResponse(): ParsedResponse
+        - parseConfigFromResponse(): ParsedResponse  (fallback; strips the block)
         - cleanupExpiredSessions(): void
     }
 

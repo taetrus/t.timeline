@@ -40,11 +40,10 @@ The AI integration lets the UI chat with a Spring AI-backed model to query and m
    - System prompt (static string with data model rules and strict timestamp guidance).
    - Prior chat history from the session (user/assistant pairs only).
    - The current user message.
-4. `OpenAiChatOptions` is constructed with model, temperature, max tokens, and tool callbacks.
+4. `OpenAiChatOptions` is constructed with model, temperature, max tokens, tool callbacks, and a tool context that holds a new `ConfigCapture`.
 5. The `ChatModel` is invoked via `chatModel.call(prompt)`.
-6. The raw text is parsed for config markers:
-   - `CONFIG_START` and `CONFIG_END` delimit JSON for `TimelineConfigDTO`.
-7. The response is stored in the session history, then returned as `ChatResult`.
+6. The config for the UI is the last `TimelineConfigDTO` a config tool recorded in the `ConfigCapture`. Any `CONFIG_START`/`CONFIG_END` block is removed from the text.
+7. The clean text is stored in the session history, then returned as `ChatResult`.
 8. The UI reads the optional config JSON and applies display changes.
 
 ## Tool Registration and Execution
@@ -83,19 +82,18 @@ These produce `TimelineConfigDTO` objects for the frontend. Examples:
 - `zoomTimeline` for zoom level and time range focus.
 - `resetTimelineConfig` and `createCustomTimelineConfig`.
 
-## Response Parsing and Config Embedding
+## Config Hand-off (ConfigCapture)
 
-`TimelineAIService` enforces a special response contract for configuration changes:
+Config tools hand their result to the UI on the server side. The model does not retype the JSON.
 
-```
-CONFIG_START
-{...json...}
-CONFIG_END
-```
+- `TimelineAIService.chat()` puts a new `ConfigCapture` into the tool context under `ConfigCapture.KEY`. Spring AI passes the tool context to tools but does not send it to the model, and leaves `ToolContext` parameters out of the tool schema.
+- Each `TimelineConfigTools` method takes a `ToolContext` and calls `ConfigCapture.capture(toolContext, dto)`. Its return value is unchanged, so the model and MCP clients still see the config.
+- MCP calls pass a tool context without the key. The tools then skip the capture.
+- The system prompt tells the model not to repeat the config JSON.
 
-- The service extracts JSON between markers and parses it into `TimelineConfigDTO`.
-- The remaining text (before and after the markers) becomes the user-facing response.
-- If parsing fails, the full response is returned without config changes.
+Fallback for older replies: `parseConfigFromResponse()` removes a `CONFIG_START`/`CONFIG_END` block from the text, also when it does not parse. Its parsed config is used only when no config tool ran. A reply that is empty after the removal becomes "The timeline view is updated."
+
+Tests: `TimelineAIServiceConfigTest` covers a malformed block after a tool call, a block-only reply, the fallback parse, and the MCP-style tool context.
 
 ## Chat Sessions and Memory
 

@@ -407,6 +407,16 @@ A reviewer who had not watched the build came back with eight fixes. None of the
 
 **Lesson**: The person who built it is the worst judge of it. Ask for a review from someone without your context, give them the evidence, and act on what they find.
 
+### 15. Don't Make the Model Retype What You Already Have
+
+Sometimes "highlight EM434" showed a lump of raw JSON in the chat, and the timeline did not move. The cause was a game of telephone. The `highlightTimelineElements` tool built a perfect config object, and then the system prompt asked the model to *copy* that JSON into its reply between `CONFIG_START` and `CONFIG_END`. The backend parsed the copy. A strong model copies it faithfully. A free model "tidied" it: it flattened the display settings to the top level, and Jackson refused it. On failure the parser returned the whole reply, block and all. Worse, that raw reply went into the chat history, so the next turn saw it as an example to follow.
+
+The fix stops the copying. Spring AI has a `ToolContext`: a side channel from your code to your tools that the model never sees. Each chat request now puts a small `ConfigCapture` box in it. Every config tool drops its result in the box, and the service takes the config from the box, not from the model's prose. A leftover marker block is cut out of the reply even when it does not parse, and the history keeps only the clean text. We wrote the test first, and it failed exactly as the real app did (no config, raw block in the reply). Then we fixed the code and watched the test pass.
+
+One trap: Spring AI throws if a method that wants a `ToolContext` gets an empty one. The MCP server always passes a context (with its own exchange in it), so the tools only check for their key and quietly skip the box over MCP. A test pins that too.
+
+**Lesson**: An LLM is a lossy channel. If your code already has the exact data, pass it in code. Use the model for the words, not as a copy machine. And clean what you put in the history, because the model learns from its own past replies.
+
 ---
 
 ## Best Practices We Discovered
@@ -558,6 +568,7 @@ t.timeline/
 ├── src/main/java/com/kk/timeline/
 │   ├── ai/
 │   │   ├── TimelineAIService.java    # Chat with session history
+│   │   ├── ConfigCapture.java        # Hands config tool results to the UI
 │   │   ├── TimelineTools.java        # 30 AI tools
 │   │   └── TimelineConfigTools.java  # 7 config tools
 │   ├── live/

@@ -5,6 +5,7 @@ import com.kk.timeline.dto.TimelineConfigDTO.*;
 import com.kk.timeline.service.TimelineService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,8 @@ import java.util.List;
 /**
  * AI tools for configuring the timeline visualization.
  * These tools return TimelineConfig objects that control how the timeline is displayed.
+ * Each tool also records its result in the chat request's {@link ConfigCapture}, so the UI
+ * gets the config as built here, not as the model retypes it.
  */
 @Component
 @RequiredArgsConstructor
@@ -36,7 +39,8 @@ public class TimelineConfigTools {
             @ToolParam(description = "Color for SM blocks (hex format, e.g., '#FF6B6B')") String smColor,
             @ToolParam(description = "Color for CM blocks (hex format, e.g., '#A78BFA')") String cmColor,
             @ToolParam(description = "Whether to show labels on timeline elements") boolean showLabels,
-            @ToolParam(description = "Tick mode: 'auto', 'major', 'minor', or 'none'") String tickMode
+            @ToolParam(description = "Tick mode: 'auto', 'major', 'minor', or 'none'") String tickMode,
+            ToolContext toolContext
     ) {
         log.info("Configuring timeline display: smColor={}, cmColor={}, showLabels={}, tickMode={}",
                 smColor, cmColor, showLabels, tickMode);
@@ -48,13 +52,13 @@ public class TimelineConfigTools {
                 showLabels, true, tickMode != null ? tickMode : "auto"
         );
 
-        return new TimelineConfigDTO(
+        return ConfigCapture.capture(toolContext, new TimelineConfigDTO(
                 display,
                 FeatureConfig.defaults(),
                 FilterConfig.showAll(),
                 ZoomConfig.defaults(),
                 HighlightConfig.none()
-        );
+        ));
     }
 
     @Tool(name = "filterTimelineByEntities", description = """
@@ -64,7 +68,8 @@ public class TimelineConfigTools {
         """)
     public TimelineConfigDTO filterTimelineByEntities(
             @ToolParam(description = "List of EM IDs to show (empty list shows all)", required = false) List<Long> emIds,
-            @ToolParam(description = "List of EM names to filter by (e.g., 'EM1', 'EM3')", required = false) List<String> emNames
+            @ToolParam(description = "List of EM names to filter by (e.g., 'EM1', 'EM3')", required = false) List<String> emNames,
+            ToolContext toolContext
     ) {
         log.info("Filtering timeline by EMs: ids={}, names={}", emIds, emNames);
 
@@ -75,13 +80,13 @@ public class TimelineConfigTools {
                 null
         );
 
-        return new TimelineConfigDTO(
+        return ConfigCapture.capture(toolContext, new TimelineConfigDTO(
                 DisplayConfig.defaults(),
                 FeatureConfig.defaults(),
                 filter,
                 ZoomConfig.defaults(),
                 HighlightConfig.none()
-        );
+        ));
     }
 
     @Tool(name = "filterTimelineByTimeRange", description = """
@@ -92,7 +97,8 @@ public class TimelineConfigTools {
         """)
     public TimelineConfigDTO filterTimelineByTimeRange(
             @ToolParam(description = "Start time - accepts ISO-8601 (e.g., '2024-01-01T10:00:00Z') or local time (e.g., '10:30', '10:30:00')") String startTime,
-            @ToolParam(description = "End time - accepts ISO-8601 (e.g., '2024-01-01T11:00:00Z') or local time (e.g., '11:30', '11:30:00')") String endTime
+            @ToolParam(description = "End time - accepts ISO-8601 (e.g., '2024-01-01T11:00:00Z') or local time (e.g., '11:30', '11:30:00')") String endTime,
+            ToolContext toolContext
     ) {
         String parsedStart = parseFlexibleTime(startTime);
         String parsedEnd = parseFlexibleTime(endTime);
@@ -103,13 +109,13 @@ public class TimelineConfigTools {
         TimeRange timeRange = new TimeRange(parsedStart, parsedEnd);
         FilterConfig filter = new FilterConfig(null, null, null, null, timeRange);
 
-        return new TimelineConfigDTO(
+        return ConfigCapture.capture(toolContext, new TimelineConfigDTO(
                 DisplayConfig.defaults(),
                 FeatureConfig.defaults(),
                 filter,
                 ZoomConfig.defaults(),
                 HighlightConfig.none()
-        );
+        ));
     }
 
     /**
@@ -179,7 +185,8 @@ public class TimelineConfigTools {
             @ToolParam(description = "List of EM IDs to highlight", required = false) List<Long> emIds,
             @ToolParam(description = "List of SM IDs to highlight", required = false) List<Long> smIds,
             @ToolParam(description = "List of CM IDs to highlight", required = false) List<Long> cmIds,
-            @ToolParam(description = "Highlight color (hex format)", required = false) String highlightColor
+            @ToolParam(description = "Highlight color (hex format)", required = false) String highlightColor,
+            ToolContext toolContext
     ) {
         log.info("Highlighting timeline elements: ems={}, sms={}, cms={}", emIds, smIds, cmIds);
 
@@ -191,13 +198,13 @@ public class TimelineConfigTools {
                 0.3
         );
 
-        return new TimelineConfigDTO(
+        return ConfigCapture.capture(toolContext, new TimelineConfigDTO(
                 DisplayConfig.defaults(),
                 FeatureConfig.defaults(),
                 FilterConfig.showAll(),
                 ZoomConfig.defaults(),
                 highlight
-        );
+        ));
     }
 
     @Tool(name = "zoomTimeline", description = """
@@ -209,7 +216,8 @@ public class TimelineConfigTools {
             @ToolParam(description = "Zoom level (1.0 = 100%, 2.0 = 200%, etc.)") double zoomLevel,
             @ToolParam(description = "ISO timestamp to center the view on", required = false) String centerTime,
             @ToolParam(description = "Start time to show", required = false) String rangeStart,
-            @ToolParam(description = "End time to show", required = false) String rangeEnd
+            @ToolParam(description = "End time to show", required = false) String rangeEnd,
+            ToolContext toolContext
     ) {
         log.info("Zooming timeline: level={}, center={}, range={} to {}", zoomLevel, centerTime, rangeStart, rangeEnd);
 
@@ -224,13 +232,13 @@ public class TimelineConfigTools {
                 timeRange
         );
 
-        return new TimelineConfigDTO(
+        return ConfigCapture.capture(toolContext, new TimelineConfigDTO(
                 DisplayConfig.defaults(),
                 FeatureConfig.defaults(),
                 FilterConfig.showAll(),
                 zoom,
                 HighlightConfig.none()
-        );
+        ));
     }
 
     @Tool(name = "resetTimelineConfig", description = """
@@ -238,9 +246,9 @@ public class TimelineConfigTools {
         Returns a default TimelineConfig object.
         Use this when the user wants to clear all filters, highlights, and zoom.
         """)
-    public TimelineConfigDTO resetTimelineConfig() {
+    public TimelineConfigDTO resetTimelineConfig(ToolContext toolContext) {
         log.info("Resetting timeline configuration to defaults");
-        return TimelineConfigDTO.defaults();
+        return ConfigCapture.capture(toolContext, TimelineConfigDTO.defaults());
     }
 
     @Tool(name = "createCustomTimelineConfig", description = """
@@ -254,7 +262,8 @@ public class TimelineConfigTools {
             @ToolParam(description = "Show labels") boolean showLabels,
             @ToolParam(description = "Zoom level (1.0 = 100%)") double zoomLevel,
             @ToolParam(description = "EM IDs to show (null for all)", required = false) List<Long> filterEmIds,
-            @ToolParam(description = "EM IDs to highlight", required = false) List<Long> highlightEmIds
+            @ToolParam(description = "EM IDs to highlight", required = false) List<Long> highlightEmIds,
+            ToolContext toolContext
     ) {
         log.info("Creating custom timeline config");
 
@@ -281,6 +290,6 @@ public class TimelineConfigTools {
                 "#ffcc00", 0.3
         );
 
-        return new TimelineConfigDTO(display, FeatureConfig.defaults(), filter, zoom, highlight);
+        return ConfigCapture.capture(toolContext, new TimelineConfigDTO(display, FeatureConfig.defaults(), filter, zoom, highlight));
     }
 }
