@@ -94,9 +94,9 @@ Detailed design documentation is available in:
 
 **OpenRouter (default profile):**
 
-PowerShell: `$env:OPENAI_API_KEY="your-api-key"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"; mvn spring-boot:run`
+PowerShell: `$env:OPENAI_API_KEY="your-api-key"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="openrouter/free"; mvn spring-boot:run`
 
-Bash: `OPENAI_API_KEY="your-api-key" OPENAI_BASE_URL="https://openrouter.ai/api" OPENAI_MODEL="xiaomi/mimo-v2-flash:free" mvn spring-boot:run`
+Bash: `OPENAI_API_KEY="your-api-key" OPENAI_BASE_URL="https://openrouter.ai/api" OPENAI_MODEL="openrouter/free" mvn spring-boot:run`
 
 **LMStudio (local profile):**
 

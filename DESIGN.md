@@ -295,7 +295,7 @@ package "Services" {
 }
 
 package "AI Tools" {
-  [TimelineTools\n(31 tools)] as tt
+  [TimelineTools\n(30 tools)] as tt
   [TimelineConfigTools\n(7 tools)] as tct
 }
 
@@ -624,7 +624,7 @@ methods on `TimelineTools` and `TimelineConfigTools`, auto-discovered by `Method
 
 #### Complete Tool Inventory
 
-**Data Tools (TimelineTools.java -- 31 tools)**
+**Data Tools (TimelineTools.java -- 30 tools)**
 
 | # | Tool Name | Category | Parameters | Returns |
 |---|-----------|----------|-----------|---------|
@@ -1371,7 +1371,7 @@ di .> yml_base : app.data.init-sample-data
 |----------|---------|-------------|
 | `OPENAI_API_KEY` | *(required for AI)* | API key for OpenRouter or LLM provider |
 | `OPENAI_BASE_URL` | `https://openrouter.ai/api` | LLM API base URL |
-| `OPENAI_MODEL` | `xiaomi/mimo-v2-flash:free` | Default model |
+| `OPENAI_MODEL` | `openrouter/free` | Default model |
 | `SPRING_PROFILES_ACTIVE` | `openrouter` | Active Spring profile |
 | `WHISPER_URL` | `http://localhost:8000` | Whisper server address |
 | `WHISPER_MODEL` | `Systran/faster-whisper-small` | Speech model |
@@ -1530,14 +1530,9 @@ This ensures the chat interface never shows raw stack traces to the user.
 
 ### Deprecated Code
 
-| File | Status | Replacement |
-|------|--------|-------------|
-| `ToolCallbackConfig.java` | `@Deprecated(forRemoval=true)` | `McpServerConfiguration` |
-| `McpController.java` | `@Deprecated`, conditional | `McpServerConfiguration` + Spring AI MCP |
-| `McpDispatcher.java` | `@Deprecated`, conditional | Spring AI MCP |
-| `McpToolRegistry.java` | `@Deprecated`, conditional | `MethodToolCallbackProvider` |
-
-Legacy MCP code is disabled by default (`app.mcp.legacy.enabled=false`).
+None. Commit `5330437` (2026-02-18) deleted the legacy MCP code (`ToolCallbackConfig`, `McpController`,
+`McpDispatcher`, `McpToolRegistry`, `McpPromptProvider`, `McpModels`, `McpSchemas`).
+`McpServerConfiguration` and the Spring AI MCP Server Boot Starter replace it.
 
 ---
 

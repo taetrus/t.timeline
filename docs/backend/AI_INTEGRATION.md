@@ -14,7 +14,7 @@ The AI integration lets the UI chat with a Spring AI-backed model to query and m
   - Builds the prompt (system + history + user message), calls the model, parses config markers, and manages session history.
   - Enforces chat session TTL and message limits via a scheduled cleanup task.
 
-- `src/main/java/com/kk/timeline/ai/ToolCallbackConfig.java`
+- `src/main/java/com/kk/timeline/mcp/McpServerConfiguration.java`
   - Registers tool callbacks using Spring AI `MethodToolCallbackProvider`.
   - Aggregates tools from `TimelineTools` and `TimelineConfigTools`.
 
@@ -51,9 +51,11 @@ The AI integration lets the UI chat with a Spring AI-backed model to query and m
 
 Tool registration uses Spring AI method callbacks:
 
-- `ToolCallbackConfig` wires tools with:
+- `McpServerConfiguration.timelineToolCallbackProvider()` wires tools with:
   - `timelineTools` (data operations)
   - `timelineConfigTools` (visualization configuration)
+
+The same `ToolCallbackProvider` bean serves the chat endpoint and the MCP server.
 
 Tools are annotated with `@Tool` and parameters with `@ToolParam`. Spring AI exposes them to the model and executes them when the model requests a tool call.
 

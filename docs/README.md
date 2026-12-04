@@ -99,8 +99,8 @@ See also the root-level documentation:
 | [../CLAUDE.md](../CLAUDE.md) | AI assistant guide and project overview |
 | [../README.md](../README.md) | Project README |
 | [../QUICKSTART.md](../QUICKSTART.md) | Quick start guide |
-| [../AI_FUNCTION_CALLING.md](../AI_FUNCTION_CALLING.md) | AI function calling details |
-| [../AI_INTEGRATION_GUIDE.md](../AI_INTEGRATION_GUIDE.md) | AI integration architecture |
+| [../DESIGN.md](../DESIGN.md) | Architecture and design document |
+| [backend/AI_INTEGRATION.md](backend/AI_INTEGRATION.md) | AI integration architecture |
 
 ---
 

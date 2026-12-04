@@ -517,7 +517,7 @@ spring:
       base-url: https://openrouter.ai/api
       chat:
         options:
-          model: xiaomi/mimo-v2-flash:free
+          model: openrouter/free
           temperature: 0.3
 
 app:
