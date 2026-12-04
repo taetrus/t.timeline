@@ -1,12 +1,30 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { MessageSquare, RotateCcw, WifiOff, Play } from 'lucide-react';
 import { timelineApi, liveApi } from './api';
-import { EM, SM, CM, ChatMessage, TimelineConfig, LiveStatus, LiveEvent } from './types';
+import { EM, SM, CM, ChatMessage, TimelineConfig, LiveStatus, LiveEvent, Selection, ModelStatus, withoutBackendDefaults } from './types';
 import { useLiveFeed } from './hooks/useLiveFeed';
 import ConfigurableTimeline from './components/ConfigurableTimeline';
+import TimetableLedger from './components/TimetableLedger';
 import ChatPanel from './components/ChatPanel';
 import LiveControlPanel from './components/LiveControlPanel';
 import Clock from './components/Clock';
 import './App.css';
+
+const CHAT_OPEN_KEY = 'timeline-chat-open';
+
+/** Plain-language list of what the AI changed in the view, e.g. "filter, zoom". */
+const describeConfig = (config: Partial<TimelineConfig>): string => {
+  const parts: string[] = [];
+  const f = config.filter;
+  if (f && (f.emIds?.length || f.smIds?.length || f.cmIds?.length || f.emNames?.length || f.timeRange)) parts.push('filter');
+  const z = config.zoom;
+  if (z && ((z.level && z.level !== 1) || z.timeRange || z.centerTime)) parts.push('zoom');
+  const h = config.highlight;
+  if (h && (h.emIds?.length || h.smIds?.length || h.cmIds?.length)) parts.push('highlight');
+  // `features` comes with every config tool reply, so only explicit display values count
+  if (config.display) parts.push('display');
+  return parts.length > 0 ? parts.join(', ') : 'display';
+};
 
 function App() {
   const [ems, setEMs] = useState<EM[]>([]);
@@ -16,6 +34,10 @@ function App() {
   const [timelineConfig, setTimelineConfig] = useState<Partial<TimelineConfig>>({});
   const [chatSessionId, setChatSessionId] = useState<string | undefined>(undefined);
   const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
+  const [selection, setSelection] = useState<Selection>(null);
+  const [modelId, setModelId] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState<boolean>(() => localStorage.getItem(CHAT_OPEN_KEY) !== 'false');
+  const chatInputRef = useRef<HTMLTextAreaElement>(null);
 
   // Load initial data and live status
   useEffect(() => {
@@ -48,8 +70,6 @@ function App() {
 
   // Handle live events from SSE stream
   const handleLiveEvent = useCallback((event: LiveEvent) => {
-    console.log('Live event received:', event.type, event.data);
-
     switch (event.type) {
       case 'EM_CREATED': {
         const newEM = event.data as EM;
@@ -175,7 +195,7 @@ function App() {
   }, []);
 
   // Connect to live feed SSE stream
-  useLiveFeed(handleLiveEvent, {
+  const { connection } = useLiveFeed(handleLiveEvent, {
     enabled: true,
     onReconnect: () => {
       // Reload data on reconnect to ensure sync
@@ -241,7 +261,7 @@ function App() {
 
       // Apply config if AI returned one
       if (result.config) {
-        setTimelineConfig(result.config);
+        setTimelineConfig(withoutBackendDefaults(result.config));
       }
 
       // Reload EMs after AI interaction (might have created new data)
@@ -261,22 +281,18 @@ function App() {
   };
 
   const handleClearChat = async () => {
-    console.log('[DEBUG] handleClearChat called, current sessionId:', chatSessionId);
     if (chatSessionId) {
       try {
         await timelineApi.clearChatSession(chatSessionId);
-        console.log('[DEBUG] Session cleared on server');
       } catch (err) {
         console.error('Failed to clear session on server:', err);
       }
     }
     setChatMessages([]);
     setChatSessionId(undefined);
-    console.log('[DEBUG] handleClearChat complete, sessionId set to undefined');
   };
 
   const handleModelChange = async (modelId: string) => {
-    console.log('Model changed to:', modelId);
     // Clear chat history when model changes
     await handleClearChat();
     // Add system message about model change
@@ -288,75 +304,173 @@ function App() {
     ]);
   };
 
-  if (loading) {
-    return (
-      <div className="app">
-        <div className="loading">Loading timeline data...</div>
-      </div>
-    );
-  }
+  // Name → item, so names in chat replies can select their item (names are what operators use)
+  const nameIndex = useMemo(() => {
+    const map = new Map<string, Selection>();
+    for (const em of ems) {
+      map.set(em.name, { kind: 'em', id: em.id });
+      for (const sm of em.sms) {
+        map.set(sm.name, { kind: 'sm', id: sm.id });
+        for (const cm of sm.cms) map.set(cm.name, { kind: 'cm', id: cm.id });
+      }
+    }
+    return map;
+  }, [ems]);
+  const knownNames = useMemo(() => new Set(nameIndex.keys()), [nameIndex]);
 
-  if (error) {
-    return (
-      <div className="app">
-        <div className="error">{error}</div>
-        <button onClick={loadEMs}>Retry</button>
-      </div>
-    );
-  }
+  const openChat = useCallback((focus: boolean) => {
+    setChatOpen(true);
+    localStorage.setItem(CHAT_OPEN_KEY, 'true');
+    if (focus) requestAnimationFrame(() => chatInputRef.current?.focus());
+  }, []);
+
+  const closeChat = () => {
+    setChatOpen(false);
+    localStorage.setItem(CHAT_OPEN_KEY, 'false');
+  };
+
+  // "/" opens the assistant and focuses its input, unless the operator is typing elsewhere
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      openChat(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openChat]);
+
+  const handleModelStatus = useCallback((status: ModelStatus) => setModelId(status.currentModel), []);
 
   const hasConfigChanges = Object.keys(timelineConfig).length > 0;
 
-  return (
-    <div className="app">
-      <header className="app-header">
-        <div className="header-left">
-          <h1>Timeline Viewer</h1>
-          <p>Hierarchical tracking with AI Assistant</p>
+  const renderWork = () => {
+    if (loading) {
+      return (
+        <div className="app-state" role="status">
+          <p className="app-state-title">Loading timeline…</p>
         </div>
-        <div className="header-right">
-          <Clock />
-          {hasConfigChanges && (
-            <button className="reset-config-btn" onClick={handleResetConfig}>
-              Reset View
+      );
+    }
+    if (error) {
+      return (
+        <div className="app-state" role="alert">
+          <p className="app-state-title">Could not load the timeline</p>
+          <p className="app-state-text">The backend did not answer. Check that it runs on port 8080, then try again.</p>
+          <button className="btn" onClick={loadEMs}>
+            <RotateCcw aria-hidden="true" />
+            Retry
+          </button>
+        </div>
+      );
+    }
+    if (ems.length === 0) {
+      return (
+        <div className="app-state">
+          <p className="app-state-title">No EMs yet</p>
+          <p className="app-state-text">
+            {connection === 'lost'
+              ? 'The live connection is down. EMs appear here when it reconnects.'
+              : liveStatus?.running
+              ? 'The live feed is running. The first EM appears in a moment.'
+              : 'Start the live feed to generate EMs, SMs and CMs in real time, or ask the assistant to create one.'}
+          </p>
+          <div className="app-state-actions">
+            {/* Offer Start only when the feed is known to be stopped */}
+            {liveStatus?.running === false && connection !== 'lost' && (
+              <button className="btn btn-primary" onClick={handleLiveStart}>
+                <Play aria-hidden="true" />
+                Start live feed
+              </button>
+            )}
+            <button className="btn" onClick={() => openChat(true)}>
+              <MessageSquare aria-hidden="true" />
+              Ask the assistant
             </button>
-          )}
+          </div>
         </div>
+      );
+    }
+    return (
+      <>
+        <div className="app-timeline">
+          <ConfigurableTimeline ems={ems} config={timelineConfig} selection={selection} onSelect={setSelection} />
+        </div>
+        <TimetableLedger ems={ems} selection={selection} onSelect={setSelection} />
+      </>
+    );
+  };
+
+  return (
+    <div className={`app${chatOpen ? ' chat-open' : ''}`}>
+      <header className="app-bar">
+        <h1 className="app-wordmark">Timeline Viewer</h1>
+
+        <LiveControlPanel
+          status={liveStatus}
+          onStart={handleLiveStart}
+          onStop={handleLiveStop}
+          onReset={handleLiveReset}
+          onSpeedChange={handleSpeedChange}
+          offline={connection === 'lost' || !!error}
+        />
+
+        {connection === 'lost' && (
+          <span className="app-offline" role="status">
+            <WifiOff aria-hidden="true" />
+            Live connection lost, reconnecting
+          </span>
+        )}
+
+        <span className="app-bar-spacer" />
+
+        {hasConfigChanges && (
+          <div className="app-view-chip" role="status">
+            <span>
+              View set by assistant: <strong>{describeConfig(timelineConfig)}</strong>
+            </span>
+            <button className="btn btn-quiet" onClick={handleResetConfig}>
+              <RotateCcw aria-hidden="true" />
+              Reset view
+            </button>
+          </div>
+        )}
+
+        {modelId && (
+          <button className="app-model data" onClick={() => openChat(false)} title={`AI model: ${modelId}. Change it in the assistant panel.`}>
+            {modelId}
+          </button>
+        )}
+
+        <Clock />
+
+        {!chatOpen && (
+          <button className="btn" onClick={() => openChat(true)} title="Show assistant (/)">
+            <MessageSquare aria-hidden="true" />
+            Assistant
+          </button>
+        )}
       </header>
 
-      <div className="app-content">
-        <div className="timeline-section">
-          <div className="timeline-toolbar">
-            <LiveControlPanel
-              status={liveStatus}
-              onStart={handleLiveStart}
-              onStop={handleLiveStop}
-              onReset={handleLiveReset}
-              onSpeedChange={handleSpeedChange}
-            />
-            <div className="timeline-legend">
-              <div className="legend-item">
-                <div className="legend-color sm-color"></div>
-                <span>SM</span>
-              </div>
-              <div className="legend-item">
-                <div className="legend-color cm-color"></div>
-                <span>CM</span>
-              </div>
-            </div>
-          </div>
-          <ConfigurableTimeline ems={ems} config={timelineConfig} />
-        </div>
+      <main className="app-work">{renderWork()}</main>
 
-        <div className="chat-section">
+      {chatOpen && (
+        <div className="app-chat">
           <ChatPanel
             messages={chatMessages}
             onSendMessage={handleSendMessage}
             onClearChat={handleClearChat}
             onModelChange={handleModelChange}
+            onModelStatus={handleModelStatus}
+            knownNames={knownNames}
+            onNameClick={(name) => setSelection(nameIndex.get(name) ?? null)}
+            onCollapse={closeChat}
+            inputRef={chatInputRef}
           />
         </div>
-      </div>
+      )}
     </div>
   );
 }

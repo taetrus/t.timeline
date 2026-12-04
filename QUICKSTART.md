@@ -639,7 +639,7 @@ curl -X POST http://localhost:8080/api/ai/chat \
 
 | Document | What It Covers |
 |----------|---------------|
-| [DESIGN.md](./DESIGN.md) | Architecture, domain model, PlantUML diagrams (21 diagrams) |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Architecture, domain model, PlantUML diagrams (21 diagrams) |
 | [CLAUDE.md](./CLAUDE.md) | AI assistant reference, all 37 tools, conventions |
 | [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) | Extended problem solving |
 | [docs/](./docs/) | Detailed subsystem docs (backend, frontend, MCP, live generation) |

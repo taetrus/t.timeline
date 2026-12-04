@@ -1,0 +1,518 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T12:23:53Z",
+  "title": "Design System: Timeline Viewer",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Night Navy",
+        "canonical": "oklch(20.2% 0.034 265)",
+        "tonalRamp": [
+          "#080b13",
+          "#202530",
+          "#3b4250",
+          "#596173",
+          "#798297",
+          "#9ca5b8",
+          "#c1c9db",
+          "#e7effe"
+        ]
+      },
+      "bg-raised": {
+        "role": "neutral",
+        "displayName": "Raised Navy",
+        "canonical": "oklch(23.7% 0.043 264)",
+        "tonalRamp": [
+          "#060b15",
+          "#1e2533",
+          "#394254",
+          "#566178",
+          "#75839d",
+          "#99a5be",
+          "#bec9df",
+          "#e5efff"
+        ]
+      },
+      "bg-sunken": {
+        "role": "neutral",
+        "displayName": "Sunken Navy",
+        "canonical": "oklch(18.4% 0.030 266)",
+        "tonalRamp": [
+          "#080b12",
+          "#20252f",
+          "#3c424f",
+          "#5a6171",
+          "#7a8295",
+          "#9da5b6",
+          "#c2c9d9",
+          "#e8effc"
+        ]
+      },
+      "bg-row-live": {
+        "role": "neutral",
+        "displayName": "Live Row Band",
+        "canonical": "oklch(22.8% 0.042 263)",
+        "tonalRamp": [
+          "#060b15",
+          "#1e2533",
+          "#394254",
+          "#566177",
+          "#75839c",
+          "#99a5bd",
+          "#becadf",
+          "#e5efff"
+        ]
+      },
+      "bg-row-selected": {
+        "role": "neutral",
+        "displayName": "Selected Row Band",
+        "canonical": "oklch(26.5% 0.055 265)",
+        "tonalRamp": [
+          "#060b18",
+          "#1c2537",
+          "#374259",
+          "#54617e",
+          "#7282a4",
+          "#96a5c4",
+          "#bcc9e6",
+          "#e3efff"
+        ]
+      },
+      "bg-hover": {
+        "role": "neutral",
+        "displayName": "Hover Navy",
+        "canonical": "oklch(27.6% 0.053 265)",
+        "tonalRamp": [
+          "#060b17",
+          "#1d2536",
+          "#374258",
+          "#54617d",
+          "#7382a3",
+          "#97a5c3",
+          "#bcc9e4",
+          "#e3efff"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Grid Hairline",
+        "canonical": "oklch(27.8% 0.048 263)",
+        "tonalRamp": [
+          "#060b16",
+          "#1d2535",
+          "#384256",
+          "#55617a",
+          "#74839f",
+          "#98a5c0",
+          "#bdcae2",
+          "#e4efff"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Panel Edge",
+        "canonical": "oklch(35.0% 0.054 264)",
+        "tonalRamp": [
+          "#050b18",
+          "#1c2537",
+          "#374259",
+          "#53617d",
+          "#7282a3",
+          "#96a5c4",
+          "#bccae5",
+          "#e3efff"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Cream",
+        "canonical": "oklch(92.7% 0.028 87)",
+        "tonalRamp": [
+          "#0e0b05",
+          "#29251b",
+          "#474135",
+          "#676151",
+          "#8a8270",
+          "#aca494",
+          "#cfc9ba",
+          "#f4eee1"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Slate Ink",
+        "canonical": "oklch(72.3% 0.036 264)",
+        "tonalRamp": [
+          "#070b14",
+          "#1f2531",
+          "#3a4251",
+          "#586174",
+          "#778398",
+          "#9ba5ba",
+          "#c0c9dc",
+          "#e6efff"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Faint Ink",
+        "canonical": "oklch(57.3% 0.044 266)",
+        "tonalRamp": [
+          "#070b15",
+          "#1e2534",
+          "#394255",
+          "#576178",
+          "#76829d",
+          "#9aa5be",
+          "#bfc9e0",
+          "#e5efff"
+        ]
+      },
+      "done": {
+        "role": "neutral",
+        "displayName": "Completed Slate",
+        "canonical": "oklch(32.2% 0.060 266)",
+        "tonalRamp": [
+          "#050a19",
+          "#1c2439",
+          "#36415b",
+          "#536180",
+          "#7282a7",
+          "#96a5c7",
+          "#bbc9e8",
+          "#e2efff"
+        ]
+      },
+      "done-cm": {
+        "role": "neutral",
+        "displayName": "Completed CM Slate",
+        "canonical": "oklch(41.2% 0.064 265)",
+        "tonalRamp": [
+          "#050a1a",
+          "#1b243a",
+          "#35415d",
+          "#526182",
+          "#7082a9",
+          "#94a5c9",
+          "#bac9ea",
+          "#e1efff"
+        ]
+      },
+      "platform": {
+        "role": "tertiary",
+        "displayName": "Platform Blue",
+        "canonical": "oklch(71.3% 0.097 247)",
+        "tonalRamp": [
+          "#000b20",
+          "#042742",
+          "#1c4568",
+          "#356590",
+          "#5087b9",
+          "#79aad8",
+          "#a3cef8",
+          "#cdf3ff"
+        ]
+      },
+      "signal": {
+        "role": "primary",
+        "displayName": "Signal Yellow",
+        "canonical": "oklch(83.4% 0.158 89)",
+        "tonalRamp": [
+          "#190500",
+          "#391f00",
+          "#5c3b00",
+          "#815a00",
+          "#a87a00",
+          "#c89f21",
+          "#e9c566",
+          "#ffec9d"
+        ]
+      },
+      "signal-hover": {
+        "role": "primary",
+        "displayName": "Signal Yellow Lit",
+        "canonical": "oklch(88.4% 0.152 90)",
+        "tonalRamp": [
+          "#180600",
+          "#382000",
+          "#5a3d00",
+          "#7e5b00",
+          "#a57c00",
+          "#c5a12d",
+          "#e6c66b",
+          "#ffeca1"
+        ]
+      },
+      "signal-ink": {
+        "role": "primary",
+        "displayName": "Signal Ink",
+        "canonical": "oklch(20.2% 0.034 265)",
+        "tonalRamp": [
+          "#080b13",
+          "#202530",
+          "#3b4250",
+          "#596173",
+          "#798297",
+          "#9ca5b8",
+          "#c1c9db",
+          "#e7effe"
+        ]
+      },
+      "stop": {
+        "role": "secondary",
+        "displayName": "Signal Red",
+        "canonical": "oklch(63.5% 0.185 31)",
+        "tonalRamp": [
+          "#290000",
+          "#520000",
+          "#7d1002",
+          "#ab2d1b",
+          "#da4a35",
+          "#fa7963",
+          "#ffa48f",
+          "#ffd0bd"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Selected EM name at the top of the ledger; wordmark voice."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Ledger detail heading, empty-graph title."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "EM names in the service graph."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text, chat messages, state text."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Button labels."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase ledger column heads, provider label, status tag."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Every time, duration and count: axis ticks, phase meta, ledger cells, window switch."
+      },
+      "data-clock": {
+        "displayName": "Data Clock",
+        "purpose": "The local wall clock in the top bar."
+      }
+    },
+    "shadows": [
+      {
+        "name": "pop",
+        "value": "0 8px 24px rgba(3, 6, 14, 0.55)",
+        "purpose": "Graph tooltip and speech settings popover only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "All state transitions and the ledger arrival."
+      },
+      {
+        "name": "state-transition",
+        "value": "160ms",
+        "purpose": "Background, border and colour changes on controls."
+      },
+      {
+        "name": "bar-fill",
+        "value": "300ms",
+        "purpose": "Fill change of a graph bar."
+      },
+      {
+        "name": "ledger-arrive",
+        "value": "1400ms",
+        "purpose": "One flash of a 16% cream tint on a new ledger row."
+      },
+      {
+        "name": "typing-dots",
+        "value": "1.2s infinite, 0.15s stagger",
+        "purpose": "Assistant is answering."
+      },
+      {
+        "name": "spin",
+        "value": "900ms linear infinite",
+        "purpose": "Transcription and model loading spinner."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation and transition 1ms, one iteration; scroll-behavior auto",
+        "purpose": "Applied under prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "wide",
+        "value": "1360px"
+      },
+      {
+        "name": "desktop",
+        "value": "1280px"
+      },
+      {
+        "name": "narrow-desktop",
+        "value": "1180px"
+      },
+      {
+        "name": "mobile",
+        "value": "820px"
+      }
+    ],
+    "focus": {
+      "value": "outline: 2px solid var(--ink); outline-offset: 2px",
+      "purpose": "Every focusable control; cream so it shows against running bars."
+    }
+  },
+  "components": [
+    {
+      "name": "Signal Button (live Start)",
+      "kind": "button",
+      "refersTo": "button-signal",
+      "description": "The one yellow button: the primary live control.",
+      "html": "<button class=\"ds-btn ds-btn-signal\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polygon points=\"6 3 20 12 6 21 6 3\"/></svg>Start</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--line-strong, #2c3a57); border-radius: 3px; background: transparent; color: var(--ink, #efe6d2); font-family: \"Barlow Semi Condensed\", \"Arial Narrow\", sans-serif; font-weight: 500; font-size: 14px; letter-spacing: 0.02em; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:hover { background: var(--bg-hover, #1b2742); border-color: var(--ink-3, #6c7893); } .ds-btn:focus-visible { outline: 2px solid var(--ink, #efe6d2); outline-offset: 2px; } .ds-btn:disabled { color: var(--ink-3, #6c7893); cursor: not-allowed; } .ds-btn-signal { background: var(--signal, #f2c230); border-color: var(--signal, #f2c230); color: var(--signal-ink, #0f1626); font-weight: 600; } .ds-btn-signal:hover { background: var(--signal-hover, #ffd451); border-color: var(--signal-hover, #ffd451); } .ds-btn-signal:disabled { background: var(--done, #253252); border-color: var(--done, #253252); color: var(--ink-3, #6c7893); }"
+    },
+    {
+      "name": "Ruled Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default control: transparent with a 1px panel-edge rule.",
+      "html": "<button class=\"ds-btn\">Stop</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--line-strong, #2c3a57); border-radius: 3px; background: transparent; color: var(--ink, #efe6d2); font-family: \"Barlow Semi Condensed\", \"Arial Narrow\", sans-serif; font-weight: 500; font-size: 14px; letter-spacing: 0.02em; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:hover { background: var(--bg-hover, #1b2742); border-color: var(--ink-3, #6c7893); } .ds-btn:focus-visible { outline: 2px solid var(--ink, #efe6d2); outline-offset: 2px; } .ds-btn:disabled { color: var(--ink-3, #6c7893); cursor: not-allowed; }"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Borderless until hover; Reset, Clear, Reset view.",
+      "html": "<button class=\"ds-btn ds-btn-quiet\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/></svg>Reset</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--line-strong, #2c3a57); border-radius: 3px; background: transparent; color: var(--ink, #efe6d2); font-family: \"Barlow Semi Condensed\", \"Arial Narrow\", sans-serif; font-weight: 500; font-size: 14px; letter-spacing: 0.02em; cursor: pointer; transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn:hover { background: var(--bg-hover, #1b2742); border-color: var(--ink-3, #6c7893); } .ds-btn:focus-visible { outline: 2px solid var(--ink, #efe6d2); outline-offset: 2px; } .ds-btn:disabled { color: var(--ink-3, #6c7893); cursor: not-allowed; } .ds-btn-quiet { border-color: transparent; }"
+    },
+    {
+      "name": "LIVE Pill",
+      "kind": "chip",
+      "refersTo": "live-pill-running",
+      "description": "Feed state with speed; yellow only while the feed runs.",
+      "html": "<span class=\"ds-live\">Off</span> <span class=\"ds-live is-running\">Live <span class=\"ds-data\">10&times;</span></span>",
+      "css": ".ds-live { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--line-strong, #2c3a57); border-radius: 3px; font-family: \"Barlow Semi Condensed\", sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2, #9aa6bd); } .ds-live.is-running { background: var(--signal, #f2c230); border-color: var(--signal, #f2c230); color: var(--signal-ink, #0f1626); } .ds-data { font-family: \"Martian Mono\", ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 12px; letter-spacing: 0; }"
+    },
+    {
+      "name": "Time Window Switch",
+      "kind": "nav",
+      "refersTo": "window-switch-active",
+      "description": "Segmented 1m/5m/15m/1h/All control; active segment is cream.",
+      "html": "<div class=\"ds-win\"><button class=\"ds-win-btn is-active\">1m</button><button class=\"ds-win-btn\">5m</button><button class=\"ds-win-btn\">15m</button><button class=\"ds-win-btn\">1h</button><button class=\"ds-win-btn\">All</button></div>",
+      "css": ".ds-win { display: inline-flex; border: 1px solid var(--line-strong, #2c3a57); border-radius: 3px; } .ds-win-btn { height: 26px; min-width: 36px; padding: 0 8px; background: transparent; border: 0; border-right: 1px solid var(--line-strong, #2c3a57); font-family: \"Martian Mono\", ui-monospace, monospace; font-size: 11px; color: var(--ink-2, #9aa6bd); cursor: pointer; transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), color 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-win-btn:last-child { border-right: 0; } .ds-win-btn:hover { background: var(--bg-hover, #1b2742); color: var(--ink, #efe6d2); } .ds-win-btn.is-active { background: var(--ink, #efe6d2); color: var(--signal-ink, #0f1626); } .ds-win-btn:focus-visible { outline: 2px solid var(--ink, #efe6d2); outline-offset: 2px; }"
+    },
+    {
+      "name": "Chat Input",
+      "kind": "input",
+      "refersTo": "chat-input",
+      "description": "Ground-navy field; focus shifts the border to slate ink.",
+      "html": "<textarea class=\"ds-input\" rows=\"3\" placeholder=\"Ask or command...\"></textarea>",
+      "css": ".ds-input { width: 100%; resize: none; background: var(--bg, #0f1626); color: var(--ink, #efe6d2); border: 1px solid var(--line-strong, #2c3a57); border-radius: 3px; padding: 10px 12px; font-family: \"Barlow Semi Condensed\", sans-serif; font-size: 15px; line-height: 1.45; caret-color: var(--ink, #efe6d2); transition: border-color 160ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-input::placeholder { color: var(--ink-2, #9aa6bd); } .ds-input:focus { outline: none; border-color: var(--ink-2, #9aa6bd); }"
+    },
+    {
+      "name": "Service Row",
+      "kind": "custom",
+      "description": "One EM row: name, mono phase meta, completed SM, running SM (solid to now, outline to planned end), scheduled SM (dashed), CM line with dashed overrun, red now-line.",
+      "html": "<svg class=\"ds-row\" width=\"420\" height=\"51\" viewBox=\"0 0 420 51\"><rect class=\"ds-band\" x=\"0\" y=\"0\" width=\"420\" height=\"51\"/><text class=\"ds-name\" x=\"12\" y=\"17\">EM12</text><text class=\"ds-meta\" x=\"12\" y=\"38\">running · 4m 12s</text><rect class=\"ds-done\" x=\"140\" y=\"7\" width=\"70\" height=\"18\"/><line class=\"ds-tick\" x1=\"141\" y1=\"7\" x2=\"141\" y2=\"25\"/><rect class=\"ds-remaining\" x=\"210.75\" y=\"7.75\" width=\"88.5\" height=\"16.5\"/><rect class=\"ds-running\" x=\"210\" y=\"7\" width=\"50\" height=\"18\"/><line class=\"ds-tick is-running\" x1=\"211\" y1=\"7\" x2=\"211\" y2=\"25\"/><text class=\"ds-label\" x=\"216\" y=\"16\">SM31</text><rect class=\"ds-scheduled\" x=\"300.75\" y=\"7.75\" width=\"78.5\" height=\"16.5\"/><rect class=\"ds-cm-done\" x=\"150\" y=\"29\" width=\"48\" height=\"4\"/><line class=\"ds-overrun\" x1=\"198\" y1=\"31\" x2=\"222\" y2=\"31\"/><rect class=\"ds-cm-run\" x=\"214\" y=\"36\" width=\"46\" height=\"4\"/><line class=\"ds-now\" x1=\"260\" y1=\"0\" x2=\"260\" y2=\"51\"/></svg>",
+      "css": ".ds-band { fill: var(--bg-row-live, #121c30); } .ds-name { font-family: \"Barlow Semi Condensed\", sans-serif; font-size: 18px; font-weight: 700; fill: var(--ink, #efe6d2); dominant-baseline: middle; } .ds-meta { font-family: \"Martian Mono\", monospace; font-size: 11px; fill: var(--signal, #f2c230); } .ds-done { fill: var(--done, #253252); } .ds-tick { stroke: var(--platform, #6fa8dc); stroke-width: 2; } .ds-tick.is-running { stroke: var(--ink, #efe6d2); } .ds-running { fill: var(--signal, #f2c230); } .ds-remaining { fill: none; stroke: var(--signal, #f2c230); stroke-width: 1.5; } .ds-scheduled { fill: none; stroke: var(--ink-2, #9aa6bd); stroke-width: 1.5; stroke-dasharray: 3 2; } .ds-label { font-family: \"Barlow Semi Condensed\", sans-serif; font-size: 12px; font-weight: 600; fill: var(--signal-ink, #0f1626); dominant-baseline: middle; } .ds-cm-done { fill: var(--done-cm, #3a4a6e); } .ds-overrun { stroke: var(--done-cm, #3a4a6e); stroke-width: 4; stroke-dasharray: 4 3; } .ds-cm-run { fill: var(--signal, #f2c230); } .ds-now { stroke: var(--stop, #e5533d); stroke-width: 2; } .ds-row:hover .ds-running { filter: brightness(1.25); }"
+    },
+    {
+      "name": "Timetable Ledger Rows",
+      "kind": "custom",
+      "description": "Stop/Arr/Dep/Dur with hairline column rules; the running stop shows Dep \"—\" and Dur elapsed/planned.",
+      "html": "<table class=\"ds-ledger\"><thead><tr><th>Stop</th><th>Arr</th><th>Dep</th><th>Dur</th></tr></thead><tbody><tr><th>SM30</th><td>15:12:04</td><td>15:19:40</td><td>7m 36s</td></tr><tr class=\"is-running\"><th>SM31</th><td>15:19:40</td><td>&mdash;</td><td>4m 12s<span class=\"ds-planned\">/9m 05s</span></td></tr><tr class=\"is-scheduled\"><th>SM32</th><td>15:28:45</td><td>15:36:10</td><td>7m 25s</td></tr></tbody></table>",
+      "css": ".ds-ledger { border-collapse: collapse; background: var(--bg-raised, #141e33); color: var(--ink, #efe6d2); font-family: \"Barlow Semi Condensed\", sans-serif; } .ds-ledger thead th { text-align: left; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2, #9aa6bd); padding: 10px 8px 8px 0; border-bottom: 1px solid var(--line-strong, #2c3a57); } .ds-ledger thead th + th, .ds-ledger td { padding-left: 6px; border-left: 1px solid var(--line, #1c2840); } .ds-ledger tbody th, .ds-ledger td { padding: 9px 6px 9px 0; border-bottom: 1px solid var(--line, #1c2840); text-align: left; white-space: nowrap; } .ds-ledger tbody th { font-size: 15px; font-weight: 600; } .ds-ledger td { font-family: \"Martian Mono\", monospace; font-variant-numeric: tabular-nums; font-size: 11px; padding-left: 6px; } .ds-ledger tbody tr { cursor: pointer; } .ds-ledger tbody tr:hover { background: var(--bg-hover, #1b2742); } .ds-ledger .is-running th, .ds-ledger .is-running td { color: var(--signal, #f2c230); } .ds-ledger .is-scheduled th, .ds-ledger .is-scheduled td { color: var(--ink-2, #9aa6bd); } .ds-planned { color: var(--ink-2, #9aa6bd); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Railway Timetable",
+    "overview": "**Creative North Star: \"The Railway Timetable\"**\n\nEach EM is a service on a railway timetable. The timeline is the service graph. The selected EM reads as a printed timetable sheet with stop, arrival, departure and duration columns. The ground is a night navy sheet. Type is cream. Colour carries state, not decoration: yellow means a service runs now, red marks the present moment and errors.\n\nThe system is dense and flat. An operator watches it for long sessions, so a 1440x900 screen shows about 14 services at once. Rules and hairlines divide the space; there are no cards and no shadows on the sheet. Names (EM1, SM3, CM7) are the primary labels everywhere. Every time and number is set in a tabular mono, so columns of digits align and seconds never shift.\n\nThe system rejects the grey dashboard card grid and the rainbow Gantt chart.",
+    "keyCharacteristics": [
+      "Night navy ground, cream ink, one signal colour for running service.",
+      "Condensed sans for names, tabular mono for every time and number.",
+      "Phase reads from fill and stroke: solid, solid-then-outline, dashed outline.",
+      "Hairline rules and square-ish corners (3px); flat surfaces.",
+      "Dense rows (about 51px per EM)."
+    ],
+    "rules": [
+      {
+        "name": "The One Signal Rule",
+        "body": "Signal yellow means \"running now\". It appears only on running service, the LIVE pill, the primary live control and the 2px rule under the top bar. Nothing else is yellow.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Is Now Rule",
+        "body": "Red marks the now-line and errors. Nothing else is red.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cream Focus Rule",
+        "body": "Focus rings, text selection, the caret, links, chat name links, checkbox accent and AI highlights are cream, never yellow. A yellow ring would vanish against a running bar. The frontend treats the backend default highlight (#ffcc00) and the backend `DisplayConfig.defaults()` colours as \"not set\" and keeps the timetable palette.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Number Rule",
+        "body": "Every time, duration, count and speed is set in Martian Mono with tabular figures. Names and prose are never mono.",
+        "section": "typography"
+      },
+      {
+        "name": "The Exact Seconds Rule",
+        "body": "Times read `HH:MM:SS`. Durations keep their seconds. Nothing rounds seconds away.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Sheet Rule",
+        "body": "Panels, rows and controls carry no shadow. Use tone and 1px rules to separate surfaces.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Phase Stroke Rule",
+        "body": "Phase reads from fill and stroke, not from new colours. Completed is a solid slate fill. Running is solid yellow up to now, then a 1.5px yellow outline to the planned end. Scheduled is a dashed slate-ink outline (1.5px, 3/2 dash).",
+        "section": "shapes"
+      },
+      {
+        "name": "The Valid Overrun Rule",
+        "body": "A CM that runs past its SM end continues as a dashed line (4/3 dash) in its phase colour. It is valid data. Never style it as an error.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do keep yellow for running service, the LIVE pill, the primary live control and the 2px top-bar rule.",
+      "Do keep red for the now-line and errors.",
+      "Do make focus rings, selection, caret, links and AI highlights cream (2px outline, 2px offset).",
+      "Do show phase with the Phase Stroke Rule: solid slate, yellow solid-then-outline, dashed slate-ink outline.",
+      "Do draw a CM overrun as a dashed line in its phase colour.",
+      "Do set every time and number in Martian Mono with tabular figures, as `HH:MM:SS`.",
+      "Do use names (EM1, SM3, CM7) as the primary label of every item.",
+      "Do separate surfaces with navy tone steps and 1px rules.",
+      "Do keep EM rows dense (about 51px) so about 14 services fit on a 1440x900 screen.",
+      "Do keep the graph a single Tab stop with arrow-key navigation."
+    ],
+    "donts": [
+      "Don't use yellow for highlights, focus, selection, links, secondary buttons or decoration.",
+      "Don't use red for anything except the now-line and errors.",
+      "Don't let backend default colours (#ffcc00 highlight, `DisplayConfig.defaults()` colours) override the timetable palette.",
+      "Don't put panels in cards or give them shadows; the pop shadow is for floating tooltips and popovers only.",
+      "Don't colour services by category (no rainbow Gantt); colour means phase.",
+      "Don't style a CM overrun as an error.",
+      "Don't use faint ink (ink-3) for readable text.",
+      "Don't switch to a light theme."
+    ]
+  }
+}

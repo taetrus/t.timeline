@@ -1,45 +1,31 @@
 # Styling and Visual System
 
-## Theme System
+The full design system (tokens, components, rules) is in [DESIGN.md](../../DESIGN.md). This page lists where the styles live.
 
-Global theme variables live in `frontend/src/index.css` as CSS custom properties:
+## Tokens
 
-- Backgrounds: `--bg-primary`, `--bg-secondary`, `--bg-tertiary`.
-- Text colors: `--text-primary`, `--text-secondary`, `--text-muted`.
-- Accent colors (amber): `--accent-primary`, `--accent-hover`, `--accent-muted`.
-- Timeline colors: `--sm-fill`, `--cm-fill`, and related strokes.
+`frontend/src/index.css` defines the tokens as CSS custom properties:
 
-The UI uses a dark console-inspired palette with amber highlights.
+- Grounds: `--bg` (night navy `#0f1626`), `--bg-raised`, `--bg-sunken`, row tints `--bg-row-live`, `--bg-row-selected`, `--bg-hover`.
+- Lines: `--line`, `--line-strong`.
+- Ink: `--ink` (cream `#efe6d2`), `--ink-2`, `--ink-3`.
+- Service colors: `--done`, `--done-cm` (completed), `--platform` (SM start tick, hover), `--signal` (yellow: running service, the live pill and the primary live control only), `--stop` (red: the now-line, and error text).
+- Focus rings, selection, caret, links and highlights use cream (`--ink`), never yellow, so they stay visible against running bars.
+- Type: `--font-ui` (Barlow Semi Condensed), `--font-data` (Martian Mono, for every time and number).
 
-## Layout Styling
+It also defines the `@font-face` rules (fonts are self-hosted in `frontend/src/assets/fonts/`), selection, focus, scrollbar and caret theming, shared button classes (`.btn`, `.btn-primary`, `.btn-icon`, `.btn-quiet`) and a `prefers-reduced-motion` rule.
 
-- `frontend/src/App.css` defines the global layout grid and section containers.
-- The app uses CSS grid to keep the timeline and chat panel in a stable two-column view.
-- Responsive layout stacks on smaller screens.
+## Layout
 
-## Timeline Styles
+`frontend/src/App.css`:
 
-File: `frontend/src/components/TimelineGraph.css`
+- ≥1180px: top bar above a grid of timeline | ledger (320px), with the assistant (360px) on the right when open.
+- 1180–1360px: ledger 310px, assistant 320px.
+- 820–1180px: the ledger moves below the timeline (36% of the height).
+- <820px: one column; the page scrolls (bar, timeline, ledger, assistant). The top bar takes two lines; the legend and the "outside this window" count hide. The timeline stays a bounded scroller (60vh), so the ledger and assistant are reachable without scrolling past every row.
 
-Key styles:
+## Component styles
 
-- SVG baseline and ticks with muted gray tones.
-- SM/CM bars use striped patterns defined in SVG `defs`.
-- Tooltip styling matches the dark theme.
-- Marker line uses a red accent for contrast.
+Each component has its own CSS file next to it: `ConfigurableTimeline.css`, `TimetableLedger.css`, `ChatPanel.css`, `LiveControlPanel.css`, `ModelSelector.css`, `SpeechSettings.css`, `MicrophoneButton.css`, `Clock.css`.
 
-## Chat Panel Styles
-
-File: `frontend/src/components/ChatPanel.css`
-
-Key styles:
-
-- Compact header with clear, muted subtitle.
-- Message bubbles with role-based color differences.
-- Typing indicator uses animated dots.
-- Example queries are styled as clickable buttons.
-
-## Fonts and Typography
-
-- Global font stack uses system fonts for performance.
-- Monospace font is applied to timeline labels and tick marks for technical clarity.
+Icons come from `lucide-react`.

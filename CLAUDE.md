@@ -102,12 +102,15 @@ t.timeline/
 │   │   ├── App.tsx                       # Main component
 │   │   ├── types.ts                      # TypeScript types (EM, SM, CM, Speech, Model)
 │   │   ├── api.ts                        # Axios API client (timeline, speech, model)
+│   │   ├── timeFormat.ts                 # Clock/duration formatting + phase (scheduled/running/done)
+│   │   ├── assets/fonts/                 # Self-hosted Barlow Semi Condensed + Martian Mono
 │   │   ├── hooks/
-│   │   │   ├── useLiveFeed.ts            # SSE subscription hook
+│   │   │   ├── useLiveFeed.ts            # SSE subscription hook (connection state)
+│   │   │   ├── useNow.ts                 # Current time, ticks each second
 │   │   │   └── useSpeechRecording.ts     # MediaRecorder + transcription hook
 │   │   └── components/
-│   │       ├── TimelineGraph.tsx         # SVG timeline visualization
-│   │       ├── ConfigurableTimeline.tsx  # Timeline driven by AI display config
+│   │       ├── ConfigurableTimeline.tsx  # Service graph (SVG) driven by AI display config
+│   │       ├── TimetableLedger.tsx       # Timetable for the selected EM
 │   │       ├── LiveControlPanel.tsx      # Live feed controls
 │   │       ├── Clock.tsx                 # Clock display
 │   │       ├── ChatPanel.tsx             # AI chat interface with voice input
@@ -118,6 +121,7 @@ t.timeline/
 │   └── package.json                      # npm dependencies
 │
 ├── docs/                                  # Detailed docs (backend/, frontend/, MCP, live feed)
+│   ├── ARCHITECTURE.md                   # Architecture and design document (PlantUML)
 │   └── FOR[kerem].md                     # Plain-language project story
 ├── whisper_server.py                      # Standalone Python Whisper server
 ├── start-whisper.ps1                      # PowerShell script to start Docker Whisper
@@ -125,7 +129,8 @@ t.timeline/
 ├── pom.xml                                # Maven config
 ├── README.md                              # Main documentation
 ├── QUICKSTART.md                          # Setup guide (includes speech setup)
-├── DESIGN.md                              # Architecture and design document
+├── PRODUCT.md                             # Product context for the Impeccable design skill
+├── DESIGN.md                              # Visual design system (Impeccable)
 ├── PLANNING.md                            # Jira-style breakdown with SP estimates
 ├── AGENTS.md / HELP.md                    # Agent guide / help
 └── TROUBLESHOOTING.md                     # Common issues
@@ -841,12 +846,15 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 - TypeScript: 5
 - Vite: 5
 - Axios: (latest)
+- lucide-react: icons
 
 ## Documentation Files Reference
 
 - **README.md**: High-level overview, setup instructions
 - **QUICKSTART.md**: Step-by-step setup guide
-- **DESIGN.md**: Architecture and design document
+- **docs/ARCHITECTURE.md**: Architecture and design document
+- **DESIGN.md**: Visual design system (tokens, components), written by the Impeccable skill
+- **PRODUCT.md**: Product context (users, purpose, constraints) for UI work
 - **PLANNING.md**: Jira-style breakdown with story-point estimates
 - **TROUBLESHOOTING.md**: Common issues and solutions
 - **AGENTS.md**: Repository guidelines for coding agents
@@ -926,9 +934,13 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 
 **Last Updated**: 2026-12-04
 **AI Assistant**: Claude Code
-**Version**: 3.1
+**Version**: 3.2
 
 ### Changelog
+- **v3.2** (2026-12-04):
+  - UI redesign (railway timetable): new `TimetableLedger`, `timeFormat.ts`, `useNow`; removed unused `TimelineGraph`
+  - Root `DESIGN.md` is now the visual design system; the architecture doc moved to `docs/ARCHITECTURE.md`; added `PRODUCT.md`
+  - Frontend treats backend `DisplayConfig.defaults()` values as "not set" (`withoutBackendDefaults` in `types.ts`)
 - **v3.1** (2026-12-04):
   - Default OpenRouter model changed to the `openrouter/free` router (old default `stepfun/step-3.5-flash:free` was removed from OpenRouter)
   - 37 tools (30 data + 7 display config); tool provider now lives in `McpServerConfiguration`

@@ -29,10 +29,12 @@ An AI-powered timeline graph UI for tracking hierarchical state machines and con
 
 ### Frontend (React + TypeScript)
 
-- **ConfigurableTimeline**: SVG renderer with AI-configurable overlays
-- **LiveControlPanel**: Start/stop/reset/speed controls for the live feed
+- **Railway-timetable UI**: each EM is a service; see [DESIGN.md](DESIGN.md) for the visual system
+- **ConfigurableTimeline**: service graph with a now-line, time windows (1m–All), phases (running, scheduled, completed) and AI-configurable overlays
+- **TimetableLedger**: Stop / Arr / Dep / Dur table for the selected EM
+- **LiveControlPanel**: Start/stop/reset/speed controls in the top bar
 - **useLiveFeed**: SSE subscription hook with reconnection
-- **ChatPanel**: Interactive AI assistant interface with voice input
+- **ChatPanel**: Collapsible AI assistant with voice input; `/` focuses it; EM/SM/CM names in replies select the item
 - **ModelSelector**: Dynamic model switching with filter checkboxes
 - **MicrophoneButton**: Toggle recording with visual states
 - **SpeechSettings**: Language selection (TR/EN) and auto-send option

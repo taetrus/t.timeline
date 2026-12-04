@@ -1,90 +1,56 @@
 .mic-button {
   position: relative;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid var(--border-primary);
-  border-radius: 6px;
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
 
 .mic-button:hover:not(:disabled) {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-  background: var(--bg-secondary);
+  background: var(--bg-hover);
+  border-color: var(--ink-3);
 }
 
 .mic-button:disabled {
-  opacity: 0.5;
+  color: var(--ink-3);
   cursor: not-allowed;
 }
 
+/* Recording is not an error: inverted cream, not red (red = now-line and errors) */
 .mic-button.recording {
-  background: var(--error-bg, #2a1515);
-  border-color: var(--error-color, #ff4444);
-  color: var(--error-color, #ff4444);
-  animation: pulse-recording 1.5s ease-in-out infinite;
-}
-
-.mic-button.transcribing {
-  background: var(--bg-secondary);
-  border-color: var(--accent-muted);
-  color: var(--accent-primary);
-}
-
-.mic-button.has-error:not(.recording):not(.transcribing) {
-  border-color: var(--error-color, #ff4444);
-}
-
-@keyframes pulse-recording {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(255, 68, 68, 0.4);
-  }
-  50% {
-    box-shadow: 0 0 0 6px rgba(255, 68, 68, 0);
-  }
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--signal-ink);
 }
 
 .mic-icon {
-  width: 18px;
-  height: 18px;
-}
-
-.mic-spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid var(--accent-muted);
-  border-top-color: var(--accent-primary);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
 }
 
-@keyframes spin {
+.mic-spin {
+  animation: mic-spin 900ms linear infinite;
+}
+
+@keyframes mic-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
-.mic-error-badge {
+.mic-error-dot {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 14px;
-  height: 14px;
-  background: var(--error-color, #ff4444);
-  color: white;
+  top: -3px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  font-size: 10px;
-  font-weight: bold;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
+  background: var(--stop);
+  box-shadow: 0 0 0 2px var(--bg-sunken);
 }

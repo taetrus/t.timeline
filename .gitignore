@@ -60,3 +60,9 @@ frontend/.vite/
 
 # === AI Tools ===
 .serena/
+
+# === Design and browser-test working files ===
+.playwright-mcp/
+.impeccable/mocks/
+.impeccable/questions/
+.impeccable/review/

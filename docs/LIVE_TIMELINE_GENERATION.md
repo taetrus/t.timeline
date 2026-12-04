@@ -41,7 +41,7 @@ The live timeline generation system uses a **concurrent, event-driven model** th
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                            FRONTEND (React)                                 │
 │  ┌─────────────────┐    ┌──────────────┐    ┌───────────────────┐          │
-│  │LiveControlPanel │    │  useLiveFeed │    │   TimelineGraph   │          │
+│  │LiveControlPanel │    │  useLiveFeed │    │ConfigurableTimeline│          │
 │  │  (Controls)     │    │  (SSE Hook)  │    │  (Visualization)  │          │
 │  └─────────────────┘    └──────────────┘    └───────────────────┘          │
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -310,28 +310,13 @@ const handleLiveEvent = (event: LiveEvent) => {
 };
 ```
 
-### TimelineGraph Dynamic Rendering
+### ConfigurableTimeline Dynamic Rendering
 
-The `TimelineGraph` component recalculates bounds whenever `ems` state changes:
+`ConfigurableTimeline` recomputes its time domain from `ems` and the current time (`useNow`, each second):
 
-```typescript
-useEffect(() => {
-    // Find global min/max times across all entities
-    let minTime = Infinity;
-    let maxTime = -Infinity;
-
-    ems.forEach(em => {
-        em.sms.forEach(sm => {
-            minTime = Math.min(minTime, new Date(sm.startTime).getTime());
-            if (sm.endTime) {
-                maxTime = Math.max(maxTime, new Date(sm.endTime).getTime());
-            }
-        });
-    });
-
-    setTimelineData({ minTime, maxTime, duration: maxTime - minTime });
-}, [ems]);
-```
+- The generator writes simulated time: it creates SMs and CMs with their planned end time, and an EM's simulated clock can run ahead of the wall clock. So the UI gives each item a phase relative to now (`phaseOf` in `frontend/src/timeFormat.ts`): scheduled (starts after now), running (start ≤ now < end, or no end) or done.
+- While anything runs, the default window follows the last minute (1m); the operator can pick 5m, 15m, 1h or All.
+- The live feed sends `EM_CREATED` before the first `SM_CREATED`, so an EM can briefly have no SMs. The timeline and ledger then use the EM's own start and end times.
 
 ---
 
@@ -527,7 +512,7 @@ package "Frontend (React)" {
     component [App.tsx] as App
     component [useLiveFeed Hook] as Hook
     component [LiveControlPanel] as Panel
-    component [TimelineGraph] as Graph
+    component [ConfigurableTimeline] as Graph
 }
 
 cloud "HTTP" as HTTP
@@ -605,7 +590,7 @@ endswitch
 :Refresh live status;
 :loadLiveStatus();
 
-:TimelineGraph re-renders;
+:ConfigurableTimeline re-renders;
 note right
   React detects ems state change
   useEffect recalculates bounds

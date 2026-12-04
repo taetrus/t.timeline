@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { ChatMessage } from '../types';
+import { useState, useRef, useEffect, useCallback, Fragment, RefObject } from 'react';
+import { PanelRightClose, Send } from 'lucide-react';
+import { ChatMessage, ModelStatus } from '../types';
 import ModelSelector from './ModelSelector';
 import MicrophoneButton from './MicrophoneButton';
 import SpeechSettingsDropdown, { useSpeechSettings } from './SpeechSettings';
@@ -8,34 +9,66 @@ import './ChatPanel.css';
 
 interface ChatPanelProps {
   messages: ChatMessage[];
-  onSendMessage: (message: string) => void;
+  onSendMessage: (message: string) => Promise<void> | void;
   onClearChat?: () => void;
   onModelChange?: (modelId: string) => void;
+  onModelStatus?: (status: ModelStatus) => void;
+  /** Names that exist on the timeline; these become links in assistant replies. */
+  knownNames: Set<string>;
+  onNameClick: (name: string) => void;
+  onCollapse: () => void;
+  inputRef: RefObject<HTMLTextAreaElement>;
 }
 
-const ChatPanel = ({ messages, onSendMessage, onClearChat, onModelChange }: ChatPanelProps) => {
+const NAME_PATTERN = /\b((?:EM|SM|CM)\d+)\b/g;
+
+const EXAMPLE_QUERIES = [
+  'Which EMs are running now?',
+  'What SMs does EM1 have?',
+  'Highlight the longest SM',
+  'Create a new EM called EM9',
+];
+
+const ChatPanel = ({
+  messages,
+  onSendMessage,
+  onClearChat,
+  onModelChange,
+  onModelStatus,
+  knownNames,
+  onNameClick,
+  onCollapse,
+  inputRef,
+}: ChatPanelProps) => {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const { settings: speechSettings, updateSettings: updateSpeechSettings } = useSpeechSettings();
 
-  // Handle transcription completion - either auto-send or fill input
-  const handleTranscriptionComplete = useCallback(async (text: string) => {
-    if (speechSettings.autoSendAfterTranscription) {
-      // Auto-send mode: directly send the message
-      console.log('[ChatPanel] Auto-sending transcription:', text);
+  const send = useCallback(
+    async (text: string) => {
       setIsLoading(true);
       try {
         await onSendMessage(text);
       } finally {
         setIsLoading(false);
       }
-    } else {
-      // Manual mode: fill input for user to review/edit
-      console.log('[ChatPanel] Filling input with transcription:', text);
-      setInput(text);
-    }
-  }, [speechSettings.autoSendAfterTranscription, onSendMessage]);
+    },
+    [onSendMessage]
+  );
+
+  // After transcription: auto-send, or fill the input for review
+  const handleTranscriptionComplete = useCallback(
+    async (text: string) => {
+      if (speechSettings.autoSendAfterTranscription) {
+        await send(text);
+      } else {
+        setInput(text);
+        inputRef.current?.focus();
+      }
+    },
+    [speechSettings.autoSendAfterTranscription, send, inputRef]
+  );
 
   const {
     recordingState,
@@ -47,81 +80,74 @@ const ChatPanel = ({ messages, onSendMessage, onClearChat, onModelChange }: Chat
     language: speechSettings.language,
   });
 
+  // Scroll only the log; scrollIntoView would also scroll the page on stacked (mobile) layouts
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    submitMessage();
-  };
+    const log = logRef.current;
+    if (log) log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' });
+  }, [messages, isLoading]);
 
   const submitMessage = async () => {
-    console.log('[DEBUG] ChatPanel.submitMessage called, input:', input, 'isLoading:', isLoading);
-    if (!input.trim() || isLoading) {
-      console.log('[DEBUG] Returning early - input empty:', !input.trim(), 'isLoading:', isLoading);
-      return;
-    }
-
     const message = input.trim();
+    if (!message || isLoading) return;
     setInput('');
-    setIsLoading(true);
-    console.log('[DEBUG] Calling onSendMessage with:', message);
-
-    try {
-      await onSendMessage(message);
-      console.log('[DEBUG] onSendMessage completed');
-    } finally {
-      setIsLoading(false);
-      console.log('[DEBUG] isLoading set to false');
-    }
+    await send(message);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Ctrl+Enter or Cmd+Enter to send
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       submitMessage();
+    } else if (e.key === 'Escape') {
+      e.currentTarget.blur();
     }
   };
 
-  const exampleQueries = [
-    'Show me all EMs',
-    'What SMs are there for E1?',
-    'Create a new EM called E9',
-    'List all CMs',
-  ];
+  /** Turns known EM/SM/CM names in a reply into buttons that select them on the timeline. */
+  const renderContent = (content: string) =>
+    content.split(NAME_PATTERN).map((part, i) =>
+      i % 2 === 1 && knownNames.has(part) ? (
+        <button key={i} type="button" className="chat-name" onClick={() => onNameClick(part)} title={`Show ${part} on the timeline`}>
+          {part}
+        </button>
+      ) : (
+        <Fragment key={i}>{part}</Fragment>
+      )
+    );
+
+  const busy = isLoading || recordingState !== 'idle';
 
   return (
-    <div className="chat-panel">
-      <div className="chat-header">
-        <div className="chat-header-top">
-          <h3>AI Assistant</h3>
+    <section className="chat" aria-label="Assistant">
+      <header className="chat-head">
+        <div className="chat-head-row">
+          <h2 className="chat-title">Assistant</h2>
           {messages.length > 0 && onClearChat && (
-            <button className="clear-chat-btn" onClick={onClearChat} title="Clear chat history">
+            <button type="button" className="btn btn-quiet" onClick={onClearChat} title="Clear the conversation and its server session">
               Clear
             </button>
           )}
+          <button type="button" className="btn btn-icon btn-quiet" onClick={onCollapse} aria-label="Hide assistant" title="Hide assistant">
+            <PanelRightClose aria-hidden="true" />
+          </button>
         </div>
-        <p>Ask questions about your timeline data</p>
-        <ModelSelector onModelChange={onModelChange} />
-      </div>
+        <ModelSelector onModelChange={onModelChange} onStatusChange={onModelStatus} />
+      </header>
 
-      <div className="chat-messages">
+      <div className="chat-log" ref={logRef} aria-live="polite">
         {messages.length === 0 && (
           <div className="chat-welcome">
-            <h4>Welcome!</h4>
-            <p>I can help you explore and manage your timeline data. Try asking:</p>
-            <div className="example-queries">
-              {exampleQueries.map((query, index) => (
+            <h3>Ask about the timeline</h3>
+            <p>Questions, changes and view commands all work. Names like EM3 in replies select the item.</p>
+            <div className="chat-examples">
+              {EXAMPLE_QUERIES.map((query) => (
                 <button
-                  key={index}
-                  className="example-query"
-                  onClick={() => setInput(query)}
+                  key={query}
+                  type="button"
+                  className="chat-example"
+                  onClick={() => {
+                    setInput(query);
+                    inputRef.current?.focus();
+                  }}
                 >
                   {query}
                 </button>
@@ -131,64 +157,67 @@ const ChatPanel = ({ messages, onSendMessage, onClearChat, onModelChange }: Chat
         )}
 
         {messages.map((message, index) => (
-          <div key={index} className={`message ${message.role}`}>
-            <div className="message-role">
-              {message.role === 'user' ? 'You' : 'AI'}
+          <div key={index} className={`chat-msg is-${message.role}`}>
+            <span className="visually-hidden">{message.role === 'user' ? 'You:' : 'Assistant:'}</span>
+            <div className="chat-msg-body">
+              {message.role === 'assistant' ? renderContent(message.content) : message.content}
             </div>
-            <div className="message-content">{message.content}</div>
           </div>
         ))}
 
         {isLoading && (
-          <div className="message assistant">
-            <div className="message-role">AI</div>
-            <div className="message-content typing">
-              <span></span>
-              <span></span>
-              <span></span>
+          <div className="chat-msg is-assistant">
+            <div className="chat-typing" aria-label="Assistant is answering">
+              <span />
+              <span />
+              <span />
             </div>
           </div>
         )}
 
-        <div ref={messagesEndRef} />
       </div>
 
-      <form className="chat-input-form" onSubmit={handleSubmit}>
-        <div className="chat-input-container">
-          <textarea
-            className="chat-input"
-            placeholder="Ask me anything about your timeline... (Ctrl+Enter to send)"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={isLoading || recordingState !== 'idle'}
-            rows={3}
+      <form
+        className="chat-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submitMessage();
+        }}
+      >
+        <label htmlFor="chat-input" className="visually-hidden">
+          Message the assistant
+        </label>
+        <textarea
+          id="chat-input"
+          ref={inputRef}
+          className="chat-input"
+          placeholder={recordingState === 'recording' ? 'Listening…' : 'Ask or command…'}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={handleKeyDown}
+          disabled={busy}
+          rows={3}
+        />
+        <div className="chat-actions">
+          <MicrophoneButton
+            recordingState={recordingState}
+            onClick={toggleRecording}
+            disabled={isLoading}
+            error={speechError}
+            isSupported={isSpeechSupported}
           />
-          <div className="chat-input-actions">
-            <div className="chat-input-left-actions">
-              <MicrophoneButton
-                recordingState={recordingState}
-                onClick={toggleRecording}
-                disabled={isLoading}
-                error={speechError}
-                isSupported={isSpeechSupported}
-              />
-              <SpeechSettingsDropdown
-                settings={speechSettings}
-                onSettingsChange={updateSpeechSettings}
-              />
-            </div>
-            <button
-              type="submit"
-              className="chat-send-button"
-              disabled={!input.trim() || isLoading || recordingState !== 'idle'}
-            >
-              Send
-            </button>
-          </div>
+          <SpeechSettingsDropdown settings={speechSettings} onSettingsChange={updateSpeechSettings} />
+          <span className="chat-hint">
+            <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to send
+          </span>
+          <button type="submit" className="btn" disabled={!input.trim() || busy}>
+            <Send aria-hidden="true" />
+            Send
+          </button>
         </div>
+        {speechError && <p className="chat-error" role="alert">{speechError}</p>}
       </form>
-    </div>
+    </section>
   );
 };
 

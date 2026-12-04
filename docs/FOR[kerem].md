@@ -350,6 +350,63 @@ On the same return trip, `CLAUDE.md` claimed 29 tools (the real number was 37). 
 
 **Lesson**: Take the numbers from the running system, not from memory. The startup log says `Registered tools: 37`, so the doc says 37.
 
+### 9. The Redesign: From Grey Dashboard to Railway Timetable
+
+The old UI was the default look of every admin panel: grey cards, one amber accent, system font. It worked, but nothing in it said *timeline*. So we asked a better question: what do people who watch time-bound things all day already read well? The answer was a **railway timetable**. Each EM is a service, each SM is a stop, and the selected EM reads like the printed sheet on a platform: Stop, Arr, Dep, Dur.
+
+That one metaphor made many decisions for us:
+
+- **Yellow means "running", and nothing else.** On a departures board, the lit line is the train that is moving. If yellow also decorated buttons and headings, the operator's eye would have nowhere to land.
+- **Red means "now".** One red line is the only thing on the board that moves across it.
+- **Times are in a monospace font**, so `14:57:21` and `14:57:32` line up digit by digit, like a printed timetable.
+
+We picked the direction on a live "decision page" that showed design cards side by side. It first showed grey placeholders instead of designs. The page treated files written *before* each refresh as stale, so every sketch had to be re-touched after each update. The same rule applies anywhere: when a tool shows something odd, check what it counts as "fresh" before you blame the content.
+
+**Lesson**: A strong metaphor is a design tool, not decoration. It answers questions ("what colour is a running SM?") before anyone asks them.
+
+### 10. "Completed" Services That Had Not Happened Yet
+
+The first live screenshot looked calm: lots of navy (completed) bars, almost no yellow. Wrong. The live generator writes **simulated time**: it creates an SM with its *planned* end time already filled in, and an EM's simulated clock can run ahead of the wall clock. Our rule "has an end time = completed" painted the future as the past.
+
+The fix was a real timetable concept: **phase**. An item is *scheduled* if it starts after now, *running* if start ≤ now < end, and *done* after that. Running bars are yellow up to the now-line, then an outline to the planned end, exactly like a board that shows a train's expected arrival.
+
+**Lesson**: A `null` check is not a business rule. Ask what the data *means* (here: "planned end", not "actual end") before you turn it into colour.
+
+### 11. The Crash That Only Happened Between Two Events
+
+The mobile screenshot came back completely empty. The console said `RangeError: Invalid time value`. The live feed sends `EM_CREATED` a few milliseconds *before* the first `SM_CREATED`. For that moment, an EM has no SMs, its end time was computed as `-Infinity`, and formatting that date threw. One bad row unmounted the whole React app.
+
+A REST snapshot never showed it: by the time you ask, the SM already exists. Only the live stream has the in-between state.
+
+We fixed it at the root (an EM with no SMs uses its own times) and made the clock formatter show "—" for an invalid time instead of throwing.
+
+**Lesson**: Event streams have in-between states that snapshots never show. Display helpers should be total: a formatter that can take the page down is a liability.
+
+### 12. The Assistant That Repainted the Board Green
+
+After the first AI command ("highlight EM434") the timetable turned green and orange. Every display-config tool returns `DisplayConfig.defaults()`, a full set of colours (`#7fb069` green SMs, `#e07b53` orange CMs). The old UI used those same colours, so the bug was invisible for months. The new palette exposed it.
+
+The frontend now treats a value that equals the backend default as "not set" (`withoutBackendDefaults` in `types.ts`). The AI can still pick a colour on purpose. Then we found a second problem: EM434 was outside the 1-minute window, so the highlight dimmed everything and showed nothing. Now an AI highlight or filter switches to *All* and scrolls the first target into view.
+
+**Lesson**: When you change one side of a contract, old defaults on the other side surface as bugs. And "it worked" is not "it showed the user what they asked for". Check that the result is on screen.
+
+### 13. A Screenshot Is Evidence, Not Proof
+
+The design reviewer refused our first captures: the "1440×900" image was 8355 pixels tall, with the ledger repeated eleven times. The capture tool had grown the window to the full page, and the `100vh` shell grew with it. The page itself never scrolled (we measured `scrollHeight` = 900). The reviewer was right to refuse. Its "the feed says STOPPED" remark also found a real bug: before the first status arrived, the panel claimed *Stopped* and offered *Start*. Now it says *Checking…* until it knows.
+
+**Lesson**: Check your evidence before you argue from it, and say "I don't know yet" in the UI instead of guessing.
+
+### 14. What a Fresh Pair of Eyes Found
+
+A reviewer who had not watched the build came back with eight fixes. None of them was a crash; all of them were things we had stopped seeing:
+
+- **Yellow had leaked.** Focus rings, links, the checkbox tick and the text cursor were all signal yellow. Each one was harmless alone, but together they diluted "yellow = running". We moved them to cream.
+- **The board was too roomy.** Rows were 76px tall, so a 1440×900 screen showed 9 services. At about 51px it shows 14. On an operations screen, density is a feature.
+- **The keyboard had 600 stops.** Every bar was its own Tab stop. Now the graph is one stop, and arrow keys move inside it (a "roving tabindex"), plus a "Skip to timetable" link.
+- **The ledger stated a plan as a fact.** A running stop showed its planned departure as if it had happened. Now DEP shows "—" until the stop departs, and DUR counts up: `4s/13s`.
+
+**Lesson**: The person who built it is the worst judge of it. Ask for a review from someone without your context, give them the evidence, and act on what they find.
+
 ---
 
 ## Best Practices We Discovered
@@ -519,7 +576,7 @@ t.timeline/
 │   ├── App.tsx                       # Main component
 │   ├── hooks/useLiveFeed.ts         # SSE subscription
 │   └── components/
-│       ├── TimelineGraph.tsx        # SVG visualization
+│       ├── TimetableLedger.tsx      # Timetable for the selected EM
 │       ├── ChatPanel.tsx            # AI chat interface
 │       └── LiveControlPanel.tsx     # Generation controls
 │

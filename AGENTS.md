@@ -22,7 +22,7 @@
 ## Coding Style & Naming Conventions
 
 - Java: 4-space indentation, PascalCase class names (e.g., `TimelineService`), camelCase methods, lowercase packages.
-- TypeScript/React: 2-space indentation, PascalCase components (e.g., `TimelineGraph`), camelCase hooks and functions.
+- TypeScript/React: 2-space indentation, PascalCase components (e.g., `TimetableLedger`), camelCase hooks and functions.
 - Co-locate styles with components (e.g., `ChatPanel.tsx` + `ChatPanel.css`).
 - No repository-wide formatter is configured; keep edits consistent with nearby code.
 

@@ -1,22 +1,26 @@
 # Component Design
 
+The main screen uses a railway-timetable metaphor: each EM is a service, the timeline is the service graph, and the selected EM reads as a timetable ledger. The visual system is in [DESIGN.md](../../DESIGN.md).
+
 ## App
 
 File: `frontend/src/App.tsx`
 
 Responsibilities:
 
-- Owns global UI state: EMs, loading/error flags, chat messages, session ID, live status, and timeline config.
-- Fetches timeline data on mount and after AI or live events.
-- Connects to SSE via `useLiveFeed`.
-- Routes chat events to the API client and updates UI state.
-- Applies AI-provided configuration to the timeline via `ConfigurableTimeline`.
+- Owns global UI state: EMs, loading/error flags, chat messages, session ID, live status, timeline config, the current selection, the current model ID and the chat open/closed state.
+- Fetches timeline data on mount and after AI responses.
+- Connects to SSE via `useLiveFeed` and shows "Live connection lost, reconnecting" in the top bar when the stream drops.
+- Routes chat messages to the API client and applies the AI display config to `ConfigurableTimeline`.
 
 Key behaviors:
 
-- `handleSendMessage` appends a user message, sends it to the backend, then appends the assistant response.
-- Live events update EM/SM/CM state incrementally without a full reload.
-- A "Reset View" button appears when any config overrides are active.
+- **Top bar**: wordmark, live controls, assistant view chip, model ID (hidden below 1280px), clock and an "Assistant" button when the chat is closed.
+- **Selection**: one `Selection` (`{ kind: 'em' | 'sm' | 'cm', id }`) is shared by the timeline, the ledger and chat name links.
+- **View chip**: when the AI sets a config, the bar shows "View set by assistant: highlight, filter…" with a "Reset view" button.
+- **Backend defaults**: every config tool returns `DisplayConfig.defaults()` (`TimelineConfigDTO.java`) and the default highlight `#ffcc00`. `withoutBackendDefaults` (`types.ts`) drops values that only echo those defaults, so the timetable palette and the cream highlight stay unless the AI sets a color on purpose. (Yellow means "running" on this board.)
+- **Keyboard**: `/` opens the assistant and focuses its input (ignored while typing in a field).
+- **States**: loading, error (with Retry) and empty ("No EMs yet"). The empty state offers "Start live feed" only when the feed is known to be stopped.
 
 ## ConfigurableTimeline
 
@@ -24,48 +28,43 @@ File: `frontend/src/components/ConfigurableTimeline.tsx`
 
 Responsibilities:
 
-- Renders the timeline graph from entity data.
-- Merges partial config overlays with `DEFAULT_TIMELINE_CONFIG`.
-- Supports filtering, highlighting, zoom, tooltips, markers, and tick display.
+- Renders one row per EM on a shared time axis, with SM bars and CM lines.
+- Merges partial AI config with `DEFAULT_TIMELINE_CONFIG`.
+- Supports AI filtering, highlighting, zoom, tooltips, markers and tick display.
 
 Notable features:
 
-- Filter layers:
-  - `emIds`, `emNames`, `smIds`, `cmIds`, and `timeRange`.
-- Zoom:
-  - `zoom.level` scales the SVG width.
-  - `zoom.timeRange` overrides min/max time bounds.
-- Highlighting:
-  - Elements are dimmed if highlight lists are non-empty.
-- Tooltip and marker:
-  - Tooltip follows the mouse and shows element context + time delta.
-  - Double-click places a marker; single click or Escape clears it.
+- **Phase**: the live generator writes planned end times, so each item has a phase relative to now (`phaseOf` in `timeFormat.ts`):
+  - completed: solid bar;
+  - running: yellow up to now, then an outline to the planned end;
+  - scheduled (starts after now): dashed outline.
+- **Time window**: 1m / 5m / 15m / 1h windows follow now; All fits every item. Default: 1m while anything runs, All otherwise. An AI `zoom.timeRange` replaces the switch with "Range set by assistant".
+- **Row order**: while a window follows now, running and scheduled EMs come first (newest on top, so the ledger's default EM is the first row), then completed EMs (latest end first).
+- **AI focus**: a fresh AI highlight fits the time domain to the highlighted items ("Fitted to highlight") and scrolls to the first one. An AI filter switches to All. Picking a window ends the fit.
+- **CM lanes**: CMs alternate between two lanes per SM, so a CM that runs past its SM end (valid) does not collide with the next SM's CM. The overrun part is dashed.
+- **Ticks**: tick spacing depends on the time span and the pixel width (labels need about 84px). Labels under the now flag are hidden.
+- **Density**: rows are about 51px at the default bar heights (SM 18, CM 4), so 14 services fit at 1440x900.
+- **Labels**: each SM label is clipped to its bar and shows only if it fits. A running label is dark on the solid part and yellow over the outline.
+- **Keyboard**: the graph is one Tab stop (roving tabindex). Left/Right move along a row (EM, then its SMs and CMs), Up/Down move between rows, Home/End jump in a row. A "Skip to timetable" link appears on keyboard focus.
+- **Interaction**: click or Enter/Space on an EM, SM or CM selects it. The tooltip shows the time under the pointer and the hovered path. Double-click places a marker; click or Escape clears it.
+
+## TimetableLedger
+
+File: `frontend/src/components/TimetableLedger.tsx`
+
+Responsibilities:
+
+- Shows the EM that owns the selection, or else the most recent running EM, or else the most recent EM.
+- Header: EM name, status (Running / Scheduled / Completed), EM switcher, departed time, elapsed or total duration, and SM/CM counts.
+- Table: Stop / Arr / Dep / Dur for each SM, with its CMs indented below, separated by hairline column rules. A running stop shows Dep "—" (planned time in the tooltip) and Dur as elapsed/planned, for example `4s/13s`. A CM past its SM end shows "+Xs past SMn".
+- Detail block for a selected SM or CM: start, planned or actual end, status, duration, ID, CM count, overrun.
+- Rows that arrive after the first render flash once.
 
 ## LiveControlPanel
 
 File: `frontend/src/components/LiveControlPanel.tsx`
 
-Responsibilities:
-
-- Exposes start/stop/reset controls for the live feed.
-- Displays generator status (running, speed multiplier, generated EM count).
-- Allows speed adjustment via slider.
-
-## useLiveFeed
-
-File: `frontend/src/hooks/useLiveFeed.ts`
-
-Responsibilities:
-
-- Manages the SSE connection to `/api/timeline/live/stream`.
-- Parses `LiveEvent` payloads and forwards them to `App`.
-- Handles reconnection with exponential backoff.
-
-## TimelineGraph (legacy)
-
-File: `frontend/src/components/TimelineGraph.tsx`
-
-An earlier renderer without AI configuration support. It is retained but not used in `App` (the app uses `ConfigurableTimeline`).
+An inline top-bar group: status pill, Start live feed / Stop, Reset and a 1–50× speed slider. The pill says "Checking…" until the first status arrives and "Offline" while the live stream or the backend is unreachable; the controls are disabled in both cases.
 
 ## ChatPanel
 
@@ -73,11 +72,24 @@ File: `frontend/src/components/ChatPanel.tsx`
 
 Responsibilities:
 
-- Displays chat history and example prompts.
-- Handles user input and submits messages to `App`.
-- Provides "Clear" to reset chat history and session.
-- Shows a typing animation while waiting for responses.
+- Header: "Assistant", Clear and a hide button; the model selector below.
+- Shows the chat history, example prompts and a typing indicator.
+- Turns EM/SM/CM names in assistant replies into links that select the item, when the name exists on the timeline.
+- Voice input through `MicrophoneButton` and `SpeechSettings`.
+- `Ctrl`/`Cmd`+`Enter` sends; `Escape` leaves the input.
+- Autoscroll moves only the message log, not the page.
 
-Interaction design:
+The component is UI-only; it delegates network work to `App`.
 
-- The component is UI-only; it delegates network work to `App`.
+## ModelSelector, SpeechSettings, MicrophoneButton, Clock
+
+- `ModelSelector`: provider label, model dropdown, refresh button, Free / Tool-calling filters. `onStatusChange` reports the current model to `App` for the top bar.
+- `SpeechSettings`: language (Türkçe / English) and auto-send toggle.
+- `MicrophoneButton`: idle, recording and transcribing states (lucide icons).
+- `Clock`: local wall-clock time (HH:MM:SS) and date.
+
+## Hooks and helpers
+
+- `hooks/useLiveFeed.ts`: SSE connection with exponential-backoff reconnect. Returns `connection` (`connecting` | `open` | `lost`) as React state.
+- `hooks/useNow.ts`: current time in ms, updated each second.
+- `timeFormat.ts`: `formatClock`, `formatDuration`, `formatDelta`, `phaseOf`, `emPhase`. Format helpers return "—" for an invalid time instead of throwing.

@@ -1,54 +1,53 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
-import { EM, TimelineConfig, DEFAULT_TIMELINE_CONFIG } from '../types';
-import './TimelineGraph.css';
+import { EM, SM, CM, TimelineConfig, DEFAULT_TIMELINE_CONFIG, Selection } from '../types';
+import {
+  endMs,
+  startMs,
+  phaseOf,
+  emPhase,
+  Phase,
+  formatClock,
+  formatClockShort,
+  formatDelta,
+  formatDuration,
+} from '../timeFormat';
+import { useNow } from '../hooks/useNow';
+import './ConfigurableTimeline.css';
 
 interface ConfigurableTimelineProps {
   ems: EM[];
   config?: Partial<TimelineConfig>;
-  onConfigChange?: (config: TimelineConfig) => void;
-}
-
-interface TimelineData {
-  minTime: Date;
-  maxTime: Date;
-  totalDuration: number;
-}
-
-interface TickIntervals {
-  major: number;
-  minor: number;
+  selection: Selection;
+  onSelect: (selection: Selection) => void;
 }
 
 interface Tick {
-  time: Date;
-  position: number;
-  isMajor: boolean;
-  label?: string;
-}
-
-interface TooltipState {
-  visible: boolean;
+  ms: number;
   x: number;
-  y: number;
-  time: string;
-  delta?: string;
-  deltaMs?: number;
-  emName?: string;
-  smName?: string;
-  cmName?: string;
+  isMajor: boolean;
 }
 
-interface HitInfo {
-  emName?: string;
-  smName?: string;
-  cmName?: string;
+interface HoverPath {
+  em?: string;
+  sm?: string;
+  cm?: string;
 }
 
-interface MarkerState {
-  active: boolean;
-  time: Date | null;
-  xPosition: number;
-}
+/** How much time the view shows. Windows follow "now"; "all" fits every item. */
+type WindowKey = '1m' | '5m' | '15m' | '1h' | 'all';
+const WINDOWS: { key: WindowKey; label: string; ms: number }[] = [
+  { key: '1m', label: '1m', ms: 60_000 },
+  { key: '5m', label: '5m', ms: 300_000 },
+  { key: '15m', label: '15m', ms: 900_000 },
+  { key: '1h', label: '1h', ms: 3_600_000 },
+  { key: 'all', label: 'All', ms: Infinity },
+];
+
+// Layout
+const LABEL_W = 132;
+const RIGHT_PAD = 28;
+const AXIS_H = 34;
+const MIN_WIDTH = 320;
 
 // Merge partial config with defaults
 const mergeConfig = (partial?: Partial<TimelineConfig>): TimelineConfig => {
@@ -62,708 +61,657 @@ const mergeConfig = (partial?: Partial<TimelineConfig>): TimelineConfig => {
   };
 };
 
-const formatDelta = (deltaMs: number): string => {
-  const sign = deltaMs >= 0 ? '+' : '-';
-  const absDelta = Math.abs(deltaMs);
-  const totalSeconds = Math.floor(absDelta / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
+// Major/minor tick pairs, finest first. A label needs ~84px, so the pick depends on width too.
+const TICK_STEPS: { major: number; minor: number }[] = [
+  { major: 5000, minor: 1000 },
+  { major: 15000, minor: 5000 },
+  { major: 30000, minor: 10000 },
+  { major: 60000, minor: 15000 },
+  { major: 300000, minor: 60000 },
+  { major: 600000, minor: 120000 },
+  { major: 1800000, minor: 600000 },
+  { major: 3600000, minor: 900000 },
+  { major: 10800000, minor: 3600000 },
+];
+const LABEL_SPACE = 84;
 
-  if (hours > 0) {
-    return `${sign}${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+const tickIntervals = (durationMs: number, widthPx: number) => {
+  const msPerPx = durationMs / Math.max(widthPx, 1);
+  return TICK_STEPS.find((t) => t.major / msPerPx >= LABEL_SPACE) ?? TICK_STEPS[TICK_STEPS.length - 1];
+};
+
+const emBounds = (em: EM, now: number) => {
+  let start = startMs(em.startTime);
+  let end = -Infinity;
+  for (const sm of em.sms) {
+    const s = startMs(sm.startTime);
+    if (Number.isNaN(start) || s < start) start = s;
+    end = Math.max(end, endMs(sm.endTime, now));
+    for (const cm of sm.cms) end = Math.max(end, endMs(cm.endTime, now));
   }
-  return `${sign}${minutes}:${seconds.toString().padStart(2, '0')}`;
+  // No SMs yet (EM_CREATED arrives before the first SM_CREATED): the EM's own times
+  if (em.sms.length === 0) end = endMs(em.endTime, now);
+  return { start, end };
 };
 
-const calculateTickIntervals = (durationMs: number): TickIntervals => {
-  const durationMinutes = durationMs / 60000;
-
-  if (durationMinutes < 10) {
-    return { major: 60000, minor: 15000 };
-  } else if (durationMinutes < 30) {
-    return { major: 300000, minor: 60000 };
-  } else if (durationMinutes < 60) {
-    return { major: 600000, minor: 120000 };
-  } else {
-    return { major: 900000, minor: 300000 };
-  }
-};
-
-// Get effective end time - use current time if endTime is null (in-progress item)
-const getEffectiveEndTime = (endTime: string | null | undefined): string => {
-  if (endTime) return endTime;
-  return new Date().toISOString();
-};
-
-// Check if an item is in-progress (no endTime yet)
-const isInProgress = (endTime: string | null | undefined): boolean => {
-  return !endTime;
-};
-
-const generateTicks = (
-  minTime: Date,
-  maxTime: Date,
-  intervals: TickIntervals,
-  graphWidth: number
-): Tick[] => {
-  const ticks: Tick[] = [];
-  const totalDuration = maxTime.getTime() - minTime.getTime();
-  const startMs = Math.floor(minTime.getTime() / intervals.minor) * intervals.minor;
-
-  for (let timeMs = startMs; timeMs <= maxTime.getTime(); timeMs += intervals.minor) {
-    if (timeMs < minTime.getTime()) continue;
-
-    const isMajor = timeMs % intervals.major === 0;
-    const position = ((timeMs - minTime.getTime()) / totalDuration) * graphWidth;
-    const time = new Date(timeMs);
-
-    let label: string | undefined;
-    if (isMajor) {
-      label = time.toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-      });
-    }
-
-    ticks.push({ time, position, isMajor, label });
-  }
-
-  return ticks;
-};
-
-const ConfigurableTimeline = ({ ems, config: partialConfig }: ConfigurableTimelineProps) => {
+const ConfigurableTimeline = ({ ems, config: partialConfig, selection, onSelect }: ConfigurableTimelineProps) => {
   const config = useMemo(() => mergeConfig(partialConfig), [partialConfig]);
+  // Colors the AI set explicitly override the world palette
+  const customColors: Partial<TimelineConfig['display']> = partialConfig?.display ?? {};
+  const now = useNow(1000);
 
-  const [timelineData, setTimelineData] = useState<TimelineData | null>(null);
-  const [tooltip, setTooltip] = useState<TooltipState>({
-    visible: false,
-    x: 0,
-    y: 0,
-    time: '',
-  });
-  const [marker, setMarker] = useState<MarkerState>({
-    active: false,
-    time: null,
-    xPosition: 0,
-  });
-  const [containerWidth, setContainerWidth] = useState<number>(800);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState(900);
+  const [hover, setHover] = useState<HoverPath>({});
+  const [pointer, setPointer] = useState<{ x: number; y: number; ms: number } | null>(null);
+  const [markerMs, setMarkerMs] = useState<number | null>(null);
+  const [windowChoice, setWindowChoice] = useState<WindowKey | null>(null);
+  // Roving tab stop: the graph is one Tab stop; arrow keys move between EMs, SMs and CMs
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Measure container width synchronously before paint
+  // Measure the scroll container before paint, and on every resize
   useLayoutEffect(() => {
-    const updateWidth = () => {
-      if (containerRef.current) {
-        const width = containerRef.current.clientWidth;
-        if (width > 0) {
-          setContainerWidth(width);
-        }
-      }
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => {
+      if (el.clientWidth > 0) setContainerWidth(el.clientWidth);
     };
-
-    updateWidth();
-
-    // Also observe container size changes
-    const resizeObserver = new ResizeObserver(() => {
-      requestAnimationFrame(updateWidth);
-    });
-    if (containerRef.current) {
-      resizeObserver.observe(containerRef.current);
-    }
-
-    window.addEventListener('resize', updateWidth);
-
-    return () => {
-      window.removeEventListener('resize', updateWidth);
-      resizeObserver.disconnect();
-    };
+    update();
+    const observer = new ResizeObserver(() => requestAnimationFrame(update));
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
-  // Apply filters to EMs
+  // Esc clears the double-click marker
+  useEffect(() => {
+    if (!config.features.markerEnabled || markerMs === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMarkerMs(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [markerMs, config.features.markerEnabled]);
+
+  // Totals across all data, not just this view
+  const totals = useMemo(
+    () => ({
+      em: ems.length,
+      sm: ems.reduce((n, e) => n + e.sms.length, 0),
+      cm: ems.reduce((n, e) => n + e.sms.reduce((m, sm) => m + sm.cms.length, 0), 0),
+    }),
+    [ems]
+  );
+
+  // Apply the AI filter config
   const filteredEMs = useMemo(() => {
+    const { emIds, emNames, smIds, cmIds, timeRange } = config.filter;
     let result = ems;
-
-    // Filter by EM IDs
-    if (config.filter.emIds && config.filter.emIds.length > 0) {
-      result = result.filter(e => config.filter.emIds!.includes(e.id));
+    if (emIds && emIds.length > 0) result = result.filter((e) => emIds.includes(e.id));
+    if (emNames && emNames.length > 0) {
+      const names = emNames.map((n) => n.toLowerCase());
+      result = result.filter((e) => names.includes(e.name.toLowerCase()));
     }
-
-    // Filter by EM names (exact match, case-insensitive)
-    if (config.filter.emNames && config.filter.emNames.length > 0) {
-      const namePatterns = config.filter.emNames.map(n => n.toLowerCase());
-      result = result.filter(e =>
-        namePatterns.some(pattern => e.name.toLowerCase() === pattern)
-      );
+    if (smIds && smIds.length > 0) {
+      result = result
+        .map((e) => ({ ...e, sms: e.sms.filter((sm) => smIds.includes(sm.id)) }))
+        .filter((e) => e.sms.length > 0);
     }
-
-    // Filter SMs within EMs
-    if (config.filter.smIds && config.filter.smIds.length > 0) {
-      result = result.map(e => ({
+    if (cmIds && cmIds.length > 0) {
+      result = result.map((e) => ({
         ...e,
-        sms: e.sms.filter(sm => config.filter.smIds!.includes(sm.id))
-      })).filter(e => e.sms.length > 0);
-    }
-
-    // Filter CMs within SMs
-    if (config.filter.cmIds && config.filter.cmIds.length > 0) {
-      result = result.map(e => ({
-        ...e,
-        sms: e.sms.map(sm => ({
-          ...sm,
-          cms: sm.cms.filter(cm => config.filter.cmIds!.includes(cm.id))
-        }))
+        sms: e.sms.map((sm) => ({ ...sm, cms: sm.cms.filter((cm) => cmIds.includes(cm.id)) })),
       }));
     }
-
-    // Filter by time range
-    if (config.filter.timeRange) {
-      const rangeStart = new Date(config.filter.timeRange.start).getTime();
-      const rangeEnd = new Date(config.filter.timeRange.end).getTime();
-
-      result = result.map(e => ({
-        ...e,
-        sms: e.sms.filter(sm => {
-          const smStart = new Date(sm.startTime).getTime();
-          const smEnd = new Date(getEffectiveEndTime(sm.endTime)).getTime();
-          return smEnd >= rangeStart && smStart <= rangeEnd;
-        })
-      })).filter(e => e.sms.length > 0);
+    if (timeRange) {
+      const from = new Date(timeRange.start).getTime();
+      const to = new Date(timeRange.end).getTime();
+      result = result
+        .map((e) => ({
+          ...e,
+          sms: e.sms.filter((sm) => endMs(sm.endTime, Date.now()) >= from && startMs(sm.startTime) <= to),
+        }))
+        .filter((e) => e.sms.length > 0);
     }
-
-    return result;
+    return result.filter((e) => e.sms.length > 0 || !Number.isNaN(startMs(e.startTime)));
   }, [ems, config.filter]);
 
-  // Check if an item should be highlighted
-  const isHighlighted = useCallback((type: 'em' | 'sm' | 'cm', id: number) => {
-    const { emIds, smIds, cmIds } = config.highlight;
-    const hasHighlights = emIds.length > 0 || smIds.length > 0 || cmIds.length > 0;
+  // When the assistant points at items (highlight or filter), show all of time so they are on screen
+  const { emIds: hlEm, smIds: hlSm, cmIds: hlCm } = config.highlight;
+  const f = config.filter;
+  const hasFilter = !!(f.emIds?.length || f.emNames?.length || f.smIds?.length || f.cmIds?.length || f.timeRange);
+  const aiFocus = hlEm.length + hlSm.length + hlCm.length > 0 || hasFilter;
+  useEffect(() => {
+    if (aiFocus) setWindowChoice(null);
+  }, [partialConfig, aiFocus]);
 
-    if (!hasHighlights) return { highlighted: false, dimmed: false };
-
-    switch (type) {
-      case 'em':
-        return { highlighted: emIds.includes(id), dimmed: !emIds.includes(id) && emIds.length > 0 };
-      case 'sm':
-        return { highlighted: smIds.includes(id), dimmed: !smIds.includes(id) && smIds.length > 0 };
-      case 'cm':
-        return { highlighted: cmIds.includes(id), dimmed: !cmIds.includes(id) && cmIds.length > 0 };
-      default:
-        return { highlighted: false, dimmed: false };
+  // Time span of the highlighted items, so the view can fit them instead of all of time
+  const hlBounds = useMemo(() => {
+    let min = Infinity;
+    let max = -Infinity;
+    const take = (st: string, en: string | null) => {
+      min = Math.min(min, startMs(st));
+      max = Math.max(max, endMs(en, now));
+    };
+    for (const em of filteredEMs) {
+      for (const sm of em.sms) {
+        if (hlEm.includes(em.id) || hlSm.includes(sm.id)) take(sm.startTime, sm.endTime);
+        for (const cm of sm.cms) {
+          if (hlEm.includes(em.id) || hlCm.includes(cm.id)) take(cm.startTime, cm.endTime);
+        }
+      }
     }
+    return Number.isFinite(min) && Number.isFinite(max) ? { min, max } : null;
+  }, [filteredEMs, hlEm, hlSm, hlCm, now]);
+
+  const anyLive = filteredEMs.some((em) => emPhase(em, now) !== 'done' && em.sms.length > 0);
+  // Until the operator picks, follow the last minute while anything runs, else fit everything
+  const activeWindow: WindowKey = windowChoice ?? (aiFocus || !anyLive ? 'all' : '1m');
+  const aiRange = config.zoom.timeRange;
+  // A fresh AI highlight fits the view to its items until the operator picks a window
+  const fitHighlight = !aiRange && windowChoice === null && hlBounds !== null;
+
+  // Time domain
+  const domain = useMemo(() => {
+    if (aiRange) {
+      return { min: new Date(aiRange.start).getTime(), max: new Date(aiRange.end).getTime() };
+    }
+    if (fitHighlight && hlBounds) {
+      const pad = Math.max((hlBounds.max - hlBounds.min) * 0.15, 10_000);
+      return { min: hlBounds.min - pad, max: hlBounds.max + pad };
+    }
+    const win = WINDOWS.find((w) => w.key === activeWindow)!;
+    let min = Infinity;
+    let max = -Infinity;
+    for (const em of filteredEMs) {
+      const b = emBounds(em, now);
+      if (!Number.isNaN(b.start)) min = Math.min(min, b.start);
+      if (Number.isFinite(b.end)) max = Math.max(max, b.end);
+    }
+    if (!Number.isFinite(min)) return null;
+    if (!Number.isFinite(max) || max <= min) max = Math.max(min + 60_000, now);
+    if (win.ms !== Infinity) {
+      // Window ends a little after now so scheduled items just ahead stay visible
+      const lead = win.ms * 0.2;
+      return { min: now - win.ms, max: now + lead };
+    }
+    const pad = anyLive ? Math.max((max - min) * 0.04, 20_000) : 0;
+    return { min, max: Math.max(max, anyLive ? now : max) + pad };
+  }, [filteredEMs, aiRange, activeWindow, now, anyLive, fitHighlight, hlBounds]);
+
+  // EMs that have anything inside the domain. While following now: running and due services first,
+  // newest on top (the ledger defaults to the newest running EM, so it is the first row), then
+  // completed ones (latest end on top).
+  const following = !aiRange && !fitHighlight && activeWindow !== 'all';
+  const visibleEMs = useMemo(() => {
+    if (!domain) return [];
+    const inView = filteredEMs.filter((em) => {
+      const b = emBounds(em, now);
+      return b.end >= domain.min && b.start <= domain.max;
+    });
+    if (!following) return inView;
+    const rank = (em: EM) => (emPhase(em, now) === 'done' ? 1 : 0);
+    return [...inView].sort((a, b) => {
+      const r = rank(a) - rank(b);
+      if (r !== 0) return r;
+      const ba = emBounds(a, now);
+      const bb = emBounds(b, now);
+      return rank(a) === 0 ? bb.start - ba.start : bb.end - ba.end;
+    });
+  }, [filteredEMs, domain, now, following]);
+
+  // Geometry
+  const smH = config.display.smHeight;
+  const cmH = config.display.cmHeight;
+  // Dense rows (about 51px at the defaults) so a 1440x900 screen shows 15+ services
+  const PAD_T = 7;
+  const ROW_H = Math.max(48, PAD_T + smH + 4 + 2 * (cmH + 3) + 8);
+  const svgWidth = Math.max(containerWidth, MIN_WIDTH) * config.zoom.level;
+  const graphW = svgWidth - LABEL_W - RIGHT_PAD;
+  const rowsH = Math.max(visibleEMs.length * ROW_H + 8, 120);
+
+  const x = useCallback(
+    (ms: number) => {
+      if (!domain) return LABEL_W;
+      const clamped = Math.min(Math.max(ms, domain.min), domain.max);
+      return LABEL_W + ((clamped - domain.min) / (domain.max - domain.min)) * graphW;
+    },
+    [domain, graphW]
+  );
+
+  const ticks = useMemo<Tick[]>(() => {
+    if (!domain) return [];
+    const { major, minor } = tickIntervals(domain.max - domain.min, graphW);
+    const out: Tick[] = [];
+    for (let t = Math.ceil(domain.min / minor) * minor; t <= domain.max; t += minor) {
+      out.push({ ms: t, x: x(t), isMajor: t % major === 0 });
+    }
+    return out.filter((t) => {
+      if (config.display.tickMode === 'major') return t.isMajor;
+      if (config.display.tickMode === 'minor') return !t.isMajor;
+      return true;
+    });
+  }, [domain, x, graphW, config.display.tickMode]);
+
+  // Bring the first highlighted EM into view when the assistant sets a highlight
+  const firstHighlightRow = visibleEMs.findIndex(
+    (em) =>
+      hlEm.includes(em.id) ||
+      em.sms.some((sm) => hlSm.includes(sm.id) || sm.cms.some((cm) => hlCm.includes(cm.id)))
+  );
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || firstHighlightRow < 0) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: Math.max(firstHighlightRow * ROW_H - ROW_H, 0), behavior: reduce ? 'auto' : 'smooth' });
+    // Only when the highlight itself changes, not on every live update
   }, [config.highlight]);
 
-  const clearMarker = useCallback(() => {
-    setMarker({ active: false, time: null, xPosition: 0 });
-  }, []);
+  const highlight = useCallback(
+    (kind: 'em' | 'sm' | 'cm', id: number) => {
+      const { emIds, smIds, cmIds } = config.highlight;
+      const list = kind === 'em' ? emIds : kind === 'sm' ? smIds : cmIds;
+      return { on: list.includes(id), dim: list.length > 0 && !list.includes(id) };
+    },
+    [config.highlight]
+  );
 
-  useEffect(() => {
-    if (!config.features.markerEnabled) return;
+  const isSelected = (kind: 'em' | 'sm' | 'cm', id: number) => selection?.kind === kind && selection.id === id;
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && marker.active) {
-        clearMarker();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [marker.active, clearMarker, config.features.markerEnabled]);
-
-  useEffect(() => {
-    if (filteredEMs.length === 0) return;
-
-    let minTime = new Date(8640000000000000);
-    let maxTime = new Date(-8640000000000000);
-
-    filteredEMs.forEach((em) => {
-      em.sms.forEach((sm) => {
-        const smStart = new Date(sm.startTime);
-        const smEnd = new Date(getEffectiveEndTime(sm.endTime));
-        if (smStart < minTime) minTime = smStart;
-        if (smEnd > maxTime) maxTime = smEnd;
-
-        // Also check CMs which may extend beyond SM
-        sm.cms.forEach((cm) => {
-          const cmEnd = new Date(getEffectiveEndTime(cm.endTime));
-          if (cmEnd > maxTime) maxTime = cmEnd;
-        });
-      });
-    });
-
-    // Apply zoom time range if specified
-    if (config.zoom.timeRange) {
-      minTime = new Date(config.zoom.timeRange.start);
-      maxTime = new Date(config.zoom.timeRange.end);
+  const selectedEmId = useMemo(() => {
+    if (!selection) return null;
+    if (selection.kind === 'em') return selection.id;
+    for (const em of ems) {
+      if (selection.kind === 'sm' && em.sms.some((s) => s.id === selection.id)) return em.id;
+      if (selection.kind === 'cm' && em.sms.some((s) => s.cms.some((c) => c.id === selection.id))) return em.id;
     }
+    return null;
+  }, [selection, ems]);
 
-    const totalDuration = maxTime.getTime() - minTime.getTime();
-    setTimelineData({ minTime, maxTime, totalDuration });
-  }, [filteredEMs, config.zoom.timeRange]);
-
-  // Layout constants from config
-  const ROW_HEIGHT = config.display.emHeight + config.display.smHeight + 30;
-  const SM_HEIGHT = config.display.smHeight;
-  const CM_HEIGHT = config.display.cmHeight;
-  const LABEL_WIDTH = 100;
-  const TIMELINE_START = LABEL_WIDTH + 20;
-  // Use container width, with minimum of 600px for readability
-  // If containerWidth is 0 (not yet measured), use 100% via CSS
-  const effectiveContainerWidth = containerWidth > 0 ? containerWidth : 800;
-  const BASE_SVG_WIDTH = Math.max(effectiveContainerWidth - 10, 600);
-  const SVG_WIDTH = BASE_SVG_WIDTH * config.zoom.level;
-  const GRAPH_WIDTH = SVG_WIDTH - TIMELINE_START - 30;
-
-  const getXPosition = (time: string, graphWidth: number): number => {
-    if (!timelineData) return 0;
-    const t = new Date(time).getTime();
-    const offset = t - timelineData.minTime.getTime();
-    return (offset / timelineData.totalDuration) * graphWidth;
+  const activate = (e: React.KeyboardEvent, next: Selection) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onSelect(next);
+    }
   };
 
-  const getWidth = (startTime: string, endTime: string, graphWidth: number): number => {
-    const start = getXPosition(startTime, graphWidth);
-    const end = getXPosition(endTime, graphWidth);
-    return end - start;
-  };
-
-  const formatTime = (dateStr: string): string => {
-    const date = new Date(dateStr);
-    return date.toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    });
-  };
-
-  const getTimeFromX = (x: number): Date | null => {
-    if (!timelineData) return null;
-    const relativeX = x - TIMELINE_START;
-    if (relativeX < 0 || relativeX > GRAPH_WIDTH) return null;
-    const ratio = relativeX / GRAPH_WIDTH;
-    const timeMs = timelineData.minTime.getTime() + ratio * timelineData.totalDuration;
-    return new Date(timeMs);
-  };
-
-  const getHitInfo = (x: number, y: number): HitInfo => {
-    const result: HitInfo = {};
-    const relativeX = x - TIMELINE_START;
-
-    for (let emIndex = 0; emIndex < filteredEMs.length; emIndex++) {
-      const em = filteredEMs[emIndex];
-      const yOffset = 50 + emIndex * ROW_HEIGHT;
-
+  const navKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const em of visibleEMs) {
+      keys.add(`em-${em.id}`);
       for (const sm of em.sms) {
-        const smXStart = getXPosition(sm.startTime, GRAPH_WIDTH);
-        const smWidth = getWidth(sm.startTime, getEffectiveEndTime(sm.endTime), GRAPH_WIDTH);
-        const smYStart = yOffset;
-        const smYEnd = yOffset + SM_HEIGHT;
-
-        if (relativeX >= smXStart && relativeX <= smXStart + smWidth && y >= smYStart && y <= smYEnd) {
-          result.emName = em.name;
-          result.smName = sm.name;
-        }
-
-        for (let cmIndex = 0; cmIndex < sm.cms.length; cmIndex++) {
-          const cm = sm.cms[cmIndex];
-          const cmXStart = getXPosition(cm.startTime, GRAPH_WIDTH);
-          const cmWidth = getWidth(cm.startTime, getEffectiveEndTime(cm.endTime), GRAPH_WIDTH);
-          const cmYStart = yOffset + SM_HEIGHT + 5 + cmIndex * (CM_HEIGHT + 2);
-          const cmYEnd = cmYStart + CM_HEIGHT;
-
-          if (relativeX >= cmXStart && relativeX <= cmXStart + cmWidth && y >= cmYStart && y <= cmYEnd) {
-            result.emName = em.name;
-            result.smName = sm.name;
-            result.cmName = cm.name;
-          }
-        }
+        keys.add(`sm-${sm.id}`);
+        for (const cm of sm.cms) keys.add(`cm-${cm.id}`);
       }
     }
+    return keys;
+  }, [visibleEMs]);
+  const selectionKey = selection ? `${selection.kind}-${selection.id}` : null;
+  const rovingKey =
+    focusKey && navKeys.has(focusKey)
+      ? focusKey
+      : selectionKey && navKeys.has(selectionKey)
+        ? selectionKey
+        : visibleEMs.length > 0
+          ? `em-${visibleEMs[0].id}`
+          : null;
+  const nav = (key: string, row: number) => ({
+    'data-nav': key,
+    'data-row': row,
+    tabIndex: key === rovingKey ? 0 : -1,
+    onFocus: () => setFocusKey(key),
+  });
 
-    return result;
-  };
-
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!config.features.tooltipEnabled || !svgRef.current || !timelineData) return;
-
-    const rect = svgRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    if (x < TIMELINE_START || x > TIMELINE_START + GRAPH_WIDTH) {
-      setTooltip((prev) => ({ ...prev, visible: false }));
-      return;
+  /** Arrow keys: Left/Right move within a row (EM, then its SMs and CMs), Up/Down move between rows. */
+  const handleNavKey = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
+    const current = (document.activeElement as Element | null)?.closest('[data-nav]');
+    if (!current) return;
+    const svg = e.currentTarget;
+    const row = Number(current.getAttribute('data-row'));
+    const rowItems = (r: number) => Array.from(svg.querySelectorAll<SVGGElement>(`[data-row="${r}"]`));
+    const items = rowItems(row);
+    const idx = items.indexOf(current as SVGGElement);
+    let target: SVGGElement | undefined;
+    if (e.key === 'ArrowRight') target = items[idx + 1];
+    else if (e.key === 'ArrowLeft') target = items[idx - 1];
+    else if (e.key === 'Home') target = items[0];
+    else if (e.key === 'End') target = items[items.length - 1];
+    else {
+      const next = rowItems(row + (e.key === 'ArrowDown' ? 1 : -1));
+      target = next[Math.min(idx, next.length - 1)];
     }
-
-    const time = getTimeFromX(x);
-    if (!time) {
-      setTooltip((prev) => ({ ...prev, visible: false }));
-      return;
-    }
-
-    const hitInfo = getHitInfo(x, y);
-    const timeStr = time.toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    });
-
-    let delta: string | undefined;
-    let deltaMs: number | undefined;
-    if (marker.active && marker.time) {
-      deltaMs = time.getTime() - marker.time.getTime();
-      delta = formatDelta(deltaMs);
-    }
-
-    setTooltip({
-      visible: true,
-      x: e.clientX,
-      y: e.clientY,
-      time: timeStr,
-      delta,
-      deltaMs,
-      ...hitInfo,
-    });
-  };
-
-  const handleMouseLeave = () => {
-    setTooltip((prev) => ({ ...prev, visible: false }));
-  };
-
-  const handleDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!config.features.markerEnabled || !svgRef.current || !timelineData) return;
-
-    const rect = svgRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-
-    if (x < TIMELINE_START || x > TIMELINE_START + GRAPH_WIDTH) return;
-
-    const time = getTimeFromX(x);
-    if (!time) return;
-
-    setMarker({
-      active: true,
-      time,
-      xPosition: x,
-    });
-  };
-
-  const handleClick = () => {
-    if (config.features.markerEnabled && marker.active) {
-      clearMarker();
+    if (target) {
+      e.preventDefault();
+      target.focus();
     }
   };
 
-  if (!timelineData || filteredEMs.length === 0) {
-    return <div className="timeline-empty">No timeline data available</div>;
+  const timeAt = (clientX: number): number | null => {
+    const el = scrollRef.current;
+    if (!el || !domain) return null;
+    const rect = el.getBoundingClientRect();
+    const px = clientX - rect.left + el.scrollLeft;
+    if (px < LABEL_W || px > LABEL_W + graphW) return null;
+    return domain.min + ((px - LABEL_W) / graphW) * (domain.max - domain.min);
+  };
+
+  const handleMove = (e: React.MouseEvent) => {
+    if (!config.features.tooltipEnabled) return;
+    const ms = timeAt(e.clientX);
+    setPointer(ms === null ? null : { x: e.clientX, y: e.clientY, ms });
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    if (!config.features.markerEnabled) return;
+    const ms = timeAt(e.clientX);
+    if (ms !== null) setMarkerMs(ms);
+  };
+
+  if (filteredEMs.length === 0 || !domain) {
+    return (
+      <div className="tl-empty">
+        <p className="tl-empty-title">No EMs match this view</p>
+        <p className="tl-empty-text">The current filter hides every EM. Reset the view to show all of them.</p>
+      </div>
+    );
   }
 
-  // Determine tick rendering based on config
-  const shouldShowTicks = config.display.showTicks && config.display.tickMode !== 'none';
+  const nowInRange = now >= domain.min && now <= domain.max;
+  const showTicks = config.display.showTicks && config.display.tickMode !== 'none';
+  const showLabels = config.display.showLabels;
+  const hiddenCount = filteredEMs.length - visibleEMs.length;
+  const span = domain.max - domain.min;
+  const majorFormat = span < 10 * 60000 ? formatClock : formatClockShort;
+
+  /**
+   * One interval bar. Running: solid to now, outline to the planned end.
+   * Scheduled: outline only. Completed: solid.
+   */
+  const renderBar = (
+    s: number,
+    e: number,
+    y: number,
+    h: number,
+    phase: Phase,
+    doneFill: string,
+    hl: { on: boolean }
+  ) => {
+    const x0 = x(s);
+    const x1 = Math.max(x(e), x0 + 2);
+    const stroke = hl.on ? config.highlight.highlightColor : undefined;
+    if (phase === 'done') {
+      return <rect className="tl-bar" x={x0} y={y} width={x1 - x0} height={h} fill={doneFill} stroke={stroke} strokeWidth={hl.on ? 2 : undefined} />;
+    }
+    if (phase === 'scheduled') {
+      return <rect className="tl-bar is-scheduled" x={x0 + 0.75} y={y + 0.75} width={Math.max(x1 - x0 - 1.5, 1)} height={h - 1.5} stroke={stroke} />;
+    }
+    const xn = Math.min(Math.max(x(now), x0), x1);
+    return (
+      <>
+        <rect className="tl-bar is-remaining" x={x0 + 0.75} y={y + 0.75} width={Math.max(x1 - x0 - 1.5, 1)} height={h - 1.5} stroke={stroke} />
+        <rect className="tl-bar is-running" x={x0} y={y} width={Math.max(xn - x0, 2)} height={h} />
+      </>
+    );
+  };
+
+  const renderCM = (em: EM, sm: SM, cm: CM, lane: number, rowTop: number, row: number) => {
+    const y = rowTop + PAD_T + smH + 4 + lane * (cmH + 3);
+    const s = startMs(cm.startTime);
+    const e = endMs(cm.endTime, now);
+    const smEnd = endMs(sm.endTime, now);
+    const phase = phaseOf(cm.startTime, cm.endTime, now);
+    const h = highlight('cm', cm.id);
+    const doneFill = customColors.cmColor ?? 'var(--done-cm)';
+    const insideEnd = Math.min(e, smEnd);
+    return (
+      <g
+        key={cm.id}
+        className={`tl-item tl-cm is-${phase}${isSelected('cm', cm.id) ? ' is-selected' : ''}`}
+        style={{ opacity: h.dim ? config.highlight.dimOpacity : 1 }}
+        role="button"
+        {...nav(`cm-${cm.id}`, row)}
+        aria-label={`${cm.name}, ${em.name} / ${sm.name}, ${phase}, ${formatClock(s)} to ${formatClock(e)}`}
+        onClick={() => onSelect({ kind: 'cm', id: cm.id })}
+        onKeyDown={(ev) => activate(ev, { kind: 'cm', id: cm.id })}
+        onMouseEnter={() => setHover({ em: em.name, sm: sm.name, cm: cm.name })}
+        onMouseLeave={() => setHover({})}
+      >
+        <rect className="tl-hit" x={x(s)} y={y - 2} width={Math.max(x(e) - x(s), 4)} height={cmH + 4} />
+        {renderBar(s, insideEnd, y, cmH, phase, doneFill, h)}
+        {e > smEnd && (
+          <line
+            className="tl-cm-overrun"
+            x1={x(smEnd)}
+            x2={x(e)}
+            y1={y + cmH / 2}
+            y2={y + cmH / 2}
+            strokeWidth={cmH}
+          />
+        )}
+      </g>
+    );
+  };
 
   return (
-    <div className="timeline-graph" ref={containerRef}>
-      <div style={{ overflowX: config.zoom.level > 1 ? 'auto' : 'visible', width: '100%' }}>
-        <svg
-          ref={svgRef}
-          className="timeline-svg"
-          width="100%"
-          height={filteredEMs.length * ROW_HEIGHT + 100}
-          style={{
-            cursor: marker.active ? 'crosshair' : 'default',
-            display: 'block'
-          }}
-          viewBox={`0 0 ${SVG_WIDTH} ${filteredEMs.length * ROW_HEIGHT + 100}`}
-          preserveAspectRatio="xMinYMin meet"
-          onMouseMove={handleMouseMove}
-          onMouseLeave={handleMouseLeave}
-          onDoubleClick={handleDoubleClick}
-          onClick={handleClick}
-        >
-          {/* Console-style progress bar patterns */}
-          <defs>
-            {/* SM striped pattern - uses config.display.smColor */}
-            <pattern id="smPatternConfig" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)">
-              <rect width="8" height="8" fill={config.display.smColor} />
-              <rect width="4" height="8" fill="#D4922A" />
-            </pattern>
-            {/* CM striped pattern - uses config.display.cmColor */}
-            <pattern id="cmPatternConfig" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-              <rect width="6" height="6" fill={config.display.cmColor} />
-              <rect width="3" height="6" fill="#9A6A16" />
-            </pattern>
-          </defs>
-
-          {/* Time axis line */}
-          <line
-            x1={TIMELINE_START}
-            y1="30"
-            x2={TIMELINE_START + GRAPH_WIDTH}
-            y2="30"
-            stroke="#888888"
-            strokeWidth="1"
-            className="timeline-axis"
-          />
-
-          {/* Tick marks */}
-          {shouldShowTicks && (() => {
-            const intervals = calculateTickIntervals(timelineData.totalDuration);
-            const ticks = generateTicks(
-              timelineData.minTime,
-              timelineData.maxTime,
-              intervals,
-              GRAPH_WIDTH
-            );
-
-            return ticks
-              .filter(tick => {
-                if (config.display.tickMode === 'major') return tick.isMajor;
-                if (config.display.tickMode === 'minor') return !tick.isMajor;
-                return true;
-              })
-              .map((tick, index) => (
-                <g key={index}>
-                  <line
-                    x1={TIMELINE_START + tick.position}
-                    y1={tick.isMajor ? 18 : 24}
-                    x2={TIMELINE_START + tick.position}
-                    y2={30}
-                    stroke={tick.isMajor ? '#b3b3b3' : '#333333'}
-                    strokeWidth={tick.isMajor ? 1.5 : 1}
-                    className={tick.isMajor ? 'tick-major' : 'tick-minor'}
-                  />
-                  {tick.isMajor && tick.label && config.display.showLabels && (
-                    <text
-                      x={TIMELINE_START + tick.position}
-                      y="12"
-                      fontSize="10"
-                      fill="#b3b3b3"
-                      textAnchor="middle"
-                      className="tick-label"
-                    >
-                      {tick.label}
-                    </text>
-                  )}
-                </g>
-              ));
-          })()}
-
-          {/* Render each EM */}
-          {filteredEMs.map((em, emIndex) => {
-            const yOffset = 50 + emIndex * ROW_HEIGHT;
-            const emHighlight = isHighlighted('em', em.id);
-
-            return (
-              <g
-                key={em.id}
-                style={{ opacity: emHighlight.dimmed ? config.highlight.dimOpacity : 1 }}
+    <div className="tl">
+      <div className="tl-guide">
+        <div className="tl-window" role="group" aria-label="Time window">
+          {aiRange ? (
+            <span className="tl-window-ai">Range set by assistant</span>
+          ) : (
+            WINDOWS.map((w) => (
+              <button
+                key={w.key}
+                type="button"
+                className={`tl-window-btn${!fitHighlight && activeWindow === w.key ? ' is-active' : ''}`}
+                aria-pressed={!fitHighlight && activeWindow === w.key}
+                onClick={() => setWindowChoice(w.key)}
+                title={w.key === 'all' ? 'Fit every EM' : `Follow the last ${w.label}`}
               >
-                {/* EM label - console style */}
-                {config.display.showLabels && (
-                  <text
-                    x="10"
-                    y={yOffset + SM_HEIGHT / 2}
-                    fontSize="13"
-                    fontFamily="monospace"
-                    fontWeight="bold"
-                    fill={emHighlight.highlighted ? config.highlight.highlightColor : '#F5A623'}
-                    dominantBaseline="middle"
-                  >
-                    {em.name}
-                  </text>
-                )}
-
-                {/* EM baseline */}
-                <line
-                  x1={TIMELINE_START}
-                  y1={yOffset + SM_HEIGHT / 2}
-                  x2={TIMELINE_START + GRAPH_WIDTH}
-                  y2={yOffset + SM_HEIGHT / 2}
-                  stroke="#333333"
-                  strokeWidth="1"
-                  strokeDasharray="4"
-                />
-
-                {/* SMs */}
-                {em.sms.map((sm) => {
-                  const xStart = TIMELINE_START + getXPosition(sm.startTime, GRAPH_WIDTH);
-                  const effectiveEndTime = getEffectiveEndTime(sm.endTime);
-                  const width = getWidth(sm.startTime, effectiveEndTime, GRAPH_WIDTH);
-                  const smHighlight = isHighlighted('sm', sm.id);
-                  const smInProgress = isInProgress(sm.endTime);
-
-                  return (
-                    <g
-                      key={sm.id}
-                      style={{ opacity: smHighlight.dimmed ? config.highlight.dimOpacity : 1 }}
-                      className={smInProgress ? 'in-progress' : ''}
-                    >
-                      {/* SM rectangle - console progress bar style */}
-                      <rect
-                        x={xStart}
-                        y={yOffset}
-                        width={width}
-                        height={SM_HEIGHT}
-                        fill={smHighlight.highlighted ? config.highlight.highlightColor : 'url(#smPatternConfig)'}
-                        stroke={smInProgress ? '#4ade80' : (smHighlight.highlighted ? '#000' : '#FFB83D')}
-                        strokeWidth={smHighlight.highlighted ? 3 : 2}
-                        className={`sm-rect ${smInProgress ? 'sm-in-progress' : ''}`}
-                      />
-                      {/* SM bracket caps for console look */}
-                      <text
-                        x={xStart + 3}
-                        y={yOffset + SM_HEIGHT / 2}
-                        fontSize="14"
-                        fill="#FFB83D"
-                        fontFamily="monospace"
-                        fontWeight="bold"
-                        dominantBaseline="middle"
-                      >[</text>
-                      <text
-                        x={xStart + width - 8}
-                        y={yOffset + SM_HEIGHT / 2}
-                        fontSize="14"
-                        fill="#FFB83D"
-                        fontFamily="monospace"
-                        fontWeight="bold"
-                        dominantBaseline="middle"
-                      >]</text>
-
-                      {/* SM label */}
-                      {config.display.showLabels && (
-                        <text
-                          x={xStart + width / 2}
-                          y={yOffset + SM_HEIGHT / 2}
-                          fontSize="11"
-                          fill="#121212"
-                          fontFamily="monospace"
-                          fontWeight="bold"
-                          textAnchor="middle"
-                          dominantBaseline="middle"
-                        >
-                          {sm.name}
-                        </text>
-                      )}
-
-                      {/* CMs */}
-                      {sm.cms.map((cm, cmIndex) => {
-                        const cmXStart = TIMELINE_START + getXPosition(cm.startTime, GRAPH_WIDTH);
-                        const cmEffectiveEndTime = getEffectiveEndTime(cm.endTime);
-                        const cmWidth = getWidth(cm.startTime, cmEffectiveEndTime, GRAPH_WIDTH);
-                        const cmYOffset = yOffset + SM_HEIGHT + 5 + cmIndex * (CM_HEIGHT + 2);
-                        const cmHighlight = isHighlighted('cm', cm.id);
-                        const cmInProgress = isInProgress(cm.endTime);
-
-                        return (
-                          <g
-                            key={cm.id}
-                            style={{ opacity: cmHighlight.dimmed ? config.highlight.dimOpacity : 1 }}
-                            className={cmInProgress ? 'in-progress' : ''}
-                          >
-                            {/* CM rectangle - console progress bar style */}
-                            <rect
-                              x={cmXStart}
-                              y={cmYOffset}
-                              width={cmWidth}
-                              height={CM_HEIGHT}
-                              fill={cmHighlight.highlighted ? config.highlight.highlightColor : 'url(#cmPatternConfig)'}
-                              stroke={cmInProgress ? '#4ade80' : (cmHighlight.highlighted ? '#000' : '#D4962A')}
-                              strokeWidth={cmHighlight.highlighted ? 2 : 1.5}
-                              className={`cm-rect ${cmInProgress ? 'cm-in-progress' : ''}`}
-                            />
-
-                            {config.display.showLabels && (
-                              <text
-                                x={cmXStart + cmWidth / 2}
-                                y={cmYOffset + CM_HEIGHT / 2}
-                                fontSize="9"
-                                fill="#ffffff"
-                                fontFamily="monospace"
-                                fontWeight="bold"
-                                textAnchor="middle"
-                                dominantBaseline="middle"
-                              >
-                                {cm.name}
-                              </text>
-                            )}
-                          </g>
-                        );
-                      })}
-                    </g>
-                  );
-                })}
-              </g>
-            );
-          })}
-
-          {/* Marker line */}
-          {config.features.markerEnabled && marker.active && (
-            <line
-              x1={marker.xPosition}
-              y1={30}
-              x2={marker.xPosition}
-              y2={filteredEMs.length * ROW_HEIGHT + 50}
-              stroke="#FF6B6B"
-              strokeWidth="2"
-              strokeDasharray="6,3"
-              className="marker-line"
-            />
+                {w.label}
+              </button>
+            ))
           )}
-        </svg>
+        </div>
+        {fitHighlight && <span className="tl-window-ai">Fitted to highlight</span>}
+        <span className="tl-guide-span data">
+          {formatClock(domain.min)} → {formatClock(domain.max)}
+        </span>
+        <span className="tl-guide-counts data">
+          {totals.em} EM · {totals.sm} SM · {totals.cm} CM
+        </span>
+        {hiddenCount > 0 && (
+          <span className="tl-guide-hidden">
+            {hiddenCount} EM{hiddenCount === 1 ? '' : 's'} outside this window
+          </span>
+        )}
+        <ul className="tl-legend" aria-label="Legend">
+          <li><span className="sw sw-running" />Running</li>
+          <li><span className="sw sw-scheduled" />Scheduled</li>
+          <li><span className="sw sw-done" />Completed</li>
+          <li><span className="sw sw-overrun" />CM past SM end</li>
+        </ul>
       </div>
 
-      {/* Tooltip */}
-      {config.features.tooltipEnabled && tooltip.visible && (
-        <div
-          className="timeline-tooltip"
-          style={{
-            left: tooltip.x + 10,
-            top: tooltip.y - 10,
-          }}
-        >
-          <div className="tooltip-time">{tooltip.time}</div>
-          {tooltip.delta && (
-            <div className={`tooltip-delta ${tooltip.deltaMs && tooltip.deltaMs >= 0 ? 'delta-positive' : 'delta-negative'}`}>
-              Δ {tooltip.delta}
-            </div>
-          )}
-          {(tooltip.emName || tooltip.smName || tooltip.cmName) && (
-            <div className="tooltip-path">
-              {[tooltip.emName, tooltip.smName, tooltip.cmName]
-                .filter(Boolean)
-                .join(' → ')}
-            </div>
+      <a className="skip-link" href="#timetable">
+        Skip to timetable
+      </a>
+      <div
+        className="tl-scroll"
+        ref={scrollRef}
+        onMouseMove={handleMove}
+        onMouseLeave={() => setPointer(null)}
+        onDoubleClick={handleDoubleClick}
+        onClick={() => markerMs !== null && setMarkerMs(null)}
+        style={{ cursor: markerMs !== null ? 'crosshair' : undefined }}
+      >
+        <div style={{ width: svgWidth }}>
+          {/* Axis stays pinned while rows scroll */}
+          <svg className="tl-axis" width={svgWidth} height={AXIS_H} aria-hidden="true">
+            {showTicks &&
+              ticks.map((t) =>
+                t.isMajor ? (
+                  <g key={t.ms}>
+                    {/* Skip labels the now flag would cover */}
+                    {showLabels && !(nowInRange && Math.abs(t.x - x(now)) < 76) && (
+                      <text className="tl-tick-label" x={t.x} y={15} textAnchor="middle">
+                        {majorFormat(t.ms)}
+                      </text>
+                    )}
+                    <line className="tl-tick-major" x1={t.x} x2={t.x} y1={22} y2={AXIS_H} />
+                  </g>
+                ) : (
+                  <line key={t.ms} className="tl-tick-minor" x1={t.x} x2={t.x} y1={28} y2={AXIS_H} />
+                )
+              )}
+            {nowInRange && (
+              <g className="tl-now-flag">
+                <rect x={x(now) - 36} y={3} width={72} height={19} rx={2} />
+                <text x={x(now)} y={16.5} textAnchor="middle">{formatClock(now)}</text>
+              </g>
+            )}
+          </svg>
+
+          <svg className="tl-rows" width={svgWidth} height={rowsH} onKeyDown={handleNavKey} aria-label="EM rows; arrow keys move between items">
+            {showTicks &&
+              ticks.map((t) => (
+                <line key={t.ms} className={t.isMajor ? 'tl-grid-major' : 'tl-grid-minor'} x1={t.x} x2={t.x} y1={0} y2={rowsH} />
+              ))}
+
+            {visibleEMs.length === 0 && (
+              <text className="tl-window-empty" x={LABEL_W} y={48}>
+                No EM has activity in this window. Pick a longer window or All.
+              </text>
+            )}
+
+            {visibleEMs.map((em, i) => {
+              const rowTop = i * ROW_H;
+              const phase = emPhase(em, now);
+              const emH = highlight('em', em.id);
+              const b = emBounds(em, now);
+              const rowClass =
+                (em.id === selectedEmId ? ' is-selected' : phase === 'running' ? ' is-running' : '') +
+                (emH.on ? ' is-highlighted' : '');
+              const barY = rowTop + PAD_T;
+              const meta =
+                phase === 'running'
+                  ? `running · ${formatDuration(now - b.start)}`
+                  : phase === 'scheduled'
+                    ? `due ${formatClock(b.start)}`
+                    : span < 10 * 60000
+                      ? `${formatClock(b.start)}–${formatClock(b.end)}`
+                      : `${formatClockShort(b.start)}–${formatClockShort(b.end)}`;
+              return (
+                <g key={em.id} style={{ opacity: emH.dim ? config.highlight.dimOpacity : 1 }}>
+                  <rect className={`tl-row${rowClass}`} x={0.5} y={rowTop + 0.5} width={svgWidth - 1} height={ROW_H - 1} />
+
+                  <g
+                    className={`tl-em${isSelected('em', em.id) ? ' is-selected' : ''}`}
+                    role="button"
+                    {...nav(`em-${em.id}`, i)}
+                    aria-label={`${em.name}, ${phase}`}
+                    onClick={() => onSelect({ kind: 'em', id: em.id })}
+                    onKeyDown={(e) => activate(e, { kind: 'em', id: em.id })}
+                  >
+                    <rect className="tl-hit tl-em-hit" x={0} y={rowTop} width={LABEL_W - 8} height={ROW_H} />
+                    <text
+                      className="tl-em-name"
+                      x={20}
+                      y={barY + smH / 2}
+                      fill={emH.on ? config.highlight.highlightColor : customColors.emColor ?? 'var(--ink)'}
+                      textDecoration={emH.on ? 'underline' : undefined}
+                    >
+                      {em.name}
+                    </text>
+                    <text className={`tl-em-meta is-${phase}`} x={20} y={barY + smH + 15}>
+                      {meta}
+                    </text>
+                  </g>
+
+                  {em.sms.length > 0 && (
+                    <line className="tl-service" x1={x(b.start)} x2={x(b.end)} y1={barY + smH / 2} y2={barY + smH / 2} />
+                  )}
+
+                  {em.sms.map((sm, smIndex) => {
+                    const s = startMs(sm.startTime);
+                    const e = endMs(sm.endTime, now);
+                    const smPhase = phaseOf(sm.startTime, sm.endTime, now);
+                    const h = highlight('sm', sm.id);
+                    const x0 = x(s);
+                    const w = x(e) - x0;
+                    const y = barY;
+                    const x1 = Math.max(x(e), x0 + 2);
+                    const xn = Math.min(Math.max(x(now), x0), x1);
+                    // A label shows only if it fits its bar (13px semi-condensed, about 7px a character)
+                    const labelFits = showLabels && w >= sm.name.length * 7 + 12;
+                    return (
+                      <g key={sm.id} style={{ opacity: h.dim ? config.highlight.dimOpacity : 1 }}>
+                        <g
+                          className={`tl-item tl-sm is-${smPhase}${isSelected('sm', sm.id) ? ' is-selected' : ''}`}
+                          role="button"
+                          {...nav(`sm-${sm.id}`, i)}
+                          aria-label={`${sm.name}, ${em.name}, ${smPhase}, ${formatClock(s)} to ${formatClock(e)}`}
+                          onClick={() => onSelect({ kind: 'sm', id: sm.id })}
+                          onKeyDown={(ev) => activate(ev, { kind: 'sm', id: sm.id })}
+                          onMouseEnter={() => setHover({ em: em.name, sm: sm.name })}
+                          onMouseLeave={() => setHover({})}
+                        >
+                          <rect className="tl-hit" x={x0} y={y - 4} width={Math.max(w, 4)} height={smH + 8} />
+                          {renderBar(s, e, y, smH, smPhase, customColors.smColor ?? 'var(--done)', h)}
+                          {/* Platform tick where the SM starts */}
+                          {s >= domain.min && <line className="tl-sm-tick" x1={x0} x2={x0} y1={y - 5} y2={y + smH + 5} />}
+                          {labelFits && (
+                            <>
+                              {/* Clip every label to its bar; a running label is dark on the solid part, yellow over the outline */}
+                              <clipPath id={`tl-clip-${sm.id}`}>
+                                <rect x={x0} y={y} width={x1 - x0} height={smH} />
+                              </clipPath>
+                              <text className="tl-sm-label" x={x0 + 7} y={y + smH / 2} clipPath={`url(#tl-clip-${sm.id})`}>
+                                {sm.name}
+                              </text>
+                              {smPhase === 'running' && (
+                                <>
+                                  <clipPath id={`tl-clip-run-${sm.id}`}>
+                                    <rect x={x0} y={y} width={Math.max(xn - x0, 0)} height={smH} />
+                                  </clipPath>
+                                  <text
+                                    className="tl-sm-label is-on-signal"
+                                    x={x0 + 7}
+                                    y={y + smH / 2}
+                                    clipPath={`url(#tl-clip-run-${sm.id})`}
+                                    aria-hidden="true"
+                                  >
+                                    {sm.name}
+                                  </text>
+                                </>
+                              )}
+                            </>
+                          )}
+                        </g>
+                        {/* Alternate CM lanes so a CM running past its SM never collides with the next SM's CM */}
+                        {sm.cms.map((cm) => renderCM(em, sm, cm, smIndex % 2, rowTop, i))}
+                      </g>
+                    );
+                  })}
+                </g>
+              );
+            })}
+
+            {nowInRange && <line className="tl-now" x1={x(now)} x2={x(now)} y1={0} y2={rowsH} />}
+            {markerMs !== null && <line className="tl-marker" x1={x(markerMs)} x2={x(markerMs)} y1={0} y2={rowsH} />}
+          </svg>
+        </div>
+      </div>
+
+      {config.features.tooltipEnabled && pointer && (
+        <div className="tl-tooltip" style={{ left: pointer.x + 14, top: pointer.y + 14 }} role="status">
+          <div className="tl-tooltip-time data">{formatClock(pointer.ms)}</div>
+          {markerMs !== null && <div className="tl-tooltip-delta data">Δ {formatDelta(pointer.ms - markerMs)} from marker</div>}
+          {(hover.em || hover.sm || hover.cm) && (
+            <div className="tl-tooltip-path">{[hover.em, hover.sm, hover.cm].filter(Boolean).join(' › ')}</div>
           )}
         </div>
       )}
-
-      <div className="timeline-info">
-        <p>
-          <strong>Timeline Range:</strong> {formatTime(timelineData.minTime.toISOString())} to{' '}
-          {formatTime(timelineData.maxTime.toISOString())}
-        </p>
-        <p>
-          <strong>Duration:</strong> {Math.round((timelineData.maxTime.getTime() - timelineData.minTime.getTime()) / 60000)} minutes
-        </p>
-        <p>
-          <strong>Showing EMs:</strong> {filteredEMs.length}
-        </p>
-        <p>
-          <strong>Total SMs:</strong>{' '}
-          {filteredEMs.reduce((sum, e) => sum + e.sms.length, 0)}
-        </p>
-        <p>
-          <strong>Total CMs:</strong>{' '}
-          {filteredEMs.reduce(
-            (sum, e) =>
-              sum + e.sms.reduce((s, sm) => s + sm.cms.length, 0),
-            0
-          )}
-        </p>
-      </div>
     </div>
   );
 };

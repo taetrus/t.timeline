@@ -1,18 +1,16 @@
 .clock {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  font-family: monospace;
-  color: var(--text-secondary);
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
 }
 
 .clock-time {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--accent-primary);
+  font-size: 16px;
+  font-weight: 500;
 }
 
 .clock-date {
-  font-size: 0.85rem;
-  color: var(--text-muted);
+  font-size: 12px;
+  color: var(--ink-2);
 }

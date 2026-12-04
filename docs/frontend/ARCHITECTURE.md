@@ -2,7 +2,7 @@
 
 ## Overview
 
-The frontend is a Vite-powered React + TypeScript single-page app. It renders a timeline visualization alongside an AI chat panel and a live feed control panel. The app coordinates data from backend REST APIs, SSE live events, and AI-provided configuration overlays.
+The frontend is a Vite-powered React + TypeScript single-page app. It renders a live timeline (the service graph), a timetable ledger for the selected EM and a collapsible AI assistant panel, under a top bar with the live feed controls. The app coordinates data from backend REST APIs, SSE live events, and AI-provided configuration overlays.
 
 Entry points:
 
@@ -24,12 +24,12 @@ App mount
   -> fetch EMs via timelineApi.getAllEMs()
   -> fetch live status via liveApi.getStatus()
   -> connect SSE via useLiveFeed()
-  -> render ConfigurableTimeline + LiveControlPanel + ChatPanel
+  -> render top bar (LiveControlPanel, Clock) + ConfigurableTimeline + TimetableLedger + ChatPanel
 
 User sends chat
   -> timelineApi.chat(message, sessionId)
   -> append assistant response
-  -> apply optional config
+  -> apply optional config (withoutBackendDefaults)
   -> reload EMs
 
 Live event arrives
@@ -40,9 +40,10 @@ Live event arrives
 
 ## Layout Structure
 
-`App` renders a two-column grid:
+`App` renders a top bar above the work area:
 
-- Left: Live Feed panel + timeline graph (`ConfigurableTimeline`).
-- Right: AI chat panel (`ChatPanel`).
+- Top bar: wordmark, live controls, assistant view chip, model ID, clock.
+- Work area: timeline (`ConfigurableTimeline`) and ledger (`TimetableLedger`).
+- Right: assistant (`ChatPanel`), hidden or shown with the panel button or `/`. The choice is kept in `localStorage` (`timeline-chat-open`).
 
-On smaller screens (max-width 1024px), the layout stacks timeline above chat.
+Below 1180px the ledger moves under the timeline. Below 820px everything stacks in one scrolling column. See [STYLING.md](STYLING.md).
