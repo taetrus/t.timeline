@@ -61,11 +61,8 @@ You have access to functions to:
 When asked about timeline data, call the appropriate query/create functions.
 When asked to modify the visualization (colors, filters, zoom, highlights), use the config functions.
 
-For config changes, ALWAYS include the returned JSON config in your response so the UI can apply it.
-Format config responses as:
-CONFIG_START
-{json config here}
-CONFIG_END
+The UI applies the result of a config function automatically.
+Do not repeat the config JSON in your response. Describe the change in one short sentence.
 
 Always provide helpful, concise responses based ONLY on actual tool results.
 Remember: 2026 is correct. Do not change it to 2025.

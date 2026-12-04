@@ -57,6 +57,7 @@ t.timeline/
 │   │   ├── TimelineAIService.java        # Main AI service with session history
 │   │   ├── TimelineTools.java            # Data @Tool methods (30 tools)
 │   │   ├── TimelineConfigTools.java      # Display-config @Tool methods (7 tools)
+│   │   ├── ConfigCapture.java            # Per-request holder: config tools -> UI (via ToolContext)
 │   │   └── AIResponseDTO.java            # Tool response DTOs with UTC string timestamps
 │   ├── mcp/                               # MCP server (Spring AI MCP Server Boot Starter)
 │   │   ├── McpServerConfiguration.java   # ToolCallbackProvider bean (shared by chat + MCP)
@@ -94,7 +95,8 @@ t.timeline/
 │   ├── application-lmstudio.yml           # LMStudio profile
 │   └── prompts/                           # System prompts, one per profile
 │
-├── src/test/java/.../TimelineApplicationTests.java  # Context-load test (only test)
+├── src/test/java/.../TimelineApplicationTests.java  # Context-load test
+├── src/test/java/.../ai/TimelineAIServiceConfigTest.java  # Config hand-off tests
 │
 ├── frontend/                              # React + TypeScript
 │   ├── src/
@@ -265,7 +267,7 @@ The application uses **declarative tools** (NOT context-based prompting) to let 
 29. **getTimelineStats** - Counts of EMs, SMs and CMs
 30. **getServerInfo** - Information about the Timeline MCP server
 
-**Display Config Tools (TimelineConfigTools.java)** - return a `TimelineConfigDTO` that the frontend applies:
+**Display Config Tools (TimelineConfigTools.java)** - return a `TimelineConfigDTO` that the frontend applies. Each tool also records its result in the request's `ConfigCapture` (passed through Spring AI's `ToolContext`); `TimelineAIService` sends that config to the UI. The model does not retype the JSON, and any `CONFIG_START`/`CONFIG_END` block in a reply is stripped:
 31. **configureTimelineDisplay** - Combined display settings
 32. **filterTimelineByEntities** - Show only selected EMs/SMs/CMs
 33. **filterTimelineByTimeRange** - Show only a time window
@@ -934,9 +936,13 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 
 **Last Updated**: 2026-12-04
 **AI Assistant**: Claude Code
-**Version**: 3.2
+**Version**: 3.3
 
 ### Changelog
+- **v3.3** (2026-12-04):
+  - AI view commands: config tools hand their result to the UI through `ConfigCapture` in the `ToolContext`; the model no longer retypes the config JSON. Fixes the raw `CONFIG_START` block in replies when a model wrote malformed JSON
+  - Config blocks are always stripped from replies; session history stores the clean text
+  - Added `TimelineAIServiceConfigTest` (6 tests)
 - **v3.2** (2026-12-04):
   - UI redesign (railway timetable): new `TimetableLedger`, `timeFormat.ts`, `useNow`; removed unused `TimelineGraph`
   - Root `DESIGN.md` is now the visual design system; the architecture doc moved to `docs/ARCHITECTURE.md`; added `PRODUCT.md`

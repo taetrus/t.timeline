@@ -124,12 +124,16 @@ public class TimelineAIService {
             UserMessage currentUserMessage = new UserMessage(userMessage);
             messages.add(currentUserMessage);
 
+            // Config tools record their result here, so the UI gets the config as the tool built it
+            ConfigCapture configCapture = new ConfigCapture();
+
             // Configure options with tools
             OpenAiChatOptions options = OpenAiChatOptions.builder()
                 .model(modelService.getCurrentModel())
                 .temperature(temperature)
                 .maxTokens(maxTokens)
                 .toolCallbacks(toolCallbackProvider.getToolCallbacks())
+                .toolContext(Map.of(ConfigCapture.KEY, configCapture))
                 .build();
 
             // Call the chat model
@@ -137,22 +141,32 @@ public class TimelineAIService {
             ChatResponse chatResponse = chatModel.call(prompt);
             String rawResponse = chatResponse.getResult().getOutput().getText();
 
-            // Parse config from response if present
+            // Strip any CONFIG_START/CONFIG_END block; a config a tool built wins over the model's copy
             ParsedResponse parsed = parseConfigFromResponse(rawResponse);
+            TimelineConfigDTO config = configCapture.latest();
+            if (config != null) {
+                log.info("Config captured from tool for session {}", sessionId);
+            } else {
+                config = parsed.config();
+            }
+            String text = parsed.text();
+            if (text.isBlank() && config != null) {
+                text = "The timeline view is updated.";
+            }
 
-            // Store the exchange in history (with original response)
+            // Store the clean text, so the history does not teach the model to repeat config JSON
             session.addMessage(currentUserMessage);
-            session.addMessage(new AssistantMessage(rawResponse));
+            session.addMessage(new AssistantMessage(text));
 
             // Trim history if too long
             session.trimHistory(MAX_HISTORY_MESSAGES);
 
-            log.info("AI response for session {}: {}", sessionId, parsed.text());
-            if (parsed.config() != null) {
-                log.info("Config extracted from response: {}", parsed.config());
+            log.info("AI response for session {}: {}", sessionId, text);
+            if (config != null) {
+                log.info("Config for the UI: {}", config);
             }
 
-            return new ChatResult(parsed.text(), sessionId, parsed.config());
+            return new ChatResult(text, sessionId, config);
 
         } catch (Exception e) {
             // Check if it's a timeout error (can be wrapped in various exception types)
@@ -227,8 +241,10 @@ public class TimelineAIService {
     }
 
     /**
-     * Parse CONFIG_START/CONFIG_END markers from response and extract config.
+     * Remove a CONFIG_START/CONFIG_END block from the response and try to parse it.
+     * The block is always removed from the text, also when its JSON does not parse.
      * Handles markdown formatting (bold, code blocks) that AI models may add.
+     * This is only a fallback: config tools hand their result over through {@link ConfigCapture}.
      */
     private ParsedResponse parseConfigFromResponse(String response) {
         // Find markers with optional markdown bold formatting (**CONFIG_START** or CONFIG_START)
@@ -267,12 +283,12 @@ public class TimelineAIService {
 
                 try {
                     TimelineConfigDTO config = objectMapper.readValue(configJson, TimelineConfigDTO.class);
-                    log.info("Successfully parsed timeline config from AI response");
+                    log.info("Parsed timeline config block from AI response");
                     return new ParsedResponse(cleanText, config);
                 } catch (Exception e) {
-                    log.warn("Failed to parse config JSON from response: {}", e.getMessage());
+                    log.warn("Config block in AI response did not parse, removed it from the reply: {}", e.getMessage());
                     log.debug("Config JSON that failed to parse: {}", configJson);
-                    return new ParsedResponse(response, null);
+                    return new ParsedResponse(cleanText, null);
                 }
             }
         }

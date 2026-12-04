@@ -729,7 +729,8 @@ end
 LLM --> CM : Final text response
 CM --> AIS : ChatResponse
 
-AIS -> AIS : parseConfigFromResponse()\n(CONFIG_START/CONFIG_END markers)
+AIS -> AIS : config = ConfigCapture.latest()\n(set by config tools via ToolContext)
+AIS -> AIS : parseConfigFromResponse()\n(strip any CONFIG_START block; fallback parse)
 AIS -> AIS : Store exchange in session\n(UserMessage + AssistantMessage)
 AIS -> AIS : trimHistory(20)
 
@@ -744,13 +745,22 @@ FE --> User : Display response
 
 ### 6.4 Timeline Config via AI
 
-The AI can control timeline visualization by embedding JSON between `CONFIG_START`/`CONFIG_END` markers
-in its response. The `parseConfigFromResponse()` method:
+The AI controls the timeline view through the config tools (`TimelineConfigTools`). The config reaches
+the UI as the tool built it; the model does not retype it:
 
-1. Regex-matches markers (handles `**CONFIG_START**` bold formatting)
-2. Strips markdown code block formatting (`` ```json ... ``` ``)
-3. Deserializes JSON to `TimelineConfigDTO`
-4. Returns cleaned text + config separately
+1. `TimelineAIService.chat()` creates one `ConfigCapture` per request and passes it in the tool context
+   (`OpenAiChatOptions.toolContext(...)`). Spring AI does not send the tool context to the model.
+2. Each config tool takes a `ToolContext` parameter and records its `TimelineConfigDTO` in the capture.
+   The last config wins. MCP calls carry a tool context without the capture key, so the tools skip the capture.
+3. After the call, the service uses `ConfigCapture.latest()` as the config.
+4. `parseConfigFromResponse()` removes any `CONFIG_START`/`CONFIG_END` block from the reply text, also when
+   its JSON does not parse. Its parse result is used only when no config tool ran.
+5. If the reply is empty after this, the text is "The timeline view is updated."
+6. The session history stores the clean text, not the raw reply.
+
+Before this, the system prompt told the model to copy the tool JSON between the markers. Free models often
+copied it in the wrong shape (for example display keys at the top level). The parse then failed, the raw block
+showed in the chat, and the view did not change.
 
 The frontend applies the config to `ConfigurableTimeline`, enabling AI-driven zoom, filter,
 highlight, and style changes.
