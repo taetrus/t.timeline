@@ -76,7 +76,7 @@ POST /api/ai/chat
 - `com.kk.timeline.domain`
   - `EM`, `SM`, `CM`, `S`.
 - `com.kk.timeline.ai`
-  - `TimelineAIService`, `TimelineTools`, `TimelineConfigTools`, `ToolCallbackConfig`, `AIResponseDTO`.
+  - `TimelineAIService`, `TimelineTools`, `TimelineConfigTools`, `AIResponseDTO`.
 - `com.kk.timeline.dto`
   - `TimelineDTO`, `TimelineConfigDTO`.
 - `com.kk.timeline.mcp`

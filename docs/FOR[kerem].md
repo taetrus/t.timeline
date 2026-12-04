@@ -330,6 +330,26 @@ LLM calls can be slow. Really slow. Especially with tool calling.
 
 Set these in `application-{profile}.yml`.
 
+### 7. The Free Model That Vanished (Twice)
+
+We left the project alone for nine months. When we came back, every chat answer was the same error: *"stepfun/step-3.5-flash:free is no longer available on OpenRouter: no provider serves this model anymore."*
+
+The code was fine. All tests passed and the frontend built cleanly. The **config** had rotted. A free model is like a pop-up shop: it is there one season and then a different shop is in its place. This had already happened once: the earlier default, `xiaomi/mimo-v2-flash:free`, went the same way.
+
+Swapping in another free model would only reset the clock. So we switched the default to `openrouter/free`. It is not a model. It is OpenRouter's router, and it picks an available free model for each request. Think of it as "take me to any open shop" rather than an address that can go dark.
+
+The trade-off: the model behind the router can change from one request to the next, so answer quality can vary. To pin a model, set `OPENAI_MODEL`. To find candidates, call `GET /api/models` and filter for `isFree` and `supportsTools`.
+
+How we checked it: we did not trust the model list. For each candidate we sent *"Create an EM named X, then tell me how many EMs exist,"* then queried the database to confirm that X really existed. This test catches a model that claims to call a tool but does not.
+
+**Lesson**: Everything the app depends on can rot, not only the code. Free external dependencies rot fastest. Point at something stable (here, a router), and keep a quick end-to-end test that shows the real thing works.
+
+### 8. Docs Drift Quietly
+
+On the same return trip, `CLAUDE.md` claimed 29 tools (the real number was 37). It listed a deleted `ToolCallbackConfig.java`, promised 8 sample EMs (seeding has been off since the live feed arrived), and linked six docs that no longer existed. Nothing failed, so nobody noticed.
+
+**Lesson**: Take the numbers from the running system, not from memory. The startup log says `Registered tools: 37`, so the doc says 37.
+
 ---
 
 ## Best Practices We Discovered
@@ -527,4 +547,4 @@ The LLM is just a really smart function router. Your job is to give it good func
 ---
 
 *Written with love, caffeine, and occasional frustration.*
-*Last updated: 2026-02-18*
+*Last updated: 2026-12-04*

@@ -66,7 +66,7 @@ Bash:
 ```bash
 OPENAI_API_KEY="sk-or-v1-your-key" \
 OPENAI_BASE_URL="https://openrouter.ai/api" \
-OPENAI_MODEL="xiaomi/mimo-v2-flash:free" \
+OPENAI_MODEL="openrouter/free" \
 mvn spring-boot:run
 ```
 
@@ -74,7 +74,7 @@ PowerShell:
 ```powershell
 $env:OPENAI_API_KEY="sk-or-v1-your-key"
 $env:OPENAI_BASE_URL="https://openrouter.ai/api"
-$env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
+$env:OPENAI_MODEL="openrouter/free"
 mvn spring-boot:run
 ```
 
@@ -206,7 +206,7 @@ Bash:
 ```bash
 OPENAI_API_KEY="sk-or-v1-your-key" \
 OPENAI_BASE_URL="https://openrouter.ai/api" \
-OPENAI_MODEL="xiaomi/mimo-v2-flash:free" \
+OPENAI_MODEL="openrouter/free" \
 mvn spring-boot:run
 ```
 
@@ -214,7 +214,7 @@ PowerShell:
 ```powershell
 $env:OPENAI_API_KEY="sk-or-v1-your-key"
 $env:OPENAI_BASE_URL="https://openrouter.ai/api"
-$env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"
+$env:OPENAI_MODEL="openrouter/free"
 mvn spring-boot:run
 ```
 
@@ -222,10 +222,12 @@ mvn spring-boot:run
 
 | Model | Cost | Quality | Tool Calling |
 |-------|------|---------|-------------|
-| `xiaomi/mimo-v2-flash:free` | Free | Good | Yes |
-| `openai/gpt-4-turbo` | Paid | Excellent | Yes |
-| `openai/gpt-3.5-turbo` | Low | Good | Yes |
-| `anthropic/claude-3-sonnet` | Paid | Excellent | Yes |
+| `openrouter/free` (default) | Free | Good (tested 2026-12-04); serving model varies per request | Yes |
+| `nvidia/nemotron-3-ultra-550b-a55b:free` | Free | Good (tested 2026-12-04) | Yes |
+| `nvidia/nemotron-3.5-super-vl:free` | Free | Good (tested 2026-12-04) | Yes |
+| Paid OpenAI / Anthropic models | Paid | Not tested | Yes |
+
+OpenRouter removes free models without notice. The default `openrouter/free` router picks an available free model, so it does not break when one model goes away. If you pin a model with `OPENAI_MODEL` and chat returns HTTP 404 "no provider serves this model anymore", pick another model with `isFree` and `supportsTools` from `GET /api/models`.
 
 You can switch models at runtime using the **ModelSelector** dropdown in the chat panel.
 Filter by "Free" and "Tool Capable" checkboxes to find compatible models.
@@ -449,7 +451,7 @@ After starting all services, verify each is working:
 |----------|---------|-------------|
 | `OPENAI_API_KEY` | *(none -- required for AI)* | API key for OpenRouter or LLM provider |
 | `OPENAI_BASE_URL` | `https://openrouter.ai/api` | LLM API base URL |
-| `OPENAI_MODEL` | `xiaomi/mimo-v2-flash:free` | Default AI model |
+| `OPENAI_MODEL` | `openrouter/free` | Default AI model |
 | `SPRING_PROFILES_ACTIVE` | `openrouter` | Spring profile (`openrouter` or `lmstudio`) |
 | `APP_DATA_INIT_SAMPLE_DATA` | `false` | Load 8 sample EMs on startup |
 | `WHISPER_URL` | `http://localhost:8000` | Whisper server address |

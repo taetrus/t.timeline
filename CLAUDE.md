@@ -37,7 +37,7 @@ When users refer to "EM1", "SM3", "CM7" etc., they are referring to the **NAME f
 ```
 t.timeline/
 ├── src/main/java/com/kk/timeline/
-│   ├── TimelineApplication.java          # Spring Boot main entry point
+│   ├── TimelineApplication.java          # Spring Boot main entry point (@EnableScheduling)
 │   ├── domain/                            # JPA domain classes
 │   │   ├── EM.java                       # EM model (top-level objects)
 │   │   ├── SM.java                       # SM model (time intervals)
@@ -50,31 +50,51 @@ t.timeline/
 │   │   └── SRepository.java
 │   ├── service/                           # Business logic
 │   │   ├── TimelineService.java          # CRUD + validation (CRITICAL)
-│   │   ├── SpeechService.java            # Whisper API integration
-│   │   └── ModelService.java             # AI model management
+│   │   ├── SpeechService.java            # Spring AI audio transcription (Whisper API)
+│   │   ├── AudioConverter.java           # WebM/Opus -> WAV conversion with ffmpeg
+│   │   └── ModelService.java             # AI model list + selection
 │   ├── ai/                                # AI integration (Spring AI)
 │   │   ├── TimelineAIService.java        # Main AI service with session history
-│   │   ├── TimelineTools.java            # Declarative @Tool definitions (29 tools)
-│   │   └── ToolCallbackConfig.java       # Tool callback provider wiring
+│   │   ├── TimelineTools.java            # Data @Tool methods (30 tools)
+│   │   ├── TimelineConfigTools.java      # Display-config @Tool methods (7 tools)
+│   │   └── AIResponseDTO.java            # Tool response DTOs with UTC string timestamps
+│   ├── mcp/                               # MCP server (Spring AI MCP Server Boot Starter)
+│   │   ├── McpServerConfiguration.java   # ToolCallbackProvider bean (shared by chat + MCP)
+│   │   ├── TimelineMcpResources.java     # MCP resources + resource templates
+│   │   └── TimelineMcpPrompts.java       # MCP prompts
+│   ├── live/                              # Live feed simulation
+│   │   ├── LiveTimelineGenerator.java    # Generates EMs/SMs/CMs and streams SSE events
+│   │   ├── LiveEvent.java                # SSE event payload
+│   │   └── LiveStatus.java               # Generator status
 │   ├── controller/                        # REST API
 │   │   ├── TimelineController.java       # Timeline CRUD endpoints
+│   │   ├── LiveTimelineController.java   # Live feed SSE + start/stop/reset/speed
 │   │   ├── AIController.java             # AI chat endpoint
 │   │   ├── SpeechController.java         # Speech-to-text endpoints
 │   │   └── ModelController.java          # Model selection endpoints
 │   ├── config/                            # Configuration
-│   │   ├── DataInitializer.java          # Test data generator (8 EMs)
-│   │   ├── ChatClientConfiguration.java  # ChatClient bean + headers + SpeechProperties
+│   │   ├── DataInitializer.java          # Sample data (8 EMs) - OFF by default
+│   │   ├── AIProperties.java             # app.ai.* (system prompt path, request timeout)
+│   │   ├── ChatClientConfiguration.java  # RestClientCustomizers: OpenRouter headers + timeout
+│   │   ├── TranscriptionConfiguration.java # Audio transcription config notes
 │   │   ├── SpeechProperties.java         # Speech-to-text config (app.speech.*)
+│   │   ├── JacksonConfig.java            # UTC serialization for Instant
 │   │   ├── OpenRouterHeadersProperties.java  # Config properties
 │   │   ├── OpenRouterHeaderInterceptor.java  # HTTP interceptor
-│   │   └── RestClientConfig.java         # RestClient customization
+│   │   └── RestClientConfig.java         # RestTemplate bean + customizer
 │   └── dto/                               # Data Transfer Objects
 │       ├── TimelineDTO.java              # Timeline data transfer object
+│       ├── TimelineConfigDTO.java        # Display config returned by config tools
 │       ├── SpeechDTO.java                # Transcription request/response
 │       └── ModelDTO.java                 # Model status/selection
 │
 ├── src/main/resources/
-│   └── application.yml                    # Spring Boot config + AI + Speech settings
+│   ├── application.yml                    # Common config: DB, speech, MCP server, logging
+│   ├── application-openrouter.yml         # OpenRouter profile (default)
+│   ├── application-lmstudio.yml           # LMStudio profile
+│   └── prompts/                           # System prompts, one per profile
+│
+├── src/test/java/.../TimelineApplicationTests.java  # Context-load test (only test)
 │
 ├── frontend/                              # React + TypeScript
 │   ├── src/
@@ -87,6 +107,9 @@ t.timeline/
 │   │   │   └── useSpeechRecording.ts     # MediaRecorder + transcription hook
 │   │   └── components/
 │   │       ├── TimelineGraph.tsx         # SVG timeline visualization
+│   │       ├── ConfigurableTimeline.tsx  # Timeline driven by AI display config
+│   │       ├── LiveControlPanel.tsx      # Live feed controls
+│   │       ├── Clock.tsx                 # Clock display
 │   │       ├── ChatPanel.tsx             # AI chat interface with voice input
 │   │       ├── ModelSelector.tsx         # Model dropdown with filter checkboxes
 │   │       ├── MicrophoneButton.tsx      # Toggle recording button
@@ -94,18 +117,18 @@ t.timeline/
 │   ├── vite.config.ts                    # Vite config with proxy
 │   └── package.json                      # npm dependencies
 │
+├── docs/                                  # Detailed docs (backend/, frontend/, MCP, live feed)
+│   └── FOR[kerem].md                     # Plain-language project story
 ├── whisper_server.py                      # Standalone Python Whisper server
 ├── start-whisper.ps1                      # PowerShell script to start Docker Whisper
 ├── start-whisper.sh                       # Bash script to start Docker Whisper (macOS/Linux)
 ├── pom.xml                                # Maven config
 ├── README.md                              # Main documentation
 ├── QUICKSTART.md                          # Setup guide (includes speech setup)
-├── PROJECT_STRUCTURE.md                   # Detailed structure guide
-├── AI_INTEGRATION_GUIDE.md                # AI architecture details
-├── AI_FUNCTION_CALLING.md                 # Function calling implementation
-├── TIME_SCALE_UPDATE.md                   # Recent time scale changes
+├── DESIGN.md                              # Architecture and design document
+├── PLANNING.md                            # Jira-style breakdown with SP estimates
+├── AGENTS.md / HELP.md                    # Agent guide / help
 └── TROUBLESHOOTING.md                     # Common issues
-
 ```
 
 ## Domain Model & Business Rules
@@ -181,9 +204,9 @@ public class CM {
 
 ### Current Implementation: Spring AI Tool Calling (1.1.2)
 
-The application uses **declarative tools** (NOT context-based prompting) to let the LLM interact with timeline data. Tools are defined with `@Tool` on `TimelineTools` methods and exposed via `MethodToolCallbackProvider`.
+The application uses **declarative tools** (NOT context-based prompting) to let the LLM interact with timeline data. Tools are defined with `@Tool` on `TimelineTools` and `TimelineConfigTools` methods and exposed via one `MethodToolCallbackProvider`. The same provider serves the chat endpoint and the MCP server.
 
-#### Available Tools (TimelineTools.java) - 29 Total
+#### Available Tools - 37 Total (30 in TimelineTools.java, 7 in TimelineConfigTools.java)
 
 **System Tools:**
 1. **getCurrentDateTime** → `String` - Get current server date/time
@@ -232,6 +255,19 @@ The application uses **declarative tools** (NOT context-based prompting) to let 
 26. **deleteEM** → `String` - Delete EM and all its SMs/CMs
 27. **deleteSM** → `String` - Delete SM and all its CMs
 28. **deleteCM** → `String` - Delete CM
+
+**Info Tools:**
+29. **getTimelineStats** - Counts of EMs, SMs and CMs
+30. **getServerInfo** - Information about the Timeline MCP server
+
+**Display Config Tools (TimelineConfigTools.java)** - return a `TimelineConfigDTO` that the frontend applies:
+31. **configureTimelineDisplay** - Combined display settings
+32. **filterTimelineByEntities** - Show only selected EMs/SMs/CMs
+33. **filterTimelineByTimeRange** - Show only a time window
+34. **highlightTimelineElements** - Highlight elements
+35. **zoomTimeline** - Zoom to a level or time range
+36. **resetTimelineConfig** - Reset to the default view
+37. **createCustomTimelineConfig** - Build a custom configuration
 
 **IMPORTANT**: When user says "E1", "SM3", "CM7", use the *ByName tools, NOT the *ById tools!
 
@@ -284,19 +320,20 @@ Store exchange in session history → Return ChatResult(response, sessionId)
 ```
 
 **How Tool Registration Works (Spring AI 1.1.2):**
-- `@Tool` methods live in `TimelineTools.java`; parameters are described with `@ToolParam`
-- `MethodToolCallbackProvider` builds tool callbacks from the annotated methods
-- `ToolCallbackConfig` exposes a `ToolCallbackProvider` bean
+- `@Tool` methods live in `TimelineTools.java` and `TimelineConfigTools.java`; parameters are described with `@ToolParam`
+- `McpServerConfiguration.timelineToolCallbackProvider()` builds one `MethodToolCallbackProvider` from both classes
+- The Spring AI MCP Server Boot Starter discovers that bean and exposes the tools over MCP (SSE at `/sse`, messages at `/mcp/message`)
 - `TimelineAIService` passes `toolCallbacks(...)` to `OpenAiChatOptions`
 
 #### Key Files for AI Integration
 
 - **`TimelineAIService.java`**: Main service with session-based chat history (max 20 messages, 30-min TTL)
-- **`TimelineTools.java`**: Defines 24 tools with `@Tool` + `@ToolParam` + logging
-- **`ToolCallbackConfig.java`**: Builds `MethodToolCallbackProvider` from `TimelineTools`
-- **`ChatClientConfiguration.java`**: Configures RestClientCustomizer for OpenRouter headers
+- **`TimelineTools.java`**: Defines 30 data tools with `@Tool` + `@ToolParam` + logging
+- **`TimelineConfigTools.java`**: Defines 7 display-config tools
+- **`McpServerConfiguration.java`**: Builds the shared `ToolCallbackProvider`
+- **`ChatClientConfiguration.java`**: RestClientCustomizer beans for OpenRouter headers and request timeout
 - **`TimelineApplication.java`**: Main class with `@EnableScheduling` for session cleanup
-- **`application.yml`**: AI config (api-key, base-url, model, temperature=0.2, max-tokens)
+- **`application-openrouter.yml` / `application-lmstudio.yml`**: AI config per profile (api-key, base-url, model, temperature=0.3, max-tokens, request timeout)
 
 ### OpenRouter Integration Pattern (CRITICAL)
 
@@ -319,12 +356,12 @@ public RestClientCustomizer openRouterHeaders(OpenRouterHeadersProperties proper
 ### Model Compatibility
 
 **Function calling support required**:
-- ✅ `xiaomi/mimo-v2-flash:free` (current default - works well with function calling)
-- ✅ `openai/gpt-4-turbo` (best)
-- ✅ `openai/gpt-3.5-turbo` (good, cheaper)
-- ✅ `anthropic/claude-3-sonnet` (excellent)
+- ✅ `openrouter/free` (current default; OpenRouter's router picks an available free model per request; tested 2026-12-04: 3 of 3 create-and-count runs passed)
+- ✅ `nvidia/nemotron-3-ultra-550b-a55b:free` (tested 2026-12-04, same test passed)
+- ✅ `nvidia/nemotron-3.5-super-vl:free` (tested 2026-12-04, same test passed)
+- Paid OpenAI/Anthropic models with tool support should work (not tested)
 
-**Note**: The `xiaomi/mimo-v2-flash:free` model provides good function calling support for free tier usage.
+**Free models disappear.** OpenRouter removes `:free` models without notice. Earlier defaults `xiaomi/mimo-v2-flash:free` and `stepfun/step-3.5-flash:free` are gone; the chat then returns HTTP 404 "no provider serves this model anymore". The `openrouter/free` router avoids this, because it does not depend on one model. The trade-off: the serving model can change between requests, so answer quality can vary. To pin a specific model, set `OPENAI_MODEL`; to find one, call `GET /api/models` and filter for `isFree` and `supportsTools`, then test with a create-and-count chat request.
 
 ### Dual Provider Support (OpenRouter + LMStudio)
 
@@ -350,9 +387,9 @@ The application supports two AI providers via **Spring profiles**:
 
 **Option A: OpenRouter (Cloud) - Default**
 
-Bash: `OPENAI_API_KEY="your-key" OPENAI_BASE_URL="https://openrouter.ai/api" OPENAI_MODEL="xiaomi/mimo-v2-flash:free" mvn spring-boot:run`
+Bash: `OPENAI_API_KEY="your-key" OPENAI_BASE_URL="https://openrouter.ai/api" OPENAI_MODEL="openrouter/free" mvn spring-boot:run`
 
-PowerShell: `$env:OPENAI_API_KEY="your-key"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"; mvn spring-boot:run`
+PowerShell: `$env:OPENAI_API_KEY="your-key"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="openrouter/free"; mvn spring-boot:run`
 
 **Option B: LMStudio (Local)**
 
@@ -496,7 +533,7 @@ const data = await timelineApi.getAllEMs();
   - `SystemMessage`, `UserMessage` - Message types
   - `ChatResponse` - Contains LLM response
   - `OpenAiChatOptions` - Configure model, temperature, functions
-- **Function Calling**: Auto-discovered from @Bean methods returning Function<T, R> with @Description
+- **Function Calling**: `@Tool` methods exposed through `MethodToolCallbackProvider` (see AI Integration Architecture)
 
 ### OpenRouter Configuration
 - **Headers required**: HTTP-Referer, X-Title
@@ -580,7 +617,7 @@ public EM create(@RequestBody String name) {
 - [ ] `mvn clean install` builds successfully
 - [ ] `mvn spring-boot:run` starts without errors
 - [ ] H2 console accessible at `http://localhost:8080/h2-console`
-- [ ] `/api/timeline/ems` returns JSON with 8 EMs
+- [ ] `/api/timeline/ems` returns JSON (empty unless `app.data.init-sample-data=true` or the live feed runs)
 
 **Frontend**:
 - [ ] `npm run build` completes without type errors
@@ -589,7 +626,7 @@ public EM create(@RequestBody String name) {
 - [ ] Chat panel sends and receives messages
 
 **AI Integration**:
-- [ ] Query "Show me all EMs" returns list of 8 EMs
+- [ ] Query "Show me all EMs" returns the current EMs
 - [ ] Query "What SMs does E1 have?" calls getSMsForEMByName (uses name lookup)
 - [ ] Command "Create EM E9" creates new EM
 - [ ] Logs show function calls: `Processing chat message with function calling`
@@ -675,10 +712,13 @@ Assistant: "SM1 runs from 10:00 to 10:15..."
 |----------|---------|-------------|
 | `OPENAI_API_KEY` | (required) | API key for OpenRouter or LLM provider |
 | `OPENAI_BASE_URL` | `https://openrouter.ai/api` | LLM API base URL |
-| `OPENAI_MODEL` | `xiaomi/mimo-v2-flash:free` | Model to use |
+| `OPENAI_MODEL` | `openrouter/free` | Model to use |
 | `WHISPER_URL` | `http://localhost:8000` | Whisper server address |
 | `WHISPER_MODEL` | `Systran/faster-whisper-small` | Speech model |
 | `WHISPER_ENABLED` | `true` | Enable/disable speech |
+| `WHISPER_API_KEY` | `OPENAI_API_KEY` | Whisper API key |
+| `WHISPER_CONVERT_TO_WAV` | `true` | Convert WebM/Opus to WAV with ffmpeg |
+| `LMSTUDIO_MODEL` | `liquid/lfm2.5-1.2b` | Model for the `lmstudio` profile |
 
 **Oneliners:**
 
@@ -696,8 +736,8 @@ spring:
       base-url: ${OPENAI_BASE_URL:https://openrouter.ai/api}
       chat:
         options:
-          model: ${OPENAI_MODEL:xiaomi/mimo-v2-flash:free}
-          temperature: 0.2
+          model: ${OPENAI_MODEL:openrouter/free}
+          temperature: 0.3
           max-tokens: 5000
 
 app:
@@ -740,11 +780,30 @@ app:
 | POST | `/api/speech/transcribe` | Transcribe audio (multipart: file, language) |
 | GET | `/api/speech/health` | Check Whisper service availability |
 
+### Live Feed Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/timeline/live/stream` | SSE stream of live events |
+| POST | `/api/timeline/live/start` | Start the generator |
+| POST | `/api/timeline/live/stop` | Stop the generator |
+| POST | `/api/timeline/live/reset` | Reset generated data |
+| GET | `/api/timeline/live/status` | Generator status |
+| PUT | `/api/timeline/live/speed` | Set speed multiplier |
+
+### MCP Server Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/sse` | MCP SSE transport (37 tools, 4 resources, 8 resource templates, 8 prompts) |
+| POST | `/mcp/message` | MCP message endpoint |
+
 ### Model Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/models` | Get current model + available models |
+| GET | `/api/models/available` | Get available models only |
 | POST | `/api/models/select` | Select model (body: `{"modelId": "..."}`) |
 | POST | `/api/models/refresh` | Refresh available models cache |
 
@@ -786,14 +845,15 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 ## Documentation Files Reference
 
 - **README.md**: High-level overview, setup instructions
-- **PROJECT_STRUCTURE.md**: Detailed file structure, component interactions
-- **AI_INTEGRATION_GUIDE.md**: Deep dive into AI architecture, OpenRouter setup
-- **AI_FUNCTION_CALLING.md**: Function calling implementation details
-- **AI_INTEGRATION_STATUS.md**: Current status of AI integration features
-- **TIME_SCALE_UPDATE.md**: Recent time scale changes (days → minutes/seconds)
 - **QUICKSTART.md**: Step-by-step setup guide
+- **DESIGN.md**: Architecture and design document
+- **PLANNING.md**: Jira-style breakdown with story-point estimates
 - **TROUBLESHOOTING.md**: Common issues and solutions
-- **DEPLOYMENT_SUMMARY.md**: Deployment configuration and summary
+- **AGENTS.md**: Repository guidelines for coding agents
+- **docs/backend/**, **docs/frontend/**: Detailed per-layer docs
+- **docs/MCP_INTEGRATION.md**: MCP server details
+- **docs/LIVE_TIMELINE_GENERATION.md**: Live feed generator
+- **docs/FOR[kerem].md**: Plain-language project story and lessons
 - **CLAUDE.md** (this file): AI assistant guide
 
 ## Best Practices for AI Assistants
@@ -838,24 +898,15 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 
 ## Git Workflow
 
-### Current Branch
-- **Branch**: `claude/update-claude-md-Idrwt`
-- **Main branch**: (not specified - check with user)
+### Branches
+- **Main branch**: `master`
+- Create a feature branch for each change
 
 ### Commit Guidelines
 1. Write clear, descriptive commit messages
 2. Reference issue/task if applicable
 3. Test before committing
 4. Push to designated branch only
-
-### Recent Commits
-```
-2663395 - Merge pull request #3 (analyze-code-and-suggest-improvements)
-53b445f - Use declarative tool callbacks for AI
-6190323 - Consolidate AI tool definitions
-cedd442 - Merge pull request #2 (claude-md updates)
-68eaa04 - Use .toolNames() for Spring AI 1.1.2 function calling
-```
 
 ## Support & Resources
 
@@ -873,11 +924,17 @@ cedd442 - Merge pull request #2 (claude-md updates)
 
 ---
 
-**Last Updated**: 2026-01-10
+**Last Updated**: 2026-12-04
 **AI Assistant**: Claude Code
-**Version**: 3.0
+**Version**: 3.1
 
 ### Changelog
+- **v3.1** (2026-12-04):
+  - Default OpenRouter model changed to the `openrouter/free` router (old default `stepfun/step-3.5-flash:free` was removed from OpenRouter)
+  - 37 tools (30 data + 7 display config); tool provider now lives in `McpServerConfiguration`
+  - Added `mcp/` and `live/` packages to the structure; removed deleted `ToolCallbackConfig`
+  - Sample data is off by default; documented live endpoints and new env variables
+  - Removed references to deleted docs
 - **v3.0** (2026-01-10):
   - Renamed Entity → EM, removed "entity" terminology
   - Renamed tables: entities → ems, state_machines → sms, concurrent_modes → cms

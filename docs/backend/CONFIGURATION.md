@@ -34,7 +34,7 @@ spring:
       base-url: ${OPENAI_BASE_URL:https://openrouter.ai/api}
       chat:
         options:
-          model: ${OPENAI_MODEL:xiaomi/mimo-v2-flash:free}
+          model: ${OPENAI_MODEL:openrouter/free}
           temperature: 0.3
           max-tokens: 5000
 
@@ -76,7 +76,7 @@ app:
 
 - `OPENAI_API_KEY`: API key for OpenRouter or other OpenAI-compatible endpoint.
 - `OPENAI_BASE_URL`: Base URL for the model API (OpenRouter or internal gateway).
-- `OPENAI_MODEL`: Model name (defaults to `xiaomi/mimo-v2-flash:free`).
+- `OPENAI_MODEL`: Model name (defaults to `openrouter/free`).
 - `LMSTUDIO_MODEL`: Model name when using the LMStudio profile.
 - `SPRING_PROFILES_ACTIVE`: `openrouter` or `lmstudio`.
 

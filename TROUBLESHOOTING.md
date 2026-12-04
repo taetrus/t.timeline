@@ -10,9 +10,9 @@
 
 1. Confirm environment variables are set:
 
-   PowerShell: `$env:OPENAI_API_KEY="your-api-key"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="xiaomi/mimo-v2-flash:free"`
+   PowerShell: `$env:OPENAI_API_KEY="your-api-key"; $env:OPENAI_BASE_URL="https://openrouter.ai/api"; $env:OPENAI_MODEL="openrouter/free"`
 
-   Bash: `export OPENAI_API_KEY="your-api-key" OPENAI_BASE_URL="https://openrouter.ai/api" OPENAI_MODEL="xiaomi/mimo-v2-flash:free"`
+   Bash: `export OPENAI_API_KEY="your-api-key" OPENAI_BASE_URL="https://openrouter.ai/api" OPENAI_MODEL="openrouter/free"`
 
 2. Restart the backend after setting variables.
 
