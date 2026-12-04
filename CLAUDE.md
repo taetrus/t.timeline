@@ -173,7 +173,7 @@ t.timeline/
 @Table(name = "ems")
 public class EM {
     private Long id;
-    private String name;  // e.g., "E1", "E2" - used for user lookups
+    private String name;  // e.g., "EM1", "EM2" - used for user lookups
     private Instant startTime;
     private Instant endTime;
     // One-to-many relationship with SMs
@@ -225,7 +225,7 @@ The application uses **declarative tools** (NOT context-based prompting) to let 
 4. **countEMs** → `long` - Count total EMs
 
 **Query Tools - EMs (by Name) - PREFERRED:**
-5. **getEMByName** → `EM` - Find EM by name (e.g., "E1", "E5")
+5. **getEMByName** → `EM` - Find EM by name (e.g., "EM1", "EM5")
 
 **Query Tools - SMs (by ID):**
 6. **getSMById** → `SM` - Get SM by ID
@@ -277,7 +277,7 @@ The application uses **declarative tools** (NOT context-based prompting) to let 
 36. **resetTimelineConfig** - Reset to the default view
 37. **createCustomTimelineConfig** - Build a custom configuration
 
-**IMPORTANT**: When user says "E1", "SM3", "CM7", use the *ByName tools, NOT the *ById tools!
+**IMPORTANT**: When user says "EM1", "SM3", "CM7", use the *ByName tools, NOT the *ById tools!
 
 #### Chat Session History
 
@@ -553,7 +553,7 @@ const data = await timelineApi.getAllEMs();
 ### 1. Violating SM Non-Overlap Constraint
 ❌ **Wrong**: Creating SM2 that overlaps with SM1 for same EM
 ```java
-// E1 has SM1: [10:00 - 10:10]
+// EM1 has SM1: [10:00 - 10:10]
 createSM(1L, "SM2", "10:05", "10:15");  // FAILS
 ```
 
@@ -635,8 +635,8 @@ public EM create(@RequestBody String name) {
 
 **AI Integration**:
 - [ ] Query "Show me all EMs" returns the current EMs
-- [ ] Query "What SMs does E1 have?" calls getSMsForEMByName (uses name lookup)
-- [ ] Command "Create EM E9" creates new EM
+- [ ] Query "What SMs does EM1 have?" calls getSMsForEMByName (uses name lookup)
+- [ ] Command "Create an EM called EM9" creates new EM
 - [ ] Logs show function calls: `Processing chat message with function calling`
 
 ### Example Test Queries
@@ -651,18 +651,18 @@ public EM create(@RequestBody String name) {
 ```
 "Show me all EMs"
 "How many EMs are there?"
-"Get E1"           // Uses getEMByName, NOT getEMById
-"Find E3"          // Uses getEMByName
+"Get EM1"          // Uses getEMByName, NOT getEMById
+"Find EM3"         // Uses getEMByName
 "Count all EMs"
 ```
 
 **SM Queries (uses name-based lookup):**
 ```
 "Show me all SMs"
-"What SMs does E1 have?"  // Uses getSMsForEMByName
+"What SMs does EM1 have?" // Uses getSMsForEMByName
 "Get SM5"                  // Uses getSMByName
 "How many SMs are there?"
-"What SM was active for E1 at 10:30?"
+"What SM was active for EM1 at 10:30?"
 ```
 
 **CM Queries (uses name-based lookup):**
@@ -675,32 +675,32 @@ public EM create(@RequestBody String name) {
 
 **Create Operations:**
 ```
-"Create a new EM called E9"
-"Add an SM to E1 from 2026-01-02T15:00:00Z to 2026-01-02T15:30:00Z"
+"Create a new EM called EM9"
+"Add an SM to EM1 from 2026-01-02T15:00:00Z to 2026-01-02T15:30:00Z"
 "Create a CM for SM5 from 11:05 to 11:25"
 ```
 
 **Update Operations:**
 ```
-"Rename E1 to MainProduction"
+"Rename EM1 to MainProduction"
 "Update SM3's name to Initialization"
 "Change CM5's end time to 15:30"
 ```
 
 **Delete Operations:**
 ```
-"Delete E8"     // Uses getEMByName first, then deleteEM
+"Delete EM8"    // Uses getEMByName first, then deleteEM
 "Remove SM15"   // Uses getSMByName first, then deleteSM
 "Delete CM20"   // Uses getCMByName first, then deleteCM
 ```
 
 **Follow-up Conversations (uses session history):**
 ```
-User: "Show me E1"
-Assistant: "E1 (ID: 1) runs from 2026-01-02T10:00:00Z..."
+User: "Show me EM1"
+Assistant: "EM1 (ID: 1) runs from 2026-01-02T10:00:00Z..."
 
-User: "What SMs does it have?"  // "it" refers to E1 from context
-Assistant: "E1 has 3 SMs..."
+User: "What SMs does it have?" // "it" refers to EM1 from context
+Assistant: "EM1 has 3 SMs..."
 
 User: "Tell me about the first one"  // context-aware
 Assistant: "SM1 runs from 10:00 to 10:15..."
@@ -708,7 +708,7 @@ Assistant: "SM1 runs from 10:00 to 10:15..."
 
 **Validation tests** (should fail gracefully):
 ```
-"Create an SM for E1 that overlaps with SM1"  // Explains non-overlap constraint
+"Create an SM for EM1 that overlaps with SM1" // Explains non-overlap constraint
 "Add a CM to SM1 that starts before SM1"      // Explains start time rule
 ```
 
@@ -768,7 +768,7 @@ app:
 |--------|----------|-------------|
 | GET | `/ems` | Get all EMs with SMs and CMs |
 | GET | `/ems/{id}` | Get specific EM |
-| POST | `/ems` | Create EM (body: `{"name": "E9"}`) |
+| POST | `/ems` | Create EM (body: `{"name": "EM9"}`) |
 | GET | `/sms/{id}` | Get SM by ID |
 | POST | `/sms` | Create SM |
 | GET | `/cms/{id}` | Get CM by ID |
@@ -905,7 +905,7 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 | Frontend connection error | Backend not running | Start backend on port 8080 |
 | Build fails | Dependency issue | `mvn clean install` |
 | Type errors | Frontend out of sync | Check types.ts matches backend DTOs |
-| "E1 not found" | Wrong lookup | Use getEMByName (by name), not getEMById |
+| "EM1 not found" | Wrong lookup | Use getEMByName (by name), not getEMById |
 
 ## Git Workflow
 
