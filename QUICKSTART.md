@@ -132,7 +132,7 @@ mvn spring-boot:run
 
 | Entity | Count | Details |
 |--------|-------|---------|
-| EMs | 8 (E1-E8) | Each 15-45 minutes total duration |
+| EMs | 8 (EM1-EM8) | Each 15-45 minutes total duration |
 | SMs per EM | 3-4 | 5-12 minutes each, non-overlapping, contiguous |
 | CMs per SM | 1-2 | 60-80% of parent SM duration, ~30% extend beyond SM |
 
@@ -254,10 +254,10 @@ mvn spring-boot:run
 
 Try these in the chat panel:
 
-**Queries (name-based -- "E1" refers to the name field, not the database ID):**
+**Queries (name-based -- "EM1" refers to the name field, not the database ID):**
 ```
 "Show me all EMs"
-"What SMs does E1 have?"
+"What SMs does EM1 have?"
 "Get CM7"
 "How many SMs are there?"
 "What was active at 10:15?"
@@ -266,24 +266,24 @@ Try these in the chat panel:
 **Mutations:**
 ```
 "Create a new EM called Test"
-"Add an SM to E1 from 2026-01-02T15:00:00Z to 2026-01-02T15:30:00Z"
-"Rename E3 to Production"
-"Delete E8"
+"Add an SM to EM1 from 2026-01-02T15:00:00Z to 2026-01-02T15:30:00Z"
+"Rename EM3 to Production"
+"Delete EM8"
 ```
 
 **Visualization (AI modifies the timeline display):**
 ```
 "Zoom to 200%"
-"Highlight E1 and E2"
-"Filter to show only E1"
+"Highlight EM1 and EM2"
+"Filter to show only EM1"
 "Change SM color to blue"
 "Reset the view"
 ```
 
 **Follow-up conversations (session context maintained):**
 ```
-User: "Show me E1"
-User: "What SMs does it have?"    // "it" = E1
+User: "Show me EM1"
+User: "What SMs does it have?"    // "it" = EM1
 User: "Tell me about the first one"  // context-aware
 ```
 
@@ -387,7 +387,7 @@ tools to external AI clients like Claude Desktop.
 | Type | Count | Examples |
 |------|-------|---------|
 | Tools | 37 | getAllEMs, createSM, zoomTimeline, etc. |
-| Resources | 12 | timeline://ems, timeline://em/name/E1, etc. |
+| Resources | 12 | timeline://ems, timeline://em/name/EM1, etc. |
 | Prompts | 8 | analyze-em, find-time-gaps, timeline-summary, etc. |
 
 ### Connecting a Client
@@ -490,7 +490,7 @@ logging:
 |--------|------|------|-------------|
 | GET | `/ems` | -- | All EMs (nested SMs, CMs) |
 | GET | `/ems/{id}` | -- | Single EM |
-| POST | `/ems` | `{ "name": "E9" }` | Create EM |
+| POST | `/ems` | `{ "name": "EM9" }` | Create EM |
 | GET | `/sms/{id}` | -- | Single SM |
 | POST | `/sms` | `{ "emId": 1, "name": "SM1", "startTime": "...", "endTime": "..." }` | Create SM |
 | GET | `/cms/{id}` | -- | Single CM |
@@ -630,7 +630,7 @@ curl -X POST http://localhost:8080/api/ai/chat \
 # Continue conversation (use sessionId from previous response)
 curl -X POST http://localhost:8080/api/ai/chat \
   -H "Content-Type: application/json" \
-  -d '{"message": "What SMs does E1 have?", "sessionId": "abc-123"}'
+  -d '{"message": "What SMs does EM1 have?", "sessionId": "abc-123"}'
 ```
 
 ---

@@ -57,7 +57,7 @@ public class TimelineMcpPrompts {
 
             prompt("analyze-em",
                 "Analyze a specific EM and its child SMs and CMs",
-                List.of(arg("emName", "EM name (e.g., EM1, E1)", true)),
+                List.of(arg("emName", "EM name (e.g., EM1)", true)),
                 args -> {
                     String emName = arg(args, "emName", "EM1");
                     return new GetPromptResult("Analyze EM: " + emName, List.of(new PromptMessage(Role.USER, new TextContent("""

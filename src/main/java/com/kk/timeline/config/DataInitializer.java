@@ -48,7 +48,7 @@ public class DataInitializer implements CommandLineRunner {
 
         log.info("Test data initialization complete!");
         log.info("Summary:");
-        log.info("  - EMs: 8 (E1-E8)");
+        log.info("  - EMs: 8 (EM1-EM8)");
         log.info("  - SMs per EM: 3-4");
         log.info("  - CMs per EM: 2-3");
         log.info("  - Total duration per EM: 15-45 minutes");

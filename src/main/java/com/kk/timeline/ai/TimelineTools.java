@@ -76,10 +76,10 @@ public class TimelineTools {
 
     @Tool(
         name = "getEMByName",
-        description = "Find an EM by its name. Use this when the user says something like 'EM1', 'E1', 'EM5' etc. - these refer to the name field. All timestamps are in UTC."
+        description = "Find an EM by its name. Use this when the user says something like 'EM1', 'EM5' etc. - these refer to the name field. All timestamps are in UTC."
     )
     public EMDTO getEMByName(
-        @ToolParam(required = true, description = "The name of the EM to find (e.g., 'E1', 'EM1', 'E5')")
+        @ToolParam(required = true, description = "The name of the EM to find (e.g., 'EM1', 'EM5')")
         String name
     ) {
         log.info("Tool invoked: getEMByName(name={})", name);
@@ -148,10 +148,10 @@ public class TimelineTools {
 
     @Tool(
         name = "getSMsForEMByName",
-        description = "Get all SMs for an EM specified by name. Use when user asks about SMs in 'E1', 'EM5' etc. All timestamps are in UTC."
+        description = "Get all SMs for an EM specified by name. Use when user asks about SMs in 'EM1', 'EM5' etc. All timestamps are in UTC."
     )
     public List<SMDTO> getSMsForEMByName(
-        @ToolParam(required = true, description = "The name of the EM (e.g., 'E1', 'EM1', 'E5')")
+        @ToolParam(required = true, description = "The name of the EM (e.g., 'EM1', 'EM5')")
         String emName
     ) {
         log.info("Tool invoked: getSMsForEMByName(emName={})", emName);

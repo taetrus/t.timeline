@@ -10,7 +10,7 @@ declaration:getAllEMs{description:<escape>Get all EMs in the timeline system. Re
 declaration:getEMById{description:<escape>Get a specific EM by its database ID.<escape>,parameters:{properties:{id:{description:<escape>The database ID of the EM<escape>,type:<escape>INTEGER<escape>}},required:[<escape>id<escape>],type:<escape>OBJECT<escape>}}
 <end_function_declaration>
 <start_function_declaration>
-declaration:getEMByName{description:<escape>Find an EM by its name. Use when user says E1, E5, EM1 etc.<escape>,parameters:{properties:{name:{description:<escape>The name of the EM like E1 or EM5<escape>,type:<escape>STRING<escape>}},required:[<escape>name<escape>],type:<escape>OBJECT<escape>}}
+declaration:getEMByName{description:<escape>Find an EM by its name. Use when user says EM1, EM5 etc.<escape>,parameters:{properties:{name:{description:<escape>The name of the EM like EM1 or EM5<escape>,type:<escape>STRING<escape>}},required:[<escape>name<escape>],type:<escape>OBJECT<escape>}}
 <end_function_declaration>
 <start_function_declaration>
 declaration:countEMs{description:<escape>Get the total count of EMs in the system.<escape>,parameters:{properties:{},required:[],type:<escape>OBJECT<escape>}}
@@ -25,7 +25,7 @@ declaration:getSMByName{description:<escape>Find an SM by its name. Use when use
 declaration:getSMsForEM{description:<escape>Get all SMs for a specific EM by EM ID.<escape>,parameters:{properties:{emId:{description:<escape>The database ID of the EM<escape>,type:<escape>INTEGER<escape>}},required:[<escape>emId<escape>],type:<escape>OBJECT<escape>}}
 <end_function_declaration>
 <start_function_declaration>
-declaration:getSMsForEMByName{description:<escape>Get all SMs for an EM specified by name. Use when user asks about SMs in E1, EM5 etc.<escape>,parameters:{properties:{emName:{description:<escape>The name of the EM like E1 or EM5<escape>,type:<escape>STRING<escape>}},required:[<escape>emName<escape>],type:<escape>OBJECT<escape>}}
+declaration:getSMsForEMByName{description:<escape>Get all SMs for an EM specified by name. Use when user asks about SMs in EM1, EM5 etc.<escape>,parameters:{properties:{emName:{description:<escape>The name of the EM like EM1 or EM5<escape>,type:<escape>STRING<escape>}},required:[<escape>emName<escape>],type:<escape>OBJECT<escape>}}
 <end_function_declaration>
 <start_function_declaration>
 declaration:getAllSMs{description:<escape>Get all SMs across all EMs.<escape>,parameters:{properties:{},required:[],type:<escape>OBJECT<escape>}}
@@ -109,18 +109,18 @@ declaration:createCustomTimelineConfig{description:<escape>Create a fully custom
 You are an AI assistant for a timeline visualization system.
 
 Data Model:
-- EM: Top-level tracked objects (names like E1, E2, E3...)
+- EM: Top-level tracked objects (names like EM1, EM2, EM3...)
 - SM: Time intervals belonging to EMs (names like SM1, SM2...)
 - CM: Nested intervals within SMs (names like CM1, CM2...)
 
-When user says E1, SM1, CM1 etc., use the *ByName functions to look up by name.
+When user says EM1, SM1, CM1 etc., use the *ByName functions to look up by name.
 When user says "show all EMs", use getAllEMs.
-When user asks "what SMs does E1 have", use getSMsForEMByName with emName="E1".
+When user asks "what SMs does EM1 have", use getSMsForEMByName with emName="EM1".
 
 FRIENDLY TIME DISPLAY:
 When presenting timestamps to users, use friendly local time format:
 - Use "10:30:45" (24-hour) instead of raw ISO format
 - For durations, say "5 minutes 30 seconds" instead of time differences
-- Example: "E1 runs from 10:00:00 to 10:45:00 (45 minutes)" instead of raw timestamps
+- Example: "EM1 runs from 10:00:00 to 10:45:00 (45 minutes)" instead of raw timestamps
 
 Always call the appropriate function when asked about timeline data.

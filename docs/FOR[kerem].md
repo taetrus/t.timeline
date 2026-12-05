@@ -86,16 +86,16 @@ Spring AI (version 1.1.2) lets you define "tools" that the LLM can call. It's li
 ```java
 @Tool(name = "getEMByName", description = "Find an EM by its name")
 public EMDTO getEMByName(
-    @ToolParam(description = "The EM name (e.g., 'E1', 'EM1')") String name
+    @ToolParam(description = "The EM name (e.g., 'EM1')") String name
 ) {
     return EMDTO.from(timelineService.getEMByName(name)
         .orElseThrow(() -> new IllegalArgumentException("Not found: " + name)));
 }
 ```
 
-When a user asks "Show me E1", the LLM:
+When a user asks "Show me EM1", the LLM:
 1. Sees the available tools
-2. Realizes "I need `getEMByName` with `name='E1'`"
+2. Realizes "I need `getEMByName` with `name='EM1'`"
 3. Calls the function
 4. Gets the data back
 5. Formulates a human-readable response
@@ -107,8 +107,8 @@ When a user asks "Show me E1", the LLM:
 AI doesn't naturally remember conversations. We fixed that:
 
 ```
-User: "Show me E1"
-AI: "E1 has 3 SMs: SM1, SM2, SM3..."
+User: "Show me EM1"
+AI: "EM1 has 3 SMs: SM1, SM2, SM3..."
 
 User: "What about the first one?"  <-- "first one" refers to SM1
 AI: "SM1 runs from 10:00 to 10:15..."  <-- AI remembers context!
@@ -223,10 +223,10 @@ The client must **keep the SSE connection alive** while sending requests — res
 
 ```json
 // Request (POST to /mcp/message?sessionId=xxx)
-{"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "getEMByName", "arguments": {"name": "E1"}}, "id": 1}
+{"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "getEMByName", "arguments": {"name": "EM1"}}, "id": 1}
 
 // Response (arrives via SSE, NOT the HTTP response)
-{"jsonrpc": "2.0", "result": {"content": [{"type": "text", "text": "{\"id\":1,\"name\":\"E1\"...}"}]}, "id": 1}
+{"jsonrpc": "2.0", "result": {"content": [{"type": "text", "text": "{\"id\":1,\"name\":\"EM1\"...}"}]}, "id": 1}
 ```
 
 ### How the Autoconfigure Magic Works
