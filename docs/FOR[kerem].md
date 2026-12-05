@@ -350,6 +350,91 @@ On the same return trip, `CLAUDE.md` claimed 29 tools (the real number was 37). 
 
 **Lesson**: Take the numbers from the running system, not from memory. The startup log says `Registered tools: 37`, so the doc says 37.
 
+### 9. The Redesign: From Grey Dashboard to Railway Timetable
+
+The old UI was the default look of every admin panel: grey cards, one amber accent, system font. It worked, but nothing in it said *timeline*. So we asked a better question: what do people who watch time-bound things all day already read well? The answer was a **railway timetable**. Each EM is a service, each SM is a stop, and the selected EM reads like the printed sheet on a platform: Stop, Arr, Dep, Dur.
+
+That one metaphor made many decisions for us:
+
+- **Yellow means "running", and nothing else.** On a departures board, the lit line is the train that is moving. If yellow also decorated buttons and headings, the operator's eye would have nowhere to land.
+- **Red means "now".** One red line is the only thing on the board that moves across it.
+- **Times are in a monospace font**, so `14:57:21` and `14:57:32` line up digit by digit, like a printed timetable.
+
+We picked the direction on a live "decision page" that showed design cards side by side. It first showed grey placeholders instead of designs. The page treated files written *before* each refresh as stale, so every sketch had to be re-touched after each update. The same rule applies anywhere: when a tool shows something odd, check what it counts as "fresh" before you blame the content.
+
+**Lesson**: A strong metaphor is a design tool, not decoration. It answers questions ("what colour is a running SM?") before anyone asks them.
+
+### 10. "Completed" Services That Had Not Happened Yet
+
+The first live screenshot looked calm: lots of navy (completed) bars, almost no yellow. Wrong. The live generator writes **simulated time**: it creates an SM with its *planned* end time already filled in, and an EM's simulated clock can run ahead of the wall clock. Our rule "has an end time = completed" painted the future as the past.
+
+The fix was a real timetable concept: **phase**. An item is *scheduled* if it starts after now, *running* if start ≤ now < end, and *done* after that. Running bars are yellow up to the now-line, then an outline to the planned end, exactly like a board that shows a train's expected arrival.
+
+**Lesson**: A `null` check is not a business rule. Ask what the data *means* (here: "planned end", not "actual end") before you turn it into colour.
+
+### 11. The Crash That Only Happened Between Two Events
+
+The mobile screenshot came back completely empty. The console said `RangeError: Invalid time value`. The live feed sends `EM_CREATED` a few milliseconds *before* the first `SM_CREATED`. For that moment, an EM has no SMs, its end time was computed as `-Infinity`, and formatting that date threw. One bad row unmounted the whole React app.
+
+A REST snapshot never showed it: by the time you ask, the SM already exists. Only the live stream has the in-between state.
+
+We fixed it at the root (an EM with no SMs uses its own times) and made the clock formatter show "—" for an invalid time instead of throwing.
+
+**Lesson**: Event streams have in-between states that snapshots never show. Display helpers should be total: a formatter that can take the page down is a liability.
+
+### 12. The Assistant That Repainted the Board Green
+
+After the first AI command ("highlight EM434") the timetable turned green and orange. Every display-config tool returns `DisplayConfig.defaults()`, a full set of colours (`#7fb069` green SMs, `#e07b53` orange CMs). The old UI used those same colours, so the bug was invisible for months. The new palette exposed it.
+
+The frontend now treats a value that equals the backend default as "not set" (`withoutBackendDefaults` in `types.ts`). The AI can still pick a colour on purpose. Then we found a second problem: EM434 was outside the 1-minute window, so the highlight dimmed everything and showed nothing. Now an AI highlight or filter switches to *All* and scrolls the first target into view.
+
+**Lesson**: When you change one side of a contract, old defaults on the other side surface as bugs. And "it worked" is not "it showed the user what they asked for". Check that the result is on screen.
+
+### 13. A Screenshot Is Evidence, Not Proof
+
+The design reviewer refused our first captures: the "1440×900" image was 8355 pixels tall, with the ledger repeated eleven times. The capture tool had grown the window to the full page, and the `100vh` shell grew with it. The page itself never scrolled (we measured `scrollHeight` = 900). The reviewer was right to refuse. Its "the feed says STOPPED" remark also found a real bug: before the first status arrived, the panel claimed *Stopped* and offered *Start*. Now it says *Checking…* until it knows.
+
+**Lesson**: Check your evidence before you argue from it, and say "I don't know yet" in the UI instead of guessing.
+
+### 14. What a Fresh Pair of Eyes Found
+
+A reviewer who had not watched the build came back with eight fixes. None of them was a crash; all of them were things we had stopped seeing:
+
+- **Yellow had leaked.** Focus rings, links, the checkbox tick and the text cursor were all signal yellow. Each one was harmless alone, but together they diluted "yellow = running". We moved them to cream.
+- **The board was too roomy.** Rows were 76px tall, so a 1440×900 screen showed 9 services. At about 51px it shows 14. On an operations screen, density is a feature.
+- **The keyboard had 600 stops.** Every bar was its own Tab stop. Now the graph is one stop, and arrow keys move inside it (a "roving tabindex"), plus a "Skip to timetable" link.
+- **The ledger stated a plan as a fact.** A running stop showed its planned departure as if it had happened. Now DEP shows "—" until the stop departs, and DUR counts up: `4s/13s`.
+
+**Lesson**: The person who built it is the worst judge of it. Ask for a review from someone without your context, give them the evidence, and act on what they find.
+
+### 15. Don't Make the Model Retype What You Already Have
+
+Sometimes "highlight EM434" showed a lump of raw JSON in the chat, and the timeline did not move. The cause was a game of telephone. The `highlightTimelineElements` tool built a perfect config object, and then the system prompt asked the model to *copy* that JSON into its reply between `CONFIG_START` and `CONFIG_END`. The backend parsed the copy. A strong model copies it faithfully. A free model "tidied" it: it flattened the display settings to the top level, and Jackson refused it. On failure the parser returned the whole reply, block and all. Worse, that raw reply went into the chat history, so the next turn saw it as an example to follow.
+
+The fix stops the copying. Spring AI has a `ToolContext`: a side channel from your code to your tools that the model never sees. Each chat request now puts a small `ConfigCapture` box in it. Every config tool drops its result in the box, and the service takes the config from the box, not from the model's prose. A leftover marker block is cut out of the reply even when it does not parse, and the history keeps only the clean text. We wrote the test first, and it failed exactly as the real app did (no config, raw block in the reply). Then we fixed the code and watched the test pass.
+
+One trap: Spring AI throws if a method that wants a `ToolContext` gets an empty one. The MCP server always passes a context (with its own exchange in it), so the tools only check for their key and quietly skip the box over MCP. A test pins that too.
+
+**Lesson**: An LLM is a lossy channel. If your code already has the exact data, pass it in code. Use the model for the words, not as a copy machine. And clean what you put in the history, because the model learns from its own past replies.
+
+### 16. Measure, Then Fix: What the Audit Found
+
+An `/impeccable audit` scored the redesign 17/20. No blockers, but three real problems hid in plain sight.
+
+**The board redrew itself for nothing.** Moving the mouse over the timeline cost about 13 ms of JavaScript per move, most of a 16 ms frame. Every mouse move stored the pointer position in React state, and that redrew all ~1,000 bars. The clock did the same once a second, even for services that had finished minutes ago. The fix has three parts. Each EM row became a memoized `EMRow`. A completed row ignores the clock, because its picture cannot change any more. And the tooltip now reads the hovered item from a `data-path` attribute instead of from state. Measured on the same data before and after: hover dropped from 13.3 to 2.5 ms per move, and idle work from 36 to 12.5 ms per second. One subtle trap: the time domain was a new object every second, even when its numbers had not changed, and that alone would have defeated the memo. Now the old object is kept while the bounds are the same.
+
+**Touch users could not see the details.** The tooltip and the marker worked only with a mouse (hover and double-click). On a phone, a tap now pins the tooltip at the tap, with Set marker, Clear marker and Close buttons. A second phone bug appeared during the test: a tapped button stayed "hovered", because touch browsers keep `:hover` on the last thing you tapped. Button hover styles now apply only under `@media (hover: hover)`.
+
+**The text ignored the user's font setting.** Every font size was in px. A person who sets their browser to large text got the same tiny text. Text is now in rem. The breakpoints are in em and the side columns in rem, so at large text the layout moves to the stacked arrangement instead of clipping. The graph's SVG labels stay in px on purpose, because the bars around them are measured in px. We tested with the browser's real default-font setting (Chrome DevTools `Page.setFontSizes`): at 16px nothing changed, at 20px the ledger moves under the graph, at 32px it is one scrolling column.
+
+**Lesson**: Measure before you optimize, and measure the same thing after. A memo is only as good as the stability of its inputs. And test the inputs your users actually have: fingers, large fonts, not only your own mouse and screen.
+
+**Round two: the measurement that lied.** A second audit scored 19/20 and found one more cost: in the *All* view while the feed runs, the right edge of the time scale follows the clock, so every bar moves every second and the memo cannot help. The fix was to draw only the rows you can see, plus ten above and below. The row with the keyboard focus always stays drawn, so Tab and the arrow keys never fall into a hole.
+
+Then the numbers went wild: 12.6 ms per second with the fix *off*, 289 ms with it *on*. The fix had not made things 20 times worse. The live feed was running at 50× speed, and its bursts of events were what the stopwatch measured. We stopped the feed and used the 1h window instead, which also moves the time scale every second but has no other traffic. On the same 350 EMs, twice each: about 77 ms per second with culling off, about 37 ms with it on. The cost of drawing rows no longer grows with the number of EMs.
+
+**Lesson**: Before you trust a benchmark, remove everything else that moves. A noisy measurement can "prove" anything.
+
 ---
 
 ## Best Practices We Discovered
@@ -501,6 +586,7 @@ t.timeline/
 ├── src/main/java/com/kk/timeline/
 │   ├── ai/
 │   │   ├── TimelineAIService.java    # Chat with session history
+│   │   ├── ConfigCapture.java        # Hands config tool results to the UI
 │   │   ├── TimelineTools.java        # 30 AI tools
 │   │   └── TimelineConfigTools.java  # 7 config tools
 │   ├── live/
@@ -519,7 +605,7 @@ t.timeline/
 │   ├── App.tsx                       # Main component
 │   ├── hooks/useLiveFeed.ts         # SSE subscription
 │   └── components/
-│       ├── TimelineGraph.tsx        # SVG visualization
+│       ├── TimetableLedger.tsx      # Timetable for the selected EM
 │       ├── ChatPanel.tsx            # AI chat interface
 │       └── LiveControlPanel.tsx     # Generation controls
 │

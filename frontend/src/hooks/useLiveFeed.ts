@@ -1,6 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LiveEvent } from '../types';
 import { liveApi } from '../api';
+
+/** 'connecting' before the first open; 'lost' after an error until the next open. */
+export type LiveConnection = 'connecting' | 'open' | 'lost';
 
 interface UseLiveFeedOptions {
   enabled?: boolean;
@@ -24,6 +27,7 @@ export function useLiveFeed(
   const reconnectTimeoutRef = useRef<number | null>(null);
   const reconnectAttempts = useRef(0);
   const isConnectingRef = useRef(false);
+  const [connection, setConnection] = useState<LiveConnection>('connecting');
 
   // Keep refs up to date
   useEffect(() => {
@@ -69,6 +73,7 @@ export function useLiveFeed(
         console.log('SSE connection established');
         reconnectAttempts.current = 0;
         isConnectingRef.current = false;
+        setConnection('open');
       };
 
       eventSource.onmessage = (e) => {
@@ -85,6 +90,7 @@ export function useLiveFeed(
         eventSource.close();
         eventSourceRef.current = null;
         isConnectingRef.current = false;
+        setConnection('lost');
 
         // Exponential backoff for reconnection
         const delay = Math.min(1000 * Math.pow(2, reconnectAttempts.current), 30000);
@@ -116,7 +122,6 @@ export function useLiveFeed(
     };
   }, [enabled]); // Only depend on `enabled`, not on callbacks
 
-  return {
-    isConnected: eventSourceRef.current?.readyState === EventSource.OPEN,
-  };
+  // State, not a ref read, so components re-render when the stream drops or returns
+  return { connection, isConnected: connection === 'open' };
 }

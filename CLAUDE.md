@@ -57,6 +57,7 @@ t.timeline/
 │   │   ├── TimelineAIService.java        # Main AI service with session history
 │   │   ├── TimelineTools.java            # Data @Tool methods (30 tools)
 │   │   ├── TimelineConfigTools.java      # Display-config @Tool methods (7 tools)
+│   │   ├── ConfigCapture.java            # Per-request holder: config tools -> UI (via ToolContext)
 │   │   └── AIResponseDTO.java            # Tool response DTOs with UTC string timestamps
 │   ├── mcp/                               # MCP server (Spring AI MCP Server Boot Starter)
 │   │   ├── McpServerConfiguration.java   # ToolCallbackProvider bean (shared by chat + MCP)
@@ -94,7 +95,8 @@ t.timeline/
 │   ├── application-lmstudio.yml           # LMStudio profile
 │   └── prompts/                           # System prompts, one per profile
 │
-├── src/test/java/.../TimelineApplicationTests.java  # Context-load test (only test)
+├── src/test/java/.../TimelineApplicationTests.java  # Context-load test
+├── src/test/java/.../ai/TimelineAIServiceConfigTest.java  # Config hand-off tests
 │
 ├── frontend/                              # React + TypeScript
 │   ├── src/
@@ -102,22 +104,27 @@ t.timeline/
 │   │   ├── App.tsx                       # Main component
 │   │   ├── types.ts                      # TypeScript types (EM, SM, CM, Speech, Model)
 │   │   ├── api.ts                        # Axios API client (timeline, speech, model)
+│   │   ├── timeFormat.ts                 # Clock/duration formatting + phase (scheduled/running/done)
+│   │   ├── assets/fonts/                 # Self-hosted Barlow Semi Condensed + Martian Mono
 │   │   ├── hooks/
-│   │   │   ├── useLiveFeed.ts            # SSE subscription hook
+│   │   │   ├── useLiveFeed.ts            # SSE subscription hook (connection state)
+│   │   │   ├── useNow.ts                 # Current time, ticks each second
 │   │   │   └── useSpeechRecording.ts     # MediaRecorder + transcription hook
 │   │   └── components/
-│   │       ├── TimelineGraph.tsx         # SVG timeline visualization
-│   │       ├── ConfigurableTimeline.tsx  # Timeline driven by AI display config
+│   │       ├── ConfigurableTimeline.tsx  # Service graph (SVG) driven by AI display config
+│   │       ├── TimetableLedger.tsx       # Timetable for the selected EM
 │   │       ├── LiveControlPanel.tsx      # Live feed controls
 │   │       ├── Clock.tsx                 # Clock display
 │   │       ├── ChatPanel.tsx             # AI chat interface with voice input
 │   │       ├── ModelSelector.tsx         # Model dropdown with filter checkboxes
 │   │       ├── MicrophoneButton.tsx      # Toggle recording button
 │   │       └── SpeechSettings.tsx        # Language selection + auto-send
+│   ├── public/favicon.svg                # Favicon
 │   ├── vite.config.ts                    # Vite config with proxy
 │   └── package.json                      # npm dependencies
 │
 ├── docs/                                  # Detailed docs (backend/, frontend/, MCP, live feed)
+│   ├── ARCHITECTURE.md                   # Architecture and design document (PlantUML)
 │   └── FOR[kerem].md                     # Plain-language project story
 ├── whisper_server.py                      # Standalone Python Whisper server
 ├── start-whisper.ps1                      # PowerShell script to start Docker Whisper
@@ -125,7 +132,8 @@ t.timeline/
 ├── pom.xml                                # Maven config
 ├── README.md                              # Main documentation
 ├── QUICKSTART.md                          # Setup guide (includes speech setup)
-├── DESIGN.md                              # Architecture and design document
+├── PRODUCT.md                             # Product context for the Impeccable design skill
+├── DESIGN.md                              # Visual design system (Impeccable)
 ├── PLANNING.md                            # Jira-style breakdown with SP estimates
 ├── AGENTS.md / HELP.md                    # Agent guide / help
 └── TROUBLESHOOTING.md                     # Common issues
@@ -260,7 +268,7 @@ The application uses **declarative tools** (NOT context-based prompting) to let 
 29. **getTimelineStats** - Counts of EMs, SMs and CMs
 30. **getServerInfo** - Information about the Timeline MCP server
 
-**Display Config Tools (TimelineConfigTools.java)** - return a `TimelineConfigDTO` that the frontend applies:
+**Display Config Tools (TimelineConfigTools.java)** - return a `TimelineConfigDTO` that the frontend applies. Each tool also records its result in the request's `ConfigCapture` (passed through Spring AI's `ToolContext`); `TimelineAIService` sends that config to the UI. The model does not retype the JSON, and any `CONFIG_START`/`CONFIG_END` block in a reply is stripped:
 31. **configureTimelineDisplay** - Combined display settings
 32. **filterTimelineByEntities** - Show only selected EMs/SMs/CMs
 33. **filterTimelineByTimeRange** - Show only a time window
@@ -841,12 +849,15 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 - TypeScript: 5
 - Vite: 5
 - Axios: (latest)
+- lucide-react: icons
 
 ## Documentation Files Reference
 
 - **README.md**: High-level overview, setup instructions
 - **QUICKSTART.md**: Step-by-step setup guide
-- **DESIGN.md**: Architecture and design document
+- **docs/ARCHITECTURE.md**: Architecture and design document
+- **DESIGN.md**: Visual design system (tokens, components), written by the Impeccable skill
+- **PRODUCT.md**: Product context (users, purpose, constraints) for UI work
 - **PLANNING.md**: Jira-style breakdown with story-point estimates
 - **TROUBLESHOOTING.md**: Common issues and solutions
 - **AGENTS.md**: Repository guidelines for coding agents
@@ -926,9 +937,22 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 
 **Last Updated**: 2026-12-04
 **AI Assistant**: Claude Code
-**Version**: 3.1
+**Version**: 3.4
 
 ### Changelog
+- **v3.4** (2026-12-04):
+  - Audit fixes: memoized `EMRow` rows (completed rows skip the clock redraw; hover reads `data-path`, no row redraw), tap-to-pin tooltip with marker buttons for touch, hover styles only on hover-capable devices
+  - Type in rem, breakpoints in em, side columns in rem; SVG graph text stays px; text controls use `min-height`
+  - Added `frontend/public/favicon.svg` and the `--ink-wash` token
+  - Service graph draws only the rows in the scroll viewport (+10 rows, `OVERSCAN_ROWS`); all `:hover` rules under `@media (hover: hover)`
+- **v3.3** (2026-12-04):
+  - AI view commands: config tools hand their result to the UI through `ConfigCapture` in the `ToolContext`; the model no longer retypes the config JSON. Fixes the raw `CONFIG_START` block in replies when a model wrote malformed JSON
+  - Config blocks are always stripped from replies; session history stores the clean text
+  - Added `TimelineAIServiceConfigTest` (6 tests)
+- **v3.2** (2026-12-04):
+  - UI redesign (railway timetable): new `TimetableLedger`, `timeFormat.ts`, `useNow`; removed unused `TimelineGraph`
+  - Root `DESIGN.md` is now the visual design system; the architecture doc moved to `docs/ARCHITECTURE.md`; added `PRODUCT.md`
+  - Frontend treats backend `DisplayConfig.defaults()` values as "not set" (`withoutBackendDefaults` in `types.ts`)
 - **v3.1** (2026-12-04):
   - Default OpenRouter model changed to the `openrouter/free` router (old default `stepfun/step-3.5-flash:free` was removed from OpenRouter)
   - 37 tools (30 data + 7 display config); tool provider now lives in `McpServerConfiguration`

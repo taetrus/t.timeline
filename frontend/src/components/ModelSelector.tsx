@@ -1,10 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { modelApi } from '../api';
 import { ModelStatus, AvailableModel } from '../types';
 import './ModelSelector.css';
 
 interface ModelSelectorProps {
   onModelChange?: (modelId: string) => void;
+  /** Reports the loaded or changed model status, e.g. for the top bar. */
+  onStatusChange?: (status: ModelStatus) => void;
 }
 
 interface ModelFilters {
@@ -39,7 +42,7 @@ const saveFilters = (filters: ModelFilters) => {
   }
 };
 
-const ModelSelector = ({ onModelChange }: ModelSelectorProps) => {
+const ModelSelector = ({ onModelChange, onStatusChange }: ModelSelectorProps) => {
   const [status, setStatus] = useState<ModelStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +52,10 @@ const ModelSelector = ({ onModelChange }: ModelSelectorProps) => {
   useEffect(() => {
     loadModelStatus();
   }, []);
+
+  useEffect(() => {
+    if (status) onStatusChange?.(status);
+  }, [status, onStatusChange]);
 
   const loadModelStatus = async () => {
     try {
@@ -118,7 +125,7 @@ const ModelSelector = ({ onModelChange }: ModelSelectorProps) => {
   if (loading && !status) {
     return (
       <div className="model-selector">
-        <span className="model-loading">Loading models...</span>
+        <span className="model-loading">Loading models…</span>
       </div>
     );
   }
@@ -127,7 +134,7 @@ const ModelSelector = ({ onModelChange }: ModelSelectorProps) => {
     return (
       <div className="model-selector model-error">
         <span>{error}</span>
-        <button className="model-retry-btn" onClick={loadModelStatus}>
+        <button type="button" className="btn" onClick={loadModelStatus}>
           Retry
         </button>
       </div>
@@ -145,7 +152,9 @@ const ModelSelector = ({ onModelChange }: ModelSelectorProps) => {
           {isOpenRouter ? 'OpenRouter' : 'LMStudio'}
         </span>
 
+        <label htmlFor="model-dropdown" className="visually-hidden">AI model</label>
         <select
+          id="model-dropdown"
           className="model-dropdown"
           value={status.currentModel}
           onChange={handleModelChange}
@@ -154,7 +163,7 @@ const ModelSelector = ({ onModelChange }: ModelSelectorProps) => {
           {filteredModels.map((model: AvailableModel) => (
             <option key={model.id} value={model.id}>
               {model.name}
-              {model.isFree && isOpenRouter ? ' ★' : ''}
+              {model.isFree && isOpenRouter ? ' (free)' : ''}
             </option>
           ))}
           {/* Include current model if not in filtered list */}
@@ -164,12 +173,14 @@ const ModelSelector = ({ onModelChange }: ModelSelectorProps) => {
         </select>
 
         <button
-          className="model-refresh-btn"
+          type="button"
+          className="btn btn-icon btn-quiet"
           onClick={handleRefresh}
           disabled={refreshing}
           title="Refresh model list"
+          aria-label="Refresh model list"
         >
-          {refreshing ? '...' : '↻'}
+          <RefreshCw className={refreshing ? 'model-spin' : undefined} aria-hidden="true" />
         </button>
       </div>
 
@@ -189,9 +200,9 @@ const ModelSelector = ({ onModelChange }: ModelSelectorProps) => {
               checked={filters.toolCapableOnly}
               onChange={(e) => handleFilterChange('toolCapableOnly', e.target.checked)}
             />
-            <span>Tool Capable</span>
+            <span>Tool calling</span>
           </label>
-          <span className="model-count">({filteredModels.length})</span>
+          <span className="model-count data">{filteredModels.length} models</span>
         </div>
       )}
 

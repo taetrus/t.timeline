@@ -57,7 +57,8 @@ POST /api/ai/chat
   -> TimelineAIService
      - build system + history + user messages
      - call ChatModel with tool callbacks
-     - parse CONFIG_START/CONFIG_END
+     - take the config that config tools recorded (ConfigCapture via ToolContext)
+     - strip any CONFIG_START/CONFIG_END block from the reply
   -> response + optional TimelineConfigDTO
 ```
 

@@ -1,0 +1,283 @@
+/* Service graph: EM rows on a shared time axis. */
+
+.tl {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.tl-guide {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 20px 10px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.tl-guide-span {
+  font-size: 0.75rem;
+  color: var(--ink);
+}
+
+.tl-guide-counts {
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
+
+.tl-guide-hidden {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+/* Time-window switch: a segmented control, one button per window */
+.tl-window {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.tl-window-btn {
+  min-height: 26px;
+  min-width: 36px;
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--line-strong);
+  font-family: var(--font-data);
+  font-size: 0.6875rem;
+  color: var(--ink-2);
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+
+.tl-window-btn:last-child { border-right: 0; }
+@media (hover: hover) {
+  .tl-window-btn:hover { background: var(--bg-hover); color: var(--ink); }
+}
+.tl-window-btn.is-active { background: var(--ink); color: var(--signal-ink); }
+
+.tl-window-ai {
+  padding: 4px 8px;
+  font-size: 0.8125rem;
+  color: var(--ink);
+}
+
+.tl-window-empty {
+  font-family: var(--font-ui);
+  font-size: 15px;
+  fill: var(--ink-2);
+}
+
+.tl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  list-style: none;
+  margin-left: auto;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+.tl-legend li {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sw {
+  display: inline-block;
+  width: 18px;
+  height: 8px;
+}
+
+.sw-running { background: var(--signal); }
+.sw-scheduled { box-shadow: inset 0 0 0 1px var(--ink-2); }
+.sw-done { background: var(--done); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.sw-overrun { background: repeating-linear-gradient(90deg, var(--done-cm) 0 4px, transparent 4px 7px); }
+.sw-now { width: 2px; height: 14px; background: var(--stop); }
+
+.tl-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+}
+
+.tl-axis {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.tl-rows {
+  display: block;
+}
+
+/* SVG text stays in px: the graph geometry (row height, label fit) is set in px. */
+.tl-tick-label {
+  font-family: var(--font-data);
+  font-size: 11px;
+  fill: var(--ink-2);
+}
+
+.tl-tick-major { stroke: var(--ink-3); }
+.tl-tick-minor { stroke: var(--line-strong); }
+.tl-grid-major { stroke: var(--line); }
+.tl-grid-minor { stroke: var(--line); stroke-opacity: 0.45; }
+
+.tl-now-flag rect { fill: var(--stop); }
+.tl-now-flag text {
+  font-family: var(--font-data);
+  font-size: 11px;
+  font-weight: 500;
+  fill: var(--ink);
+}
+
+.tl-row { fill: transparent; }
+.tl-row.is-running { fill: var(--bg-row-live); }
+.tl-row.is-selected { fill: var(--bg-row-selected); }
+.tl-row.is-highlighted { stroke: var(--ink-3); stroke-width: 1; }
+
+.tl-hit { fill: transparent; }
+
+.tl-em,
+.tl-sm,
+.tl-cm {
+  cursor: pointer;
+  outline: none;
+}
+
+.tl-em-name {
+  font-family: var(--font-ui);
+  font-size: 18px;
+  font-weight: 700;
+  dominant-baseline: middle;
+}
+
+.tl-em-meta {
+  font-family: var(--font-data);
+  font-size: 11px;
+  fill: var(--ink-2);
+}
+
+.tl-em-meta.is-running { fill: var(--signal); }
+.tl-em-meta.is-scheduled { fill: var(--ink); }
+
+@media (hover: hover) {
+  .tl-em:hover .tl-em-name { fill: var(--platform); }
+}
+.tl-em.is-selected .tl-hit { stroke: var(--ink-3); stroke-width: 1; }
+.tl-em:focus-visible .tl-hit { stroke: var(--ink); stroke-width: 2; }
+
+.tl-service {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+/* Bars: completed = solid; running = solid to now + outline to the planned end;
+   scheduled = outline only (the timetable shows what is due, not yet run). */
+.tl-bar { transition: fill 300ms var(--ease-out); }
+.tl-bar.is-running { fill: var(--signal); }
+.tl-bar.is-remaining { fill: none; stroke: var(--signal); stroke-width: 1.5; }
+.tl-bar.is-scheduled { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 3 2; }
+
+@media (hover: hover) {
+  .tl-item:hover .tl-bar { filter: brightness(1.25); }
+}
+.tl-sm.is-selected .tl-bar { stroke: var(--ink); stroke-width: 2; }
+.tl-item:focus-visible .tl-hit { stroke: var(--ink); stroke-width: 2; }
+
+.tl-sm-tick {
+  stroke: var(--platform);
+  stroke-width: 2;
+}
+
+.tl-sm.is-running .tl-sm-tick { stroke: var(--ink); }
+
+.tl-sm-label {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--ink);
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+
+.tl-sm.is-running .tl-sm-label { fill: var(--signal); }
+.tl-sm-label.is-on-signal { fill: var(--signal-ink) !important; }
+.tl-sm.is-scheduled .tl-sm-label { fill: var(--ink-2); }
+
+.tl-cm-overrun {
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+.tl-cm-overrun { stroke: var(--done-cm); }
+.tl-cm.is-running .tl-cm-overrun { stroke: var(--signal); opacity: 0.7; }
+.tl-cm.is-scheduled .tl-cm-overrun { stroke: var(--ink-3); }
+.tl-cm.is-selected .tl-hit { stroke: var(--ink); stroke-width: 1.5; }
+
+.tl-now {
+  stroke: var(--stop);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.tl-marker {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+
+.tl-tooltip {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  background: var(--bg-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+  padding: 8px 10px;
+  min-width: 120px;
+  max-width: calc(100vw - 16px);
+}
+
+.tl-tooltip-time { font-size: 0.8125rem; color: var(--ink); }
+.tl-tooltip-delta { font-size: 0.75rem; color: var(--ink-2); margin-top: 2px; }
+.tl-tooltip-path { font-size: 0.875rem; font-weight: 600; margin-top: 4px; }
+
+/* Pinned by a tap (touch has no hover): it takes input and offers the marker */
+.tl-tooltip.is-pinned { pointer-events: auto; }
+.tl-tooltip-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.tl-tooltip-actions .btn { min-height: 36px; }
+
+.tl-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  padding: 48px 32px;
+  height: 100%;
+}
+
+.tl-empty-title { font-size: 1.375rem; font-weight: 700; }
+.tl-empty-text { color: var(--ink-2); max-width: 46ch; }
+
+@media (max-width: 56.25em) {
+  .tl-legend { margin-left: 0; }
+}
+
+/* Phones: one compact guide line; the legend and the outside count give way to rows */
+@media (max-width: 51.25em) {
+  .tl-guide { gap: 8px 12px; padding: 8px 14px; }
+  .tl-legend,
+  .tl-guide-hidden { display: none; }
+}

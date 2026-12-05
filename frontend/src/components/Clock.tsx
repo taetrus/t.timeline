@@ -1,38 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useNow } from '../hooks/useNow';
+import { formatClock } from '../timeFormat';
 import './Clock.css';
 
+const DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
 const Clock = () => {
-  const [time, setTime] = useState(new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setTime(new Date());
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  const formatTime = (date: Date): string => {
-    return date.toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    });
-  };
-
-  const formatDate = (date: Date): string => {
-    return date.toLocaleDateString([], {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric'
-    });
-  };
-
+  const now = useNow(1000);
   return (
     <div className="clock">
-      <span className="clock-time">{formatTime(time)}</span>
-      <span className="clock-date">{formatDate(time)}</span>
+      <time className="clock-time data" dateTime={new Date(now).toISOString()}>
+        {formatClock(now)}
+      </time>
+      <span className="clock-date">{DATE.format(new Date(now))}</span>
     </div>
   );
 };

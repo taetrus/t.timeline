@@ -9,7 +9,12 @@
 - `chatMessages`: list of user and assistant messages.
 - `chatSessionId`: server-provided session ID for multi-turn chat.
 - `timelineConfig`: partial config overrides from AI responses.
-- `liveStatus`: current status from the live generator.
+- `liveStatus`: current status from the live generator (`null` until the first status arrives; the live controls show "Checking…" and stay disabled until then).
+- `selection`: the selected EM, SM or CM (`{ kind, id }` or `null`), shared by the timeline, the ledger and chat name links.
+- `modelId`: the current AI model, reported by `ModelSelector.onStatusChange`, shown in the top bar.
+- `chatOpen`: whether the assistant panel shows; stored in `localStorage` as `timeline-chat-open`.
+
+`useLiveFeed` returns `connection` (`connecting` | `open` | `lost`) as state. `App` shows a warning in the top bar while it is `lost`.
 
 ## AI Chat Flow
 
@@ -20,7 +25,7 @@
    - `sessionId`: chat session token.
    - `config` (optional): timeline config overrides.
 4. The response is appended to chat history.
-5. If `config` is present, it is applied to the timeline.
+5. If `config` is present, `withoutBackendDefaults` (`types.ts`) drops display values that only echo the backend's `DisplayConfig.defaults()`, and the rest is applied to the timeline. The top bar then shows the view chip.
 6. EMs are refetched to reflect potential AI-driven changes.
 
 ## Live Feed Flow
@@ -66,17 +71,18 @@ Partial overrides can target a single sub-object without resetting others.
 ## Timeline Rendering Pipeline
 
 1. Filter EMs based on `FilterConfig`.
-2. Compute min/max time bounds across visible SMs.
-3. Optionally override bounds with `zoom.timeRange`.
-4. Build tick marks based on total duration.
+2. Choose the time domain: `zoom.timeRange` if the AI set one; otherwise the window switch (1m/5m/15m/1h follow now; All fits every item). Default: 1m while anything runs, All otherwise or when the AI set a highlight or filter.
+3. Keep EMs with activity in the domain. While following now, sort running and scheduled EMs first.
+4. Build tick marks from the time span and the pixel width.
 5. Render SVG layers:
-   - Axis + tick marks.
-   - EM baselines and labels.
-   - SM bars and CM bars.
-   - Optional marker line.
-6. Show tooltip during mouse movement in the graph area.
+   - Sticky axis with tick labels and the now flag.
+   - EM rows: name and phase (running, scheduled or completed time span).
+   - SM bars and CM lines by phase (`phaseOf`): completed solid, running yellow to now then outlined, scheduled dashed.
+   - Now-line and optional marker line.
+6. Show the tooltip during mouse movement in the graph area.
 
 ## Error and Empty States
 
-- `App` shows a full-screen loading or error state before data is ready.
-- `ConfigurableTimeline` displays "No timeline data available" if no SMs are present.
+- `App` shows a loading state, an error state with Retry, and an empty state ("No EMs yet") with "Start live feed" and "Ask the assistant".
+- `ConfigurableTimeline` shows "No EMs match this view" when the AI filter hides every EM, and a note when no EM has activity in the chosen window.
+- `TimetableLedger` asks the operator to select an EM when none resolves.

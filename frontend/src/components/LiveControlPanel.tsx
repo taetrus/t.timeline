@@ -1,3 +1,4 @@
+import { Play, Square, RotateCcw } from 'lucide-react';
 import { LiveStatus } from '../types';
 import './LiveControlPanel.css';
 
@@ -8,6 +9,8 @@ interface LiveControlPanelProps {
   onReset: () => void;
   onSpeedChange: (speed: number) => void;
   disabled?: boolean;
+  /** The backend or its live stream is unreachable: the last known status may be stale. */
+  offline?: boolean;
 }
 
 export function LiveControlPanel({
@@ -17,90 +20,66 @@ export function LiveControlPanel({
   onReset,
   onSpeedChange,
   disabled = false,
+  offline = false,
 }: LiveControlPanelProps) {
-  const isRunning = status?.running ?? false;
-  const speedMultiplier = status?.speedMultiplier ?? 10;
-  const generatedCount = status?.generatedEMCount ?? 0;
+  const isRunning = !offline && (status?.running ?? false);
+  const speed = status?.speedMultiplier ?? 10;
+  // Until the first status arrives, claim nothing: no "Stopped", no Start button
+  const unknown = status === null;
+  const off = disabled || unknown || offline;
 
   return (
-    <div className="live-control-panel">
-      <div className="live-control-header">
-        <h3>Live Feed</h3>
-        <div className={`status-indicator ${isRunning ? 'running' : 'stopped'}`}>
-          <span className="status-dot"></span>
-          {isRunning ? 'Running' : 'Stopped'}
-        </div>
-      </div>
+    <div className="live" role="group" aria-label="Live feed">
+      <span className={`live-pill${isRunning ? ' is-running' : ''}`} aria-live="polite">
+        {offline ? (
+          'Offline'
+        ) : unknown ? (
+          'Checking…'
+        ) : isRunning ? (
+          <>
+            Live <span className="data">{speed}×</span>
+          </>
+        ) : (
+          'Stopped'
+        )}
+      </span>
 
-      <div className="live-control-row">
-        <div className="live-controls">
-          <button
-            className="control-btn start-btn"
-            onClick={onStart}
-            disabled={disabled || isRunning}
-            title="Start generating live timeline data"
-          >
-            <span className="btn-icon">&#9658;</span>
-            Start
-          </button>
+      {isRunning ? (
+        <button className="btn" onClick={onStop} disabled={off} title="Stop generating live data">
+          <Square aria-hidden="true" />
+          Stop
+        </button>
+      ) : (
+        <button className="btn btn-primary" onClick={onStart} disabled={off} title="Start generating live timeline data">
+          <Play aria-hidden="true" />
+          Start live feed
+        </button>
+      )}
 
-          <button
-            className="control-btn stop-btn"
-            onClick={onStop}
-            disabled={disabled || !isRunning}
-            title="Stop generating live data"
-          >
-            <span className="btn-icon">&#9632;</span>
-            Stop
-          </button>
+      <button
+        className="btn btn-quiet"
+        onClick={onReset}
+        disabled={off}
+        title="Delete all data the live feed generated"
+      >
+        <RotateCcw aria-hidden="true" />
+        Reset
+      </button>
 
-          <button
-            className="control-btn reset-btn"
-            onClick={onReset}
-            disabled={disabled}
-            title="Reset and delete all live-generated data"
-          >
-            <span className="btn-icon">&#8634;</span>
-            Reset
-          </button>
-        </div>
-
-        <div className="speed-control">
-          <label htmlFor="speed-slider">
-            Speed: <span className="speed-value">{speedMultiplier}x</span>
-          </label>
-          <input
-            id="speed-slider"
-            type="range"
-            min="1"
-            max="50"
-            step="1"
-            value={speedMultiplier}
-            onChange={(e) => onSpeedChange(Number(e.target.value))}
-            disabled={disabled}
-            className="speed-slider"
-          />
-        </div>
-
-        <div className="live-stats">
-          <div className="stat">
-            <span className="stat-label">EMs:</span>
-            <span className="stat-value">{generatedCount}</span>
-          </div>
-          {status?.currentEMId && (
-            <div className="stat">
-              <span className="stat-label">EM:</span>
-              <span className="stat-value">#{status.currentEMId}</span>
-            </div>
-          )}
-          {status?.currentSMId && (
-            <div className="stat">
-              <span className="stat-label">SM:</span>
-              <span className="stat-value">#{status.currentSMId}</span>
-            </div>
-          )}
-        </div>
-      </div>
+      <label className="live-speed">
+        <span>Speed</span>
+        <input
+          type="range"
+          min="1"
+          max="50"
+          step="1"
+          value={speed}
+          onChange={(e) => onSpeedChange(Number(e.target.value))}
+          disabled={off}
+          aria-valuetext={`${speed} times real time`}
+        />
+        <span className="live-speed-value data">{speed}×</span>
+      </label>
     </div>
   );
 }
