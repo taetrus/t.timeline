@@ -46,4 +46,4 @@ Live event arrives
 - Work area: timeline (`ConfigurableTimeline`) and ledger (`TimetableLedger`).
 - Right: assistant (`ChatPanel`), hidden or shown with the panel button or `/`. The choice is kept in `localStorage` (`timeline-chat-open`).
 
-Below 1180px the ledger moves under the timeline. Below 820px everything stacks in one scrolling column. See [STYLING.md](STYLING.md).
+Below 1180px the ledger moves under the timeline. Below 820px everything stacks in one scrolling column. The breakpoints are in em, so they follow the user's font size (px values at the 16px default). See [STYLING.md](STYLING.md).

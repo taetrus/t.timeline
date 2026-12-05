@@ -13,6 +13,7 @@ colors:
   ink: "#efe6d2"
   ink-2: "#9aa6bd"
   ink-3: "#6c7893"
+  ink-wash: "rgba(239, 230, 210, 0.16)"
   done: "#253252"
   done-cm: "#3a4a6e"
   platform: "#6fa8dc"
@@ -179,6 +180,7 @@ A dark, desaturated navy sheet with cream ink and two signal colours that carry 
 - **Cream** (ink): Primary text, EM names, focus rings, selection, caret, links, AI highlights, active segment fills.
 - **Slate Ink** (ink-2): Secondary text, labels, column heads, scheduled outlines, placeholders.
 - **Faint Ink** (ink-3): Disabled text and decoration only. Never body text.
+- **Cream Wash** (ink-wash, `rgba(239, 230, 210, 0.16)`): The one-time flash on a ledger row that has just arrived.
 - **Completed Slate** (done): Fill of a completed SM. Also the disabled fill of the signal button.
 - **Completed CM Slate** (done-cm): Fill of a completed CM line and its overrun dash.
 
@@ -205,6 +207,8 @@ A dark, desaturated navy sheet with cream ink and two signal colours that carry 
 - **Label** (600, 12px, 0.06em, uppercase): Ledger column heads, the provider label, the status tag (13px). Sheet labels such as Departed and Elapsed are 12px, 0.04em, sentence case, in slate ink.
 - **Data** (Martian Mono 400, 11px, tabular): Axis ticks, phase meta under EM names, ledger times, the window switch. Header values and speed use 12–13px. The clock uses 16px at 500.
 
+Sizes are given in px at the 16px browser default. HTML text is set in rem, so it follows the user's font-size setting. Text inside the service graph SVG stays in px, because the graph geometry (row height, label fit) is set in px.
+
 ### Named Rules
 **The Mono Number Rule.** Every time, duration, count and speed is set in Martian Mono with tabular figures. Names and prose are never mono.
 
@@ -218,6 +222,8 @@ The app is one full-height screen. A top bar of at least 56px sits above a work 
 - **Service graph:** a guide strip (window switch, time span, totals, legend), then a sticky time axis (34px), then EM rows. The label column is 132px. Running EMs sort first while the view follows now.
 - **Row density:** EM rows are about 51px at the defaults. Each row holds an 18px SM bar and two alternating 4px CM lanes below it. The EM name (18px) and its phase meta (11px mono) stack in the label column.
 - **Spacing rhythm:** 6px and 8px inside controls, 12–16px between groups, 20px gutters on the bar, guide and ledger.
+
+Breakpoints are set in em and the side columns in rem, so a larger browser font size moves the layout to the narrower arrangement. The px values below apply at the 16px default.
 
 Breakpoints:
 - **1360px:** the ledger narrows to 310px and the assistant to 320px. The ledger keeps the width its four columns need.
@@ -251,7 +257,7 @@ Lines carry most of the form. SM bars are flat rectangles with a 2px platform ti
 ### Buttons
 Quiet, ruled controls; one yellow button for the live action.
 - **Shape:** 32px high, 3px corners, 1px panel-edge border, 0 12px padding, 16px Lucide icon with 6px gap.
-- **Default:** transparent fill, cream text. Hover: hover-navy fill, faint-ink border. Disabled: faint-ink text.
+- **Default:** transparent fill, cream text. Hover (only on devices that can hover, for every control in the app, so a tapped control does not stay lit): hover-navy fill, faint-ink border. Pressed: hover-navy fill. Disabled: faint-ink text. Text controls use a minimum height, so they grow with the text.
 - **Signal:** yellow fill and border, signal-ink text, 600 weight. Hover: lit yellow. Disabled: completed-slate fill, faint-ink text. Reserved for the primary live control (Start).
 - **Quiet:** no border until hover. Used for Reset, Clear, Reset view, collapse.
 - **Icon:** 32px square, used for collapse, refresh, mic and settings. The mic while recording is inverted cream (cream fill, signal-ink icon); recording is not an error, so it is never red.
@@ -275,7 +281,7 @@ Quiet, ruled controls; one yellow button for the live action.
 ### Service graph (signature)
 - EM rows on a shared time axis. Running EMs get the live row band; the selected EM gets the selected band.
 - Bars follow the Phase Stroke Rule. SM labels sit on or beside the bar; on a yellow fill they switch to signal ink.
-- The now-line is a 2px red vertical with a red time flag on the axis. A cream dashed marker (1.5px, 6/4) marks a time the operator double-clicks; Escape clears it.
+- The now-line is a 2px red vertical with a red time flag on the axis. A cream dashed marker (1.5px, 6/4) marks a time the operator double-clicks; Escape or a click clears it. On touch, a tap pins the tooltip (time and item path), with Set marker, Clear marker and Close; scrolling closes it.
 - AI highlights draw a cream 2px outline; other items dim to 30% opacity.
 - **Keyboard:** the graph is one Tab stop (roving tabindex). Arrow Left and Right move within a row (EM, then its SMs and CMs). Arrow Up and Down move between rows. Home and End jump to the first and last item. A "Skip to timetable" link sits just before the rows and appears on keyboard focus as a cream tag.
 

@@ -12,7 +12,7 @@
 }
 
 .app.chat-open {
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr) 22.5rem;
   grid-template-areas:
     'bar bar'
     'work chat';
@@ -30,7 +30,7 @@
 }
 
 .app-wordmark {
-  font-size: 21px;
+  font-size: 1.3125rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -41,7 +41,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--stop);
 }
 
@@ -61,7 +61,7 @@
   padding-left: 12px;
   border: 1px solid var(--ink-3);
   border-radius: var(--radius);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--ink-2);
 }
 
@@ -75,20 +75,24 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-height: 24px;
+  padding: 0 4px;
   background: none;
   border: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--ink-2);
 }
 
-.app-model:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  .app-model:hover {
+    color: var(--ink);
+  }
 }
 
 .app-work {
   grid-area: work;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) 20rem;
   min-height: 0;
   min-width: 0;
 }
@@ -115,7 +119,7 @@
 }
 
 .app-state-title {
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 700;
 }
 
@@ -135,25 +139,25 @@
 }
 
 /* The model name repeats the assistant panel; drop it before the bar wraps */
-@media (max-width: 1280px) {
+@media (max-width: 80em) {
   .app-model {
     display: none;
   }
 }
 
-@media (max-width: 1360px) {
+@media (max-width: 85em) {
   /* The ledger keeps the width its four columns need; the assistant gives way */
   .app-work {
-    grid-template-columns: minmax(0, 1fr) 310px;
+    grid-template-columns: minmax(0, 1fr) 19.375rem;
   }
 
   .app.chat-open {
-    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-columns: minmax(0, 1fr) 20rem;
   }
 }
 
 /* Narrow desktops: the ledger moves under the timeline */
-@media (max-width: 1180px) {
+@media (max-width: 73.75em) {
   .app-work {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 36%);
@@ -166,7 +170,7 @@
 }
 
 /* Tablets and phones: one column; the page scrolls and the assistant follows the work */
-@media (max-width: 820px) {
+@media (max-width: 51.25em) {
   .app,
   .app.chat-open {
     height: auto;
@@ -195,7 +199,7 @@
 
   /* Phones: wordmark and clock on line one, live controls on line two */
   .app-wordmark {
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
 
   .app-bar .live {

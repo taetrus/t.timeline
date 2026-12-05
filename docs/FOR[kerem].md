@@ -417,6 +417,24 @@ One trap: Spring AI throws if a method that wants a `ToolContext` gets an empty 
 
 **Lesson**: An LLM is a lossy channel. If your code already has the exact data, pass it in code. Use the model for the words, not as a copy machine. And clean what you put in the history, because the model learns from its own past replies.
 
+### 16. Measure, Then Fix: What the Audit Found
+
+An `/impeccable audit` scored the redesign 17/20. No blockers, but three real problems hid in plain sight.
+
+**The board redrew itself for nothing.** Moving the mouse over the timeline cost about 13 ms of JavaScript per move, most of a 16 ms frame. Every mouse move stored the pointer position in React state, and that redrew all ~1,000 bars. The clock did the same once a second, even for services that had finished minutes ago. The fix has three parts. Each EM row became a memoized `EMRow`. A completed row ignores the clock, because its picture cannot change any more. And the tooltip now reads the hovered item from a `data-path` attribute instead of from state. Measured on the same data before and after: hover dropped from 13.3 to 2.5 ms per move, and idle work from 36 to 12.5 ms per second. One subtle trap: the time domain was a new object every second, even when its numbers had not changed, and that alone would have defeated the memo. Now the old object is kept while the bounds are the same.
+
+**Touch users could not see the details.** The tooltip and the marker worked only with a mouse (hover and double-click). On a phone, a tap now pins the tooltip at the tap, with Set marker, Clear marker and Close buttons. A second phone bug appeared during the test: a tapped button stayed "hovered", because touch browsers keep `:hover` on the last thing you tapped. Button hover styles now apply only under `@media (hover: hover)`.
+
+**The text ignored the user's font setting.** Every font size was in px. A person who sets their browser to large text got the same tiny text. Text is now in rem. The breakpoints are in em and the side columns in rem, so at large text the layout moves to the stacked arrangement instead of clipping. The graph's SVG labels stay in px on purpose, because the bars around them are measured in px. We tested with the browser's real default-font setting (Chrome DevTools `Page.setFontSizes`): at 16px nothing changed, at 20px the ledger moves under the graph, at 32px it is one scrolling column.
+
+**Lesson**: Measure before you optimize, and measure the same thing after. A memo is only as good as the stability of its inputs. And test the inputs your users actually have: fingers, large fonts, not only your own mouse and screen.
+
+**Round two: the measurement that lied.** A second audit scored 19/20 and found one more cost: in the *All* view while the feed runs, the right edge of the time scale follows the clock, so every bar moves every second and the memo cannot help. The fix was to draw only the rows you can see, plus ten above and below. The row with the keyboard focus always stays drawn, so Tab and the arrow keys never fall into a hole.
+
+Then the numbers went wild: 12.6 ms per second with the fix *off*, 289 ms with it *on*. The fix had not made things 20 times worse. The live feed was running at 50× speed, and its bursts of events were what the stopwatch measured. We stopped the feed and used the 1h window instead, which also moves the time scale every second but has no other traffic. On the same 350 EMs, twice each: about 77 ms per second with culling off, about 37 ms with it on. The cost of drawing rows no longer grows with the number of EMs.
+
+**Lesson**: Before you trust a benchmark, remove everything else that moves. A noisy measurement can "prove" anything.
+
 ---
 
 ## Best Practices We Discovered

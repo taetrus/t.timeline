@@ -6,11 +6,11 @@
 }
 
 .clock-time {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 500;
 }
 
 .clock-date {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--ink-2);
 }

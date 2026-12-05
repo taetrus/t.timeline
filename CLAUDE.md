@@ -119,6 +119,7 @@ t.timeline/
 │   │       ├── ModelSelector.tsx         # Model dropdown with filter checkboxes
 │   │       ├── MicrophoneButton.tsx      # Toggle recording button
 │   │       └── SpeechSettings.tsx        # Language selection + auto-send
+│   ├── public/favicon.svg                # Favicon
 │   ├── vite.config.ts                    # Vite config with proxy
 │   └── package.json                      # npm dependencies
 │
@@ -936,9 +937,14 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 
 **Last Updated**: 2026-12-04
 **AI Assistant**: Claude Code
-**Version**: 3.3
+**Version**: 3.4
 
 ### Changelog
+- **v3.4** (2026-12-04):
+  - Audit fixes: memoized `EMRow` rows (completed rows skip the clock redraw; hover reads `data-path`, no row redraw), tap-to-pin tooltip with marker buttons for touch, hover styles only on hover-capable devices
+  - Type in rem, breakpoints in em, side columns in rem; SVG graph text stays px; text controls use `min-height`
+  - Added `frontend/public/favicon.svg` and the `--ink-wash` token
+  - Service graph draws only the rows in the scroll viewport (+10 rows, `OVERSCAN_ROWS`); all `:hover` rules under `@media (hover: hover)`
 - **v3.3** (2026-12-04):
   - AI view commands: config tools hand their result to the UI through `ConfigCapture` in the `ToolContext`; the model no longer retypes the config JSON. Fixes the raw `CONFIG_START` block in replies when a model wrote malformed JSON
   - Config blocks are always stripped from replies; session history stores the clean text
