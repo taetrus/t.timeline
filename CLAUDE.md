@@ -935,11 +935,13 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 
 ---
 
-**Last Updated**: 2026-12-04
+**Last Updated**: 2026-12-05
 **AI Assistant**: Claude Code
-**Version**: 3.4
+**Version**: 3.5
 
 ### Changelog
+- **v3.5** (2026-12-05):
+  - Examples, system prompts, tool descriptions and docs use EM1-style names, the names that `LiveTimelineGenerator` and `DataInitializer` create
 - **v3.4** (2026-12-04):
   - Audit fixes: memoized `EMRow` rows (completed rows skip the clock redraw; hover reads `data-path`, no row redraw), tap-to-pin tooltip with marker buttons for touch, hover styles only on hover-capable devices
   - Type in rem, breakpoints in em, side columns in rem; SVG graph text stays px; text controls use `min-height`

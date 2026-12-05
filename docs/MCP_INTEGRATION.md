@@ -181,10 +181,10 @@ Tools are defined using `@Tool` and `@ToolParam` annotations:
 ```java
 @Tool(
     name = "getEMByName",
-    description = "Find an EM by its name. Use this when the user says something like 'EM1', 'E1', 'EM5' etc."
+    description = "Find an EM by its name. Use this when the user says something like 'EM1', 'EM5' etc."
 )
 public EMDTO getEMByName(
-    @ToolParam(required = true, description = "The name of the EM (e.g., 'E1', 'EM1')")
+    @ToolParam(required = true, description = "The name of the EM (e.g., 'EM1')")
     String name
 ) {
     log.info("Tool invoked: getEMByName(name={})", name);
@@ -264,12 +264,12 @@ public EMDTO getEMByName(
 ### Tool Invocation Flow
 
 ```
-User Query: "Show me all SMs in E1"
+User Query: "Show me all SMs in EM1"
            │
            ▼
 ┌─────────────────────────────────────┐
 │        AI Model (LLM)               │
-│  Analyzes: "User wants SMs in E1"   │
+│  Analyzes: "User wants SMs in EM1"   │
 │  Decides: Use getSMsForEMByName     │
 │  Generates: tool call JSON          │
 └───────────────┬─────────────────────┘
@@ -285,7 +285,7 @@ User Query: "Show me all SMs in E1"
                 ▼
 ┌─────────────────────────────────────┐
 │  TimelineTools.getSMsForEMByName()  │
-│  → timelineService.getEMByName("E1")│
+│  → timelineService.getEMByName("EM1")│
 │  → timelineService.getSMsForEM(emId)│
 │  → Convert to DTOs                  │
 └───────────────┬─────────────────────┘
@@ -298,7 +298,7 @@ User Query: "Show me all SMs in E1"
 └─────────────────────────────────────┘
                 │
                 ▼
-Response: "E1 has 3 SMs: SM1 (10:00-10:10), SM2 (10:10-10:20)..."
+Response: "EM1 has 3 SMs: SM1 (10:00-10:10), SM2 (10:10-10:20)..."
 ```
 
 ---
@@ -566,7 +566,7 @@ participant "TimelineService" as Service
 database "H2 Database" as DB
 
 == Initial Request ==
-User -> Frontend: "Show me all SMs in E1"
+User -> Frontend: "Show me all SMs in EM1"
 Frontend -> Controller: POST /api/ai/chat\n{message, sessionId}
 Controller -> AIService: chat(message, sessionId)
 
@@ -584,13 +584,13 @@ note right: Headers added:\nHTTP-Referer, X-Title
 == Tool Selection ==
 OpenRouter -> OpenRouter: Analyze query
 OpenRouter -> OpenRouter: Select tool:\ngetSMsForEMByName
-OpenRouter --> ChatModel: Tool call request:\n{name: "getSMsForEMByName",\n args: {emName: "E1"}}
+OpenRouter --> ChatModel: Tool call request:\n{name: "getSMsForEMByName",\n args: {emName: "EM1"}}
 
 == Tool Execution ==
 ChatModel -> Tools: resolveToolCallback("getSMsForEMByName")
-Tools -> TimelineTools: invoke(emName="E1")
-TimelineTools -> Service: getEMByName("E1")
-Service -> DB: SELECT * FROM ems WHERE name='E1'
+Tools -> TimelineTools: invoke(emName="EM1")
+TimelineTools -> Service: getEMByName("EM1")
+Service -> DB: SELECT * FROM ems WHERE name='EM1'
 DB --> Service: EM entity
 Service --> TimelineTools: EM
 TimelineTools -> Service: getSMsForEM(emId)
@@ -603,7 +603,7 @@ Tools --> ChatModel: Tool result
 == Response Generation ==
 ChatModel -> OpenRouter: Continue with tool result
 OpenRouter -> OpenRouter: Generate response
-OpenRouter --> ChatModel: "E1 has 3 SMs:\nSM1 (10:00-10:10)..."
+OpenRouter --> ChatModel: "EM1 has 3 SMs:\nSM1 (10:00-10:10)..."
 ChatModel --> AIService: ChatResponse
 
 == Session Update ==
@@ -665,11 +665,11 @@ Server --> Message: {prompts: [...]}
 Message --> Client: Prompt list response
 
 == Tool Invocation ==
-Client -> Message: POST /mcp/message\n{method: "tools/call",\n name: "getEMByName",\n arguments: {name: "E1"}}
+Client -> Message: POST /mcp/message\n{method: "tools/call",\n name: "getEMByName",\n arguments: {name: "EM1"}}
 Message -> Server: handleToolCall()
-Server -> Tools: invokeCallback("getEMByName", {name: "E1"})
+Server -> Tools: invokeCallback("getEMByName", {name: "EM1"})
 Tools --> Server: EM data
-Server --> Message: {result: {id: 1, name: "E1", ...}}
+Server --> Message: {result: {id: 1, name: "EM1", ...}}
 Message --> Client: Tool result
 
 == Resource Read ==
@@ -681,7 +681,7 @@ Server --> Message: {contents: [...]}
 Message --> Client: Resource contents
 
 == Prompt Get ==
-Client -> Message: POST /mcp/message\n{method: "prompts/get",\n name: "analyze-em",\n arguments: {emName: "E1"}}
+Client -> Message: POST /mcp/message\n{method: "prompts/get",\n name: "analyze-em",\n arguments: {emName: "EM1"}}
 Message -> Server: handlePromptGet()
 Server -> Prompts: getPrompt("analyze-em", args)
 Prompts --> Server: Prompt messages
@@ -788,7 +788,7 @@ title Tool Resolution and Execution
 start
 
 :Receive tool call request;
-note right: {name: "getSMsForEMByName", arguments: {emName: "E1"}}
+note right: {name: "getSMsForEMByName", arguments: {emName: "EM1"}}
 
 :Extract tool name;
 :toolName = "getSMsForEMByName";
@@ -807,7 +807,7 @@ if (Tool found?) then (yes)
 
     if (All required params present?) then (yes)
         :Invoke Java method;
-        :TimelineTools.getSMsForEMByName("E1");
+        :TimelineTools.getSMsForEMByName("EM1");
 
         if (Method succeeds?) then (yes)
             :Convert result to JSON;
@@ -816,7 +816,7 @@ if (Tool found?) then (yes)
         else (no)
             :Catch exception;
             :Return error result;
-            note right: "EM not found: E1"
+            note right: "EM not found: EM1"
             stop
         endif
     else (no)
@@ -991,7 +991,7 @@ package "Configuration" {
 **Chat Request:**
 ```json
 {
-    "message": "Show me all SMs in E1",
+    "message": "Show me all SMs in EM1",
     "sessionId": "abc-123"  // Optional
 }
 ```
@@ -999,7 +999,7 @@ package "Configuration" {
 **Chat Response:**
 ```json
 {
-    "response": "E1 has 3 SMs: SM1 (10:00-10:10)...",
+    "response": "EM1 has 3 SMs: SM1 (10:00-10:10)...",
     "sessionId": "abc-123",
     "config": null  // Or TimelineConfigDTO if LLM generated config
 }
@@ -1053,7 +1053,7 @@ package "Configuration" {
     "method": "tools/call",
     "params": {
         "name": "getEMByName",
-        "arguments": {"name": "E1"}
+        "arguments": {"name": "EM1"}
     },
     "id": 2
 }
@@ -1065,7 +1065,7 @@ package "Configuration" {
         "content": [
             {
                 "type": "text",
-                "text": "{\"id\":1,\"name\":\"E1\",\"startTime\":\"2026-01-27T10:00:00Z\"...}"
+                "text": "{\"id\":1,\"name\":\"EM1\",\"startTime\":\"2026-01-27T10:00:00Z\"...}"
             }
         ]
     },
@@ -1093,7 +1093,7 @@ package "Configuration" {
             {
                 "uri": "timeline://ems",
                 "mimeType": "application/json",
-                "text": "[{\"id\":1,\"name\":\"E1\"...}]"
+                "text": "[{\"id\":1,\"name\":\"EM1\"...}]"
             }
         ]
     },

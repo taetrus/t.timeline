@@ -98,7 +98,7 @@ POST /api/ai/chat
 
 `DataInitializer` implements `CommandLineRunner` to seed H2 with repeatable demo data on startup:
 
-- 8 EMs (E1-E8).
+- 8 EMs (EM1-EM8).
 - 3-4 state machines per EM.
 - 2-3 concurrent modes per EM.
 - Time ranges are aligned to the current UTC date at 10:00 and vary by minutes/seconds.

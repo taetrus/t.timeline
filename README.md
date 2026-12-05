@@ -75,7 +75,7 @@ Detailed design documentation is available in:
 
 ## Data Model Rules
 
-1. **EM (Entity)**: Top-level tracked object (names like E1, E2)
+1. **EM (Entity)**: Top-level tracked object (names like EM1, EM2)
 2. **SM (State Machine)**: Non-overlapping intervals per EM; contiguous segments are allowed
 3. **CM (Concurrent Mode)**: Non-overlapping within an SM; must start at or after the SM start time; may extend beyond the SM end time
 4. **Timestamps**: All use `java.time.Instant` (ISO-8601 format, UTC)
@@ -197,17 +197,17 @@ Example with custom Whisper URL:
 
 **Query Examples:**
 - "Show me all EMs"
-- "What state machines does E1 have?"
+- "What state machines does EM1 have?"
 - "How many concurrent modes are there?"
-- "What was active for E1 at 10:30?"
+- "What was active for EM1 at 10:30?"
 
 **Create Examples:**
-- "Create a new entity called E9"
-- "Add a state machine to E1 from 10:00 to 10:30"
+- "Create a new entity called EM9"
+- "Add a state machine to EM1 from 10:00 to 10:30"
 - "Create a CM for SM5 from 11:05 to 11:25"
 
 **Update Examples:**
-- "Rename entity E1 to MainProduction"
+- "Rename entity EM1 to MainProduction"
 - "Update SM 3's end time to 15:30"
 
 **Delete Examples:**
@@ -286,7 +286,7 @@ Sample data is disabled by default. Enable it via `app.data.init-sample-data` or
 
 Seeded dataset details:
 
-- 8 EMs (E1-E8)
+- 8 EMs (EM1-EM8)
 - 3-4 SMs per EM
 - 2-3 CMs per EM
 - Duration per EM: 15-45 minutes
@@ -296,7 +296,7 @@ Seeded dataset details:
 Example structure:
 
 ```
-E1 [10:00 - 10:45]
+EM1 [10:00 - 10:45]
   SM1 [10:00 - 10:12]
     CM1 [10:02 - 10:08]
   SM2 [10:12 - 10:27]

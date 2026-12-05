@@ -21,7 +21,7 @@ Response shape (simplified):
 [
   {
     "id": 1,
-    "name": "E1",
+    "name": "EM1",
     "sms": [
       {
         "id": 10,
@@ -53,7 +53,7 @@ Returns a single EM with nested SMs and CMs.
 Request:
 
 ```
-{ "name": "E9" }
+{ "name": "EM9" }
 ```
 
 Response: `EMResponse` with nested SMs (initially empty).

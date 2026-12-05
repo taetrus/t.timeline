@@ -417,7 +417,7 @@ class ModelController <<@RestController>> {
 |--------|------|-------------|----------|
 | GET | `/ems` | -- | `List<EMResponse>` (nested SMs, CMs) |
 | GET | `/ems/{id}` | -- | `EMResponse` |
-| POST | `/ems` | `{ "name": "E9" }` | `EMResponse` |
+| POST | `/ems` | `{ "name": "EM9" }` | `EMResponse` |
 | GET | `/sms/{id}` | -- | `SMResponse` |
 | POST | `/sms` | `{ "emId": 1, "name": "SM1", "startTime": "...", "endTime": "..." }` | `SMResponse` |
 | GET | `/cms/{id}` | -- | `CMResponse` |
@@ -1534,7 +1534,7 @@ This ensures the chat interface never shows raw stack traces to the user.
 | EMResponse missing time bounds | Medium | `EMResponse` DTO lacks `startTime`/`endTime` fields -- frontend can't display EM time range |
 | UTC vs local time | Low | `ConfigurableTimeline` renders labels in browser local time while backend is UTC |
 | Speed slider range mismatch | Low | Frontend caps at 50x but backend accepts 1-100x |
-| Naming inconsistency | Low | DataInitializer uses "E1" prefix, LiveGenerator uses "E" + count |
+| Naming inconsistency | Resolved | DataInitializer and LiveGenerator both name EMs "EM" + number (EM1, EM2) |
 | N+1 query pattern | Low | `TimelineController.getAllEMs()` fetches SMs/CMs per EM (N+1) |
 
 ### Deprecated Code
