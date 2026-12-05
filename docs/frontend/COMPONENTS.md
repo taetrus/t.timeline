@@ -46,7 +46,10 @@ Notable features:
 - **Density**: rows are about 51px at the default bar heights (SM 18, CM 4), so 14 services fit at 1440x900.
 - **Labels**: each SM label is clipped to its bar and shows only if it fits. A running label is dark on the solid part and yellow over the outline.
 - **Keyboard**: the graph is one Tab stop (roving tabindex). Left/Right move along a row (EM, then its SMs and CMs), Up/Down move between rows, Home/End jump in a row. A "Skip to timetable" link appears on keyboard focus.
-- **Interaction**: click or Enter/Space on an EM, SM or CM selects it. The tooltip shows the time under the pointer and the hovered path. Double-click places a marker; click or Escape clears it.
+- **Interaction**: click or Enter/Space on an EM, SM or CM selects it. With a mouse or pen, the tooltip shows the time under the pointer and the hovered path (read from each item's `data-path`). Double-click places a marker; click or Escape clears it.
+- **Touch**: a tap selects the item under it and pins the tooltip at the tap. The pinned tooltip offers Set marker, Clear marker and Close; scrolling the graph closes it. The tooltip flips to the left of the pointer near the right edge.
+- **Rendering cost**: each EM row is a memoized `EMRow`. A completed row skips the once-a-second clock redraw (`sameRow` ignores `now` while the row stays completed), and hover no longer redraws rows. The time domain object stays the same while its bounds do not change.
+- **Row culling**: only rows inside the scroll viewport, plus 10 rows above and below (`OVERSCAN_ROWS`), are drawn. The row that holds the Tab stop and its neighbours always stay drawn, so the Tab stop never disappears and Up/Down always find a row. The SVG keeps its full height, so the scrollbar is unchanged. Rows outside the drawn range are not in the accessibility tree; the ledger's EM switcher and arrow-key navigation still reach every EM.
 
 ## TimetableLedger
 

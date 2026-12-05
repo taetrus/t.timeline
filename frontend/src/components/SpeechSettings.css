@@ -14,10 +14,16 @@
   color: var(--ink-2);
 }
 
-.speech-settings-toggle:hover,
 .speech-settings-toggle.open {
   color: var(--ink);
   background: var(--bg-hover);
+}
+
+@media (hover: hover) {
+  .speech-settings-toggle:hover {
+    color: var(--ink);
+    background: var(--bg-hover);
+  }
 }
 
 .settings-icon {
@@ -42,7 +48,7 @@
 }
 
 .speech-settings-header {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   margin-bottom: 12px;
 }
@@ -53,7 +59,7 @@
 
 .speech-settings-label {
   display: block;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--ink-2);
   margin-bottom: 6px;
 }
@@ -72,8 +78,10 @@
   font-weight: 500;
 }
 
-.language-option:hover {
-  background: var(--bg-hover);
+@media (hover: hover) {
+  .language-option:hover {
+    background: var(--bg-hover);
+  }
 }
 
 .language-option.active {
@@ -97,6 +105,6 @@
 
 .speech-settings-hint {
   margin-top: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--ink-2);
 }

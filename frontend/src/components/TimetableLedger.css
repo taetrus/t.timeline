@@ -21,7 +21,7 @@
 }
 
 .ledger-title {
-  font-size: 30px;
+  font-size: 1.875rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1;
@@ -29,7 +29,7 @@
 }
 
 .ledger-status {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -56,7 +56,7 @@
 }
 
 .ledger-switch select {
-  height: 30px;
+  min-height: 30px;
   padding: 0 28px 0 10px;
   background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239aa6bd' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center;
   border: 1px solid var(--line-strong);
@@ -73,13 +73,13 @@
 
 .ledger-meta dt,
 .ledger-detail-grid dt {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--ink-2);
   letter-spacing: 0.04em;
 }
 
 .ledger-meta dd {
-  font-size: 13px;
+  font-size: 0.8125rem;
   margin-top: 2px;
 }
 
@@ -100,7 +100,7 @@
   top: 0;
   background: var(--bg-raised);
   text-align: left;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -123,7 +123,7 @@
 }
 
 .ledger-row td {
-  font-size: 11px;
+  font-size: 0.6875rem;
 }
 
 /* Printed-sheet column rules keep ARR, DEP and DUR apart */
@@ -133,8 +133,10 @@
   border-left: 1px solid var(--line);
 }
 
-.ledger-row:hover {
-  background: var(--bg-hover);
+@media (hover: hover) {
+  .ledger-row:hover {
+    background: var(--bg-hover);
+  }
 }
 
 .ledger-row.is-selected {
@@ -145,7 +147,7 @@
   background: none;
   border: 0;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 0.9375rem;
   padding: 0;
   text-align: left;
 }
@@ -186,7 +188,7 @@
 
 .ledger-overrun {
   display: block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--ink-2);
   margin-top: 2px;
   white-space: normal;
@@ -198,7 +200,7 @@
 
 @keyframes ledger-arrive {
   from {
-    background-color: rgba(239, 230, 210, 0.16);
+    background-color: var(--ink-wash);
   }
   to {
     background-color: transparent;
@@ -215,12 +217,12 @@
   display: flex;
   align-items: baseline;
   gap: 10px;
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
 }
 
 .ledger-detail-path {
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--ink-2);
 }
@@ -233,7 +235,7 @@
 }
 
 .ledger-detail-grid dd {
-  font-size: 14px;
+  font-size: 0.875rem;
   margin-top: 2px;
 }
 

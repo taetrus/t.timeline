@@ -169,6 +169,12 @@
           "#e5efff"
         ]
       },
+      "ink-wash": {
+        "role": "neutral",
+        "displayName": "Cream Wash",
+        "canonical": "rgba(239, 230, 210, 0.16)",
+        "tonalRamp": []
+      },
       "done": {
         "role": "neutral",
         "displayName": "Completed Slate",

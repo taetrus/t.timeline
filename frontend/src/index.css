@@ -100,6 +100,7 @@
   --ink: #efe6d2;         /* cream: primary text */
   --ink-2: #9aa6bd;       /* secondary text (≥ 6:1 on --bg) */
   --ink-3: #6c7893;       /* disabled, decoration only */
+  --ink-wash: rgba(239, 230, 210, 0.16); /* cream wash: arrival flash */
 
   /* Service */
   --done: #253252;        /* completed SM */
@@ -137,7 +138,7 @@ body,
 
 body {
   font-family: var(--font-ui);
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.4;
   background-color: var(--bg);
   color: var(--ink);
@@ -210,23 +211,35 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: transparent;
   color: var(--ink);
   font-weight: 500;
-  font-size: 14px;
+  font-size: 0.875rem;
   letter-spacing: 0.02em;
   white-space: nowrap;
   transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out),
     color 160ms var(--ease-out);
 }
 
-.btn:hover:not(:disabled) {
+/* Hover only where the pointer can hover; touch browsers keep :hover on the last tapped button */
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--ink-3);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--signal-hover);
+    border-color: var(--signal-hover);
+  }
+}
+
+.btn:active:not(:disabled) {
   background: var(--bg-hover);
-  border-color: var(--ink-3);
 }
 
 .btn:disabled {
@@ -245,11 +258,6 @@ a {
   border-color: var(--signal);
   color: var(--signal-ink);
   font-weight: 600;
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: var(--signal-hover);
-  border-color: var(--signal-hover);
 }
 
 .btn-primary:disabled {
