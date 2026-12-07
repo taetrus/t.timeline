@@ -6,10 +6,15 @@
     // Lets `gh codespace ssh` and `gh codespace logs` reach the codespace
     "ghcr.io/devcontainers/features/sshd:1": {}
   },
-  // Download dependencies once, when the codespace is created
-  "postCreateCommand": "./mvnw -q -DskipTests compile && npm --prefix frontend ci",
-  // Start backend (8080) and Vite (3000) each time the codespace starts
-  "postStartCommand": "bash .devcontainer/start.sh",
+  // Download Maven and npm dependencies (on create and when the repo content changes)
+  "updateContentCommand": "./mvnw -q -DskipTests compile && npm --prefix frontend ci",
+  // Start backend (8080) and Vite (3000) in parallel when you open the codespace.
+  // Codespaces stops background processes that postStartCommand starts, so the
+  // servers run here, in terminals, as in GitHub's own Codespaces templates.
+  "postAttachCommand": {
+    "backend": "./mvnw -q spring-boot:run",
+    "frontend": "npm --prefix frontend run dev"
+  },
   "forwardPorts": [3000, 8080],
   "portsAttributes": {
     "3000": { "label": "Timeline Viewer", "onAutoForward": "openBrowser" },

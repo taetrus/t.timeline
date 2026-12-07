@@ -123,7 +123,7 @@ t.timeline/
 │   ├── vite.config.ts                    # Vite config: proxy, allowedHosts (Tailscale, Codespaces)
 │   └── package.json                      # npm dependencies
 │
-├── .devcontainer/                         # GitHub Codespaces: devcontainer.json + start.sh
+├── .devcontainer/                         # GitHub Codespaces dev container (devcontainer.json)
 ├── docs/                                  # Detailed docs (backend/, frontend/, MCP, live feed)
 │   ├── ARCHITECTURE.md                   # Architecture and design document (PlantUML)
 │   └── FOR[kerem].md                     # Plain-language project story
@@ -942,7 +942,7 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 
 ### Changelog
 - **v3.6** (2026-12-07):
-  - GitHub Codespaces dev container (`.devcontainer/`): Java 21 + Node 22, starts backend and Vite on each start, asks for the `OPENAI_API_KEY` secret
+  - GitHub Codespaces dev container (`.devcontainer/`): Java 21 + Node 22, starts backend and Vite when you open the codespace (`postAttachCommand`), asks for the `OPENAI_API_KEY` secret
   - Vite `allowedHosts` also allows `.app.github.dev` (Codespaces forwarded ports)
 - **v3.5** (2026-12-05):
   - Examples, system prompts, tool descriptions and docs use EM1-style names, the names that `LiveTimelineGenerator` and `DataInitializer` create

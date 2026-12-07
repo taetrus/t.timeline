@@ -439,7 +439,13 @@ Then the numbers went wild: 12.6 ms per second with the fix *off*, 289 ms with i
 
 The short answer was "half of it". GitHub Pages serves static files: the React build would load, then every `/api` call would fail, because nothing runs the Spring Boot backend. The OpenRouter key also cannot live in a frontend that anyone can download. So we chose GitHub Codespaces: a cloud dev box that GitHub runs, with the whole app inside it.
 
-The recipe is two small files in `.devcontainer/`. `devcontainer.json` names the box (Java 21 plus Node 22), downloads dependencies once, starts both servers each time the box starts, and asks for the `OPENAI_API_KEY` secret. `start.sh` launches the two servers in the background with `nohup`, so they keep running after the start command returns.
+The recipe is one file, `.devcontainer/devcontainer.json`. It names the box (Java 21 plus Node 22), downloads dependencies, starts both servers when you open the codespace, and asks for the `OPENAI_API_KEY` secret.
+
+The first test codespace showed a blank: both ports refused connections. We could not even read the logs, so step one was to add an SSH server to the box. Then the creation log spoke: "exit code 126", permission denied. `mvnw` was stored in git as a plain file, not a program. On the Mac, git had `core.fileMode=false`, so the executable bit never made it into the repository. Every fresh Linux clone got a `mvnw` it could not run. One `git update-index --chmod=+x` fixed that.
+
+The second test failed more quietly. The start script ran and printed its message, yet no server process remained, and the frontend log file never appeared. Codespaces had stopped the background processes the moment the start command returned. Not even `nohup` plus `setsid` survived. The same script, run by hand over SSH, worked perfectly. So we did what GitHub's own Codespaces templates do: start the servers in `postAttachCommand`, which runs them in terminals when you open the codespace.
+
+**Lesson**: When a remote box fails, first make it observable, then read the log, then fix the one thing it names. And when a platform has a documented way to run a long-lived process, use it; fighting its process cleanup with shell tricks loses.
 
 One trap came from the Tailscale work two days earlier. Vite refuses requests for host names it does not know, with an HTTP 403 "Blocked request". A codespace serves the app at an address like `name-3000.app.github.dev`, so we added `.app.github.dev` next to `.ts.net` in `allowedHosts`, and checked that an unknown host still gets 403.
 
