@@ -1,0 +1,23 @@
+{
+  "name": "Timeline Viewer",
+  "image": "mcr.microsoft.com/devcontainers/java:21-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/node:2": { "version": "22" }
+  },
+  // Download dependencies once, when the codespace is created
+  "postCreateCommand": "./mvnw -q -DskipTests compile && npm --prefix frontend ci",
+  // Start backend (8080) and Vite (3000) each time the codespace starts
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [3000, 8080],
+  "portsAttributes": {
+    "3000": { "label": "Timeline Viewer", "onAutoForward": "openBrowser" },
+    "8080": { "label": "Backend API", "onAutoForward": "silent" }
+  },
+  // Codespaces asks for this secret when the codespace is created
+  "secrets": {
+    "OPENAI_API_KEY": {
+      "description": "OpenRouter API key. The AI chat needs it; the timeline and live feed work without it.",
+      "documentationUrl": "https://openrouter.ai/keys"
+    }
+  }
+}

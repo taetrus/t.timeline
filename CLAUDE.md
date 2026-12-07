@@ -120,9 +120,10 @@ t.timeline/
 │   │       ├── MicrophoneButton.tsx      # Toggle recording button
 │   │       └── SpeechSettings.tsx        # Language selection + auto-send
 │   ├── public/favicon.svg                # Favicon
-│   ├── vite.config.ts                    # Vite config with proxy
+│   ├── vite.config.ts                    # Vite config: proxy, allowedHosts (Tailscale, Codespaces)
 │   └── package.json                      # npm dependencies
 │
+├── .devcontainer/                         # GitHub Codespaces: devcontainer.json + start.sh
 ├── docs/                                  # Detailed docs (backend/, frontend/, MCP, live feed)
 │   ├── ARCHITECTURE.md                   # Architecture and design document (PlantUML)
 │   └── FOR[kerem].md                     # Plain-language project story
@@ -935,11 +936,14 @@ curl -X DELETE http://localhost:8080/api/ai/chat/session/abc-123
 
 ---
 
-**Last Updated**: 2026-12-05
+**Last Updated**: 2026-12-07
 **AI Assistant**: Claude Code
-**Version**: 3.5
+**Version**: 3.6
 
 ### Changelog
+- **v3.6** (2026-12-07):
+  - GitHub Codespaces dev container (`.devcontainer/`): Java 21 + Node 22, starts backend and Vite on each start, asks for the `OPENAI_API_KEY` secret
+  - Vite `allowedHosts` also allows `.app.github.dev` (Codespaces forwarded ports)
 - **v3.5** (2026-12-05):
   - Examples, system prompts, tool descriptions and docs use EM1-style names, the names that `LiveTimelineGenerator` and `DataInitializer` create
 - **v3.4** (2026-12-04):

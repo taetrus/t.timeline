@@ -27,7 +27,7 @@ From `frontend/package.json`:
 1. Start Vite on all interfaces: `npm run dev -- --host`. Without `--host`, Vite listens only on localhost.
 2. Open `http://<tailscale-ip>:3000` or `http://<machine>.<tailnet>.ts.net:3000`.
 
-Vite accepts IP addresses by default but blocks unknown host names with HTTP 403 "Blocked request". `server.allowedHosts: ['.ts.net']` in `vite.config.ts` allows every Tailscale MagicDNS name. The `/api` proxy forwards to `localhost:8080`, so only port 3000 must be reachable.
+Vite accepts IP addresses by default but blocks unknown host names with HTTP 403 "Blocked request". `server.allowedHosts` in `vite.config.ts` allows every Tailscale MagicDNS name (`.ts.net`) and every GitHub Codespaces forwarded-port name (`.app.github.dev`). The `/api` proxy forwards to `localhost:8080`, so only port 3000 must be reachable.
 
 ## Deployment Notes
 

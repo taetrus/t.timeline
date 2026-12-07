@@ -145,6 +145,17 @@ npm run dev
 
 The frontend will start on `http://localhost:3000`
 
+### Run in GitHub Codespaces
+
+The repository has a dev container (`.devcontainer/`). A codespace runs the backend and the frontend in the cloud. No local install is necessary.
+
+1. Optional: add your OpenRouter key as a Codespaces secret named `OPENAI_API_KEY` (GitHub: Settings > Codespaces > Secrets). The AI chat needs it. The timeline and the live feed work without it.
+2. On the repository page, click **Code > Codespaces > Create codespace on master**.
+3. Wait for the first build. It downloads the Maven and npm dependencies (several minutes the first time).
+4. Open the forwarded port **3000** ("Timeline Viewer") in the **Ports** tab.
+
+The dev container starts both servers each time the codespace starts (`.devcontainer/start.sh`). Logs: `/tmp/backend.log` and `/tmp/frontend.log`. The forwarded port is private to your GitHub account unless you change its visibility. The codespace stops when idle, and the in-memory H2 data resets with each restart. Speech-to-text does not work there, because no Whisper server runs in the codespace.
+
 ### Speech-to-Text Setup (Optional)
 
 Voice input requires a Whisper server. Choose one option:

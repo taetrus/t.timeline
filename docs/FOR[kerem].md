@@ -435,6 +435,16 @@ Then the numbers went wild: 12.6 ms per second with the fix *off*, 289 ms with i
 
 **Lesson**: Before you trust a benchmark, remove everything else that moves. A noisy measurement can "prove" anything.
 
+### 17. "Can We Deploy It to GitHub?"
+
+The short answer was "half of it". GitHub Pages serves static files: the React build would load, then every `/api` call would fail, because nothing runs the Spring Boot backend. The OpenRouter key also cannot live in a frontend that anyone can download. So we chose GitHub Codespaces: a cloud dev box that GitHub runs, with the whole app inside it.
+
+The recipe is two small files in `.devcontainer/`. `devcontainer.json` names the box (Java 21 plus Node 22), downloads dependencies once, starts both servers each time the box starts, and asks for the `OPENAI_API_KEY` secret. `start.sh` launches the two servers in the background with `nohup`, so they keep running after the start command returns.
+
+One trap came from the Tailscale work two days earlier. Vite refuses requests for host names it does not know, with an HTTP 403 "Blocked request". A codespace serves the app at an address like `name-3000.app.github.dev`, so we added `.app.github.dev` next to `.ts.net` in `allowedHosts`, and checked that an unknown host still gets 403.
+
+**Lesson**: "Deploy" means "where does each part run?" A static host cannot run a server, and a secret cannot ride in the browser. And each new address in front of a dev server, whether a VPN, a tunnel or a cloud proxy, is a new host name that the server must accept.
+
 ---
 
 ## Best Practices We Discovered
