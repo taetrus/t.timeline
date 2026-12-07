@@ -1,0 +1,30 @@
+{
+  "name": "Timeline Viewer",
+  "image": "mcr.microsoft.com/devcontainers/java:21-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/node:2": { "version": "22" },
+    // Lets `gh codespace ssh` and `gh codespace logs` reach the codespace
+    "ghcr.io/devcontainers/features/sshd:1": {}
+  },
+  // Download Maven and npm dependencies (on create and when the repo content changes)
+  "updateContentCommand": "./mvnw -q -DskipTests compile && npm --prefix frontend ci",
+  // Start backend (8080) and Vite (3000) in parallel when you open the codespace.
+  // Codespaces stops background processes that postStartCommand starts, so the
+  // servers run here, in terminals, as in GitHub's own Codespaces templates.
+  "postAttachCommand": {
+    "backend": "./mvnw -q spring-boot:run",
+    "frontend": "npm --prefix frontend run dev"
+  },
+  "forwardPorts": [3000, 8080],
+  "portsAttributes": {
+    "3000": { "label": "Timeline Viewer", "onAutoForward": "openBrowser" },
+    "8080": { "label": "Backend API", "onAutoForward": "silent" }
+  },
+  // Codespaces asks for this secret when the codespace is created
+  "secrets": {
+    "OPENAI_API_KEY": {
+      "description": "OpenRouter API key. The AI chat needs it; the timeline and live feed work without it.",
+      "documentationUrl": "https://openrouter.ai/keys"
+    }
+  }
+}
